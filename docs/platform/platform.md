@@ -5,7 +5,9 @@ The Open BRX platform is three pieces of software that run a laser tag match on 
 - [Get the app](/download/)
 - [Read the docs](/docs/)
 
-![Mission Control's readiness board beside the HUD on a phone](/shots/mc-armory.jpg)
+```data
+explain-platform
+```
 
 ## What is this?
 
@@ -13,13 +15,11 @@ The Open BRX platform is three pieces of software that run a laser tag match on 
 
 The BRX is a laser tag gun by [Battle Company](https://battlecompany.com/). On its own it plays the games built into its menu, and nobody keeps score for you. The Open BRX platform is free, open-source software that does: Mission Control on a laptop sets the rules and adds up the match, the Open BRX app on each player's phone shows health, ammo and the clock, and brx-mcp underneath talks to the tagger over Bluetooth. Custom modes, custom weapons, real scoring, stock hardware.
 
-```data
-explain-platform
-```
-
 ## Kit up
 
 ### Every tagger on one board before anyone walks out.
+
+![Mission Control's readiness board beside the HUD on a phone](/shots/mc-armory.jpg)
 
 Mission Control scans the armory and shows each tagger's headset, battery and link. A tagger that cannot join a game says so here, in the room, not on the field.
 

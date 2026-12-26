@@ -14,8 +14,8 @@ const record = id => JSON.parse(fs.readFileSync(path.join(SITE, 'media', explain
 
 const clip = (id, name, place) => `<section data-frame="${id}"><h2>${id}: ${record(name).title}</h2><p>${place} ${record(name).seconds} seconds, with sound. Press play.</p>
 <video controls playsinline preload="metadata" width="1120" height="630" poster="${media[explainerFiles(name).poster]}" src="${media[explainerFiles(name).video]}"></video></section>`;
-const crop = (id, name, width, text) => `<section data-frame="${id}"><h2>${id}</h2><p>${text}</p>
-<div class="clip" style="width:${width}px"><iframe src="${PAGES[name][0]}" width="${width}" height="9000" scrolling="no"></iframe></div></section>`;
+const crop = (id, name, width, text, page = name) => `<section data-frame="${id}"><h2>${id}</h2><p>${text}</p>
+<div class="clip" style="width:${width}px"><iframe data-video="explain-${name}." src="${PAGES[page][0]}" width="${width}" height="11000" scrolling="no"></iframe></div></section>`;
 
 fs.writeFileSync(path.join(out, 'storyboard.html'), `<!doctype html>
 <html lang="en-GB"><meta charset="utf-8"><title>Storyboard: explainer videos</title>
@@ -32,18 +32,21 @@ ${clip('E2', 'manual', 'The manual, on the manual home page.')}
 ${clip('E3', 'mcp', 'brx-mcp, in its section on the home page.')}
 ${clip('E4', 'host', 'Hosting a match, at the top of the Run a match guide.')}
 ${clip('E5', 'weapons', 'The weapons, on the Arsenal page.')}
-${crop('P1', 'platform', 1440, 'The Platform page on a desktop: the video ends the "What is this?" section.')}
-${crop('P2', 'manual', 1440, 'The manual home page on a desktop.')}
+${crop('P1', 'platform', 1440, 'The Platform page on a desktop: the video opens the page, under the buttons.')}
+${crop('P2', 'manual', 1440, 'The manual home page on a desktop: the video sits between the search box and the topics.')}
 ${crop('P3', 'mcp', 1440, 'The home page on a desktop: the video sits above the terminal in the brx-mcp section.')}
 ${crop('P4', 'platform', 390, 'The Platform page on a phone.')}
 ${crop('P5', 'host', 1440, 'The Run a match guide on a desktop: the video sits between the contents and the first section.')}
 ${crop('P6', 'weapons', 1440, 'The Arsenal page on a desktop: the video ends the section about hits.')}
 ${crop('P7', 'host', 390, 'The Run a match guide on a phone.')}
+${crop('P8', 'platform', 1440, 'The home page on a desktop: "What is Open BRX?" opens the first section.', 'mcp')}
+${crop('P9', 'platform', 390, 'The home page on a phone.', 'mcp')}
+${crop('P10', 'manual', 390, 'The manual home page on a phone.')}
 <script>
   const frames = [...document.querySelectorAll('iframe')];
   let left = frames.length;
   function place(f) {
-    const d = f.contentDocument, fig = d?.querySelector('figure.explain');
+    const d = f.contentDocument, fig = d?.querySelector('figure.explain:has(source[src*="' + f.dataset.video + '"])');
     if (f.dataset.placed || !fig || d.readyState !== 'complete') return;
     f.dataset.placed = '1';
     d.querySelectorAll('[data-reveal]').forEach(e => { e.style.transition = 'none'; e.classList.add('in'); });
