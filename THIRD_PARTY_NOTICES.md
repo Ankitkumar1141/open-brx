@@ -13,7 +13,7 @@ SIL Open Font License, Version 1.1, copied below.
 | Font | Files | Copyright |
 |---|---|---|
 | Oswald | `site/public/fonts/oswald-latin.woff2`, `webapp/mc/public/fonts/oswald-latin.woff2` | Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont) |
-| Chakra Petch | `site/public/fonts/chakra-petch-*.woff2`, `webapp/mc/public/fonts/chakra-petch-*.woff2` | Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git) |
+| Chakra Petch | `site/public/fonts/chakra-petch-*.woff2`, `webapp/mc/public/fonts/chakra-petch-*.woff2`, `app/www/fonts/chakra-petch-*.woff2` | Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git) |
 | Saira Condensed | `site/public/fonts/saira-condensed-*.ttf`, `app/www/fonts/saira-condensed-*.ttf` | Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with Reserved Font Name "Saira" |
 
 ## Sounds

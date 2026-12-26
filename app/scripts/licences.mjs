@@ -110,8 +110,12 @@ export function generateLicences({ root, phone = false }) {
     const ofl = notices.match(/## SIL Open Font License, Version 1\.1\s+```\s*([\s\S]*?)\s*```/);
     if (!ofl) throw new Error('OFL text missing from THIRD_PARTY_NOTICES.md');
     const fonts = readdirSync(path.join(root, 'www/fonts')).filter(n => /\.(ttf|woff2?)$/i.test(n)).sort();
-    const fontCredit = notices.match(/\| Saira Condensed \|[^\n]*\| (Copyright[^\n]*?) \|/);
-    sections.push(`Fonts in app/www/fonts\n${fonts.join('\n')}\n${fontCredit?.[1] || ''}\nLicence: OFL-1.1\n${ofl[1].trim()}`);
+    const credits = ['Chakra Petch', 'Saira Condensed'].map(name => {
+      const row = notices.match(new RegExp(`\\| ${name} \\|[^\\n]*\\| (Copyright[^\\n]*?) \\|`));
+      if (!row) throw new Error(`${name} copyright missing from THIRD_PARTY_NOTICES.md`);
+      return row[1];
+    });
+    sections.push(`Fonts in app/www/fonts\n${fonts.join('\n')}\n${credits.join('\n')}\nLicence: OFL-1.1\n${ofl[1].trim()}`);
     sections.push(`Native libraries referenced by plugin builds\n\n${nativeNotices()}`);
   }
   return sections.join('\n\n' + '='.repeat(72) + '\n\n') + '\n';
