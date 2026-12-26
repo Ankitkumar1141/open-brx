@@ -61,21 +61,28 @@ venv first and drop the `.venv/bin/` part.
 
 **Once per tagger (the armory).** Do this at home, once, and again only if you re-pair a headset or
 rename a tagger. Stock taggers are identical and unlabelled, so this is what makes each one
-self-identifying.
+self-identifying. You need the laptop that runs Mission Control, with Bluetooth on, and a micro-USB data
+cable. Run `./start.sh --setup-only` once first (`start.cmd --setup-only` on Windows).
+
+You can play without this step. The gun list in KIT then stays empty until a phone connects to a tagger,
+and it marks that tagger UNREGISTERED. So connect each phone to its tagger first, then give the tagger to
+a player in Mission Control.
 
 1. Power on **exactly one** tagger and switch every other one off. With a single tagger visible on
    Bluetooth, the advert you see is certainly the tagger in your hand.
-2. Cable it to the machine over USB (the "Programing Port") and run
-   `python -m brx_mcp enroll <GunName>`. That reads the device record, saves a backup, binds the
+2. Cable it to the laptop over USB (the micro-USB "Programing Port", not the charging port). In the
+   folder that holds `start.sh`, run `.venv/bin/python -m brx_mcp enroll <GunName>`
+   (`.venv\Scripts\python -m brx_mcp enroll <GunName>` on Windows). That reads the device record, saves a backup, binds the
    serial number to the Bluetooth address and writes the tagger's name.
 3. Name the tagger its **headset sticker code**, not a player's nickname. The tagger then announces itself
    on every scan, and nicknames stay a display layer in Mission Control.
 4. Print that same code on a label and stick it on the tagger, so anyone can grab a tagger and its
    correct headset without guessing.
-5. Power-cycle the tagger and run `python -m brx_mcp armory` to confirm the row.
+5. Power-cycle the tagger and run `.venv/bin/python -m brx_mcp armory` to confirm the row
+   (`.venv\Scripts\python -m brx_mcp armory` on Windows).
 
 `~/.brx-mcp/armory.json` holds headset PINs. Keep it out of any repository, and copy it to the
-match-day machine: a fresh laptop has an empty one and will show no taggers.
+match-day machine: a fresh laptop has an empty one, so it does not know your taggers by name.
 
 **Every match.** Charge everything. Use taggers that have been powered off since the last session,
 because a tagger left powered all day starts refusing links. Put the router up, join the laptop to

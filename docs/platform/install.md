@@ -112,8 +112,9 @@ python -m venv .venv
 ```
 
 Requires Python 3.11 or later. The `[mc]` extra adds the packages Mission Control needs
-(`websockets`, `starlette`, `uvicorn`, `zeroconf`); leave it off if you only want the command line
-tools and the MCP server.
+(`websockets`, `starlette`, `uvicorn`, `zeroconf`), and `pyserial`, which `enroll`, `armory` and
+`usb-query` need to read a tagger over USB. Leave it off if you only want the other command line tools
+and the MCP server.
 
 Every command below runs through that same virtual environment's Python: `.venv/bin/python` on
 macOS and Linux, `.venv\Scripts\python.exe` on Windows. Activate the venv first

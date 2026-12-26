@@ -254,7 +254,7 @@ def test_every_core_brx_mcp_import_is_declared_eager_or_guarded():
     third-party import here must be in `[project.dependencies]`: a plain install has no extra to fall
     back on. A GUARDED import (inside a function/method, or a module-level try/except) may live in any
     extra -- `irbridge.py`'s two `import serial` call sites are the real example, both guarded, so the
-    module still loads on the MC venv that never installs `pyserial`."""
+    module still loads on a plain install, which has no `pyserial`."""
     files = _tree(BRX_MCP) + _tree(BRX_MCP / "modes") + _tree(BRX_MCP / "diag")
     if not files:
         raise Skipped("mcp/brx_mcp/ has no top-level python files")

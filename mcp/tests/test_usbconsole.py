@@ -196,3 +196,26 @@ def test_bind_address_isolation():
         assert r["name_confirmed"] is True                 # isolation → certain
         assert _uc.bind_address("NOPE", "BB:00") is False  # unknown serial
     _with_tmp_base(body)
+
+
+def test_a_missing_pyserial_is_named_not_blamed_on_the_cable():
+    """A host with no pyserial read "no cabled tagger" with the tagger on the desk (2026-12-26)."""
+    import sys
+    from unittest import mock
+    with mock.patch.dict(sys.modules, {"serial": None}):
+        try:
+            _uc.UsbConsole()
+        except RuntimeError as e:
+            assert "pyserial" in str(e) and "start.sh --setup-only" in str(e), e
+        else:
+            raise AssertionError("UsbConsole() opened with no pyserial")
+
+
+def test_a_scan_learns_the_tail_and_a_new_address_forgets_it():
+    def body():
+        _uc.add_to_inventory({"serial_head_pin": "S1", "gun_name": "Bravo", "ble_address": "uuid-1", "name_confirmed": True})
+        assert _uc.correlate([{"name": "Bravo-3d4f", "address": "uuid-1"}]) == []       # nothing newly bound
+        assert _uc.load_inventory()["S1"]["ble_tail"] == "3D4F"
+        _uc.bind_address("S1", "uuid-2")
+        assert "ble_tail" not in _uc.load_inventory()["S1"]
+    _with_tmp_base(body)
