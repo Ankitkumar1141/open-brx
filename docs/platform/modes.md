@@ -11,7 +11,8 @@ and covered by tests, but have never been fired at a person. That gap is real: a
 met a tagger can still surprise you.
 
 On 2026-10-17 a field session played all three, with four player phones and two station phones: one
-Free-for-all, one Team Deathmatch and two King of the Hill matches.
+Free-for-all, one Team Deathmatch and two King of the Hill matches. The same three were played again on
+2026-11-01, and eight Team Deathmatch matches on 2026-12-06.
 
 **Played on hardware:**
 

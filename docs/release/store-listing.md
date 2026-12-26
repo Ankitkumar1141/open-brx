@@ -43,7 +43,7 @@ description as "for Battle Company BRX taggers". The display name can change lat
 >
 > What you get:
 > - A live HUD: health, shield, ammo, the weapon in your hand, the score and the time left.
-> - Team Deathmatch, Free For All and King of the Hill.
+> - Team Deathmatch, Free For All, King of the Hill and Domination.
 > - Loadouts with a primary, a secondary and a perk, from an arsenal of weapons balanced against each other.
 > - Respawn, pickup and hill stations, from a spare phone or a small station box.
 > - The match results and a kill feed on every phone after the whistle.
