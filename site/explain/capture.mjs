@@ -55,11 +55,19 @@ export async function captureScreens(browser, { mc, hud, site }, out) {
   const jobs = [
     async () => {
       const page = await open(context, `${mc}/?mock`, 1280, 800);
-      for (const [tab, name] of [['PLAY', 'mc-play'], ['KIT', 'mc-kit']]) {
+      // only the code: the panel around it prints the laptop's address
+      await page.getByText('ARMORY', { exact: true }).first().click();
+      await page.getByRole('button', { name: /show qr codes/i }).click();
+      const code = page.getByAltText('node join QR');
+      await code.waitFor();
+      await code.screenshot({ path: path.join(out, 'mc-code.jpg'), type: 'jpeg', quality: 92 });
+      for (const [tab, name] of [['PLAY', 'mc-play'], ['KIT', 'mc-kit'], ['LOBBY', 'mc-lobby']]) {
         await page.getByText(tab, { exact: true }).first().click();
         await page.clock.runFor(1000);
         await settle(page);
         await shoot(page, out, name);
+        if (name === 'mc-play') marks.play = await boxes(page, [page.getByRole('button', { name: /team deathmatch/i }), page.getByText('10 MIN', { exact: true }), page.getByRole('button', { name: /^load/i })]);
+        if (name === 'mc-lobby') marks.notReady = await boxes(page, [0, 1].map(i => page.getByText('NOT READY', { exact: true }).nth(i)));
       }
     },
     async () => {
@@ -75,10 +83,17 @@ export async function captureScreens(browser, { mc, hud, site }, out) {
       });
       await shoot(page, out, 'mc-recap');
     },
-    ...['live', 'live-hit', 'down', 'armed'].map(stage => async () => {
+    ...['live', 'live-hit', 'down', 'armed', 'kitted', 'kitted-ready', 'idle'].map(stage => async () => {
       const page = await open(context, `${hud}/?demo&stage=${stage}`, 891, 411);
       const got = await page.evaluate(() => ({ stage: window.brxDemo?.stage, settled: window.brxDemo?.settled }));
       if (got.stage !== stage || !got.settled) throw new Error(`HUD stage did not settle: ${JSON.stringify(got)}`);
+      if (stage === 'idle') {
+        await shoot(page, out, 'hud-scan');
+        await page.evaluate(() => { window.brxDemoSync = { bound: true, pending: 0, drainedAt: 0 }; });   // the phone has scanned the code
+        await page.clock.runFor(2500);
+        await page.getByText('MC JOINED', { exact: true }).waitFor();
+        marks.gun = (await boxes(page, [page.getByText('GUN-A-3D4F')]))[0];
+      }
       await shoot(page, out, `hud-${stage}`);
     }),
     async () => {

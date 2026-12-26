@@ -14,6 +14,10 @@ The hits to kill are the pool divided by the weapon's damage, rounded up. So the
 
 That is the whole reason the arsenal can be retuned between matches without anyone touching a tagger. The weapon is data. The gun runs stock firmware and always will.
 
+```data
+explain-weapons
+```
+
 ## Classes
 
 ### Five classes, and none of them is a dumping ground

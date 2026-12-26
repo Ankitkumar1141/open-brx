@@ -2,7 +2,11 @@
 Last verified: 2026-12-20
 
 How to get from a bag of taggers to a finished game with a scoreboard. There are two ways to run
-one, and the simpler way needs nothing but a laptop.
+one, and the simpler way needs nothing but a laptop. The video shows the way with phones.
+
+```data
+explain-host
+```
 
 ## The two ways to run a game
 

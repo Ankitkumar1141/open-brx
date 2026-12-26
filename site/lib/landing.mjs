@@ -148,7 +148,7 @@ ${w.pickupOnly ? '<span class="badge">Pickup only</span>' : ''}
   },
 };
 // A narrated explainer: it has sound, so it never starts by itself. The words are in the picture and in the transcript.
-function explainer(ctx, id) {
+export function explainer(ctx, id) {
   const v = ctx.explain[id];
   if (!v) return '';
   const files = explainerFiles(id);
