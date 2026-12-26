@@ -319,7 +319,7 @@ last, because regenerating the platform wipes it.
 That last point is why **`scripts/ios-setup.sh` exists**: iOS settings we depend on have to live in
 a committed script rather than in the Xcode project. It applies the Bluetooth and camera usage strings,
 local-network/Bonjour and ATS exceptions, background Bluetooth mode, export-compliance declaration,
-fullscreen and landscape settings, and through `scripts/ios-project.py` the version, the build number and the
+fullscreen and landscape settings, and through `scripts/ios-project.py` the version, the build number, the iPhone-only target and the
 privacy manifest (`scripts/ios/PrivacyInfo.xcprivacy`) that App Store Connect needs. These are not optional — **iOS terminates an app that touches
 CoreBluetooth or the camera without the corresponding usage string**, and the crash gives no hint why.
 
