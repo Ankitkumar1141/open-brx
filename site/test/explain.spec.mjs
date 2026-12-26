@@ -50,10 +50,10 @@ test('the published videos say what the scripts and the docs say today', () => {
   }
 });
 
-for (const [url, id] of [['/platform/', 'platform'], ['/manual/', 'manual'], ['/', 'mcp'], ['/docs/run-a-game', 'host'], ['/arsenal/', 'weapons']]) {
+for (const [url, id] of [['/platform/', 'platform'], ['/manual/', 'manual'], ['/', 'platform'], ['/', 'mcp'], ['/docs/run-a-game', 'host'], ['/arsenal/', 'weapons']]) {
   test(`${url} plays the ${id} explainer on demand, with its transcript`, async ({ page }) => {
     await page.goto(url);
-    const figure = page.locator('figure.explain');
+    const figure = page.locator(`figure.explain:has(source[src*="explain-${id}."])`);
     await expect(figure).toHaveCount(1);
     const video = figure.locator('video');
     expect(await video.evaluate(v => [v.paused, v.autoplay, v.muted, v.controls, v.preload])).toEqual([true, false, false, true, 'none']);

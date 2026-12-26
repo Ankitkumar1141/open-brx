@@ -530,7 +530,7 @@ for (const p of pages) {
     const { html: inner } = renderLanding(`# ${p.title}\n\n${p.body}`, ctx);
     // the manual's front door: the search box is the point of the page, so it sits in the hero
     const content = p.layout === 'manual'
-      ? inner.replace(/<\/p>\n(?=<ul class="doors")/, `</p>\n<div class="hero-find">${SEARCH.replace('placeholder="Search, or a command like $WEAP"', 'placeholder="Search the manual, or $WEAP"')}</div>\n`)
+      ? inner.replace(/(?<=<p class="lede"[^>]*>[^]*?<\/p>)\n/, `\n<div class="hero-find">${SEARCH.replace('placeholder="Search, or a command like $WEAP"', 'placeholder="Search the manual, or $WEAP"')}</div>\n`)
       : inner;
     // the share card: a dedicated og.jpg when one is staged, else a real (non-placeholder) hero photo
     const heroImg = p.source.match(/!\[[^\]]*\]\((\/photos\/[^)\s]+)\)/);
