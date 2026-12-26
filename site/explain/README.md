@@ -1,12 +1,14 @@
 # The explainer videos
 
-Three short narrated videos, each for a viewer with no context who watches once:
+Five short narrated videos, each for a viewer with no context who watches once:
 
 | Video | Page | The ideas |
 | --- | --- | --- |
 | `platform` | `/platform` | The phone on the gun shows your game. The laptop sets it up, then gets out of the way. |
 | `manual` | `/manual` | The answers are in one place. Nothing goes in until it is confirmed. |
-| `mcp` | `/` (section brx-mcp) | You ask an AI assistant in normal words, and it works the gun. Risky commands are blocked. |
+| `host` | `/docs/run-a-game` | Three steps: get connected, pick a game, start. Then leave the laptop. |
+| `weapons` | `/arsenal` | Each weapon needs a number of hits, and each one has a catch. No weapon is best. |
+| `mcp` | `/` (section brx-mcp) | You ask an AI assistant in normal words, and it works the gun. A factory reset is blocked. |
 
 Each video has one large-type moment (`big` in `scripts.mjs`). Keep it to one.
 
@@ -16,13 +18,13 @@ You need ffmpeg, a built `app/www/` and a built `webapp/mc/dist/`, and the voice
 
 ```sh
 node site/explain/build.mjs --stills          # three frames per spoken line, about 30 s
-node site/explain/build.mjs                   # all three videos, about 3 minutes a video
+node site/explain/build.mjs                   # all five videos, about 3 minutes each
 node site/explain/build.mjs manual            # one video
 ```
 
 The output goes to the ignored folder `site/explain/out/`. To publish a video, copy its three files
 (`explain-<id>.mp4`, `explain-<id>-poster.jpg`, `explain-<id>.json`) to `site/media/`. The site build fails when
-they come from different renders. All three videos add about 9 MB to the git history, so publish a render only
+they come from different renders. All five videos add about 15 MB to the git history, so publish a render only
 when a video changes.
 
 ## The files

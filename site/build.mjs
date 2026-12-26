@@ -12,9 +12,9 @@ import { marked } from 'marked';
 import { buildWeapons, buildSounds } from './lib/data.mjs';
 import { ledFacts, ledPalette, drainDirection } from './lib/led-facts.mjs';
 import { modes as readModes, roles as readRoles, release as readRelease, arsenal as readArsenal } from './lib/facts.mjs';
-import { renderLanding } from './lib/landing.mjs';
+import { explainer, renderLanding } from './lib/landing.mjs';
 import { highlight } from './lib/highlight.mjs';
-import { explainers } from './lib/explain.mjs';
+import { EXPLAINERS, explainers } from './lib/explain.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
@@ -200,6 +200,7 @@ renderer.code = function ({ text, lang }) {
   if (lang === 'data') {
     const key = text.trim();
     if (key === 'download') return downloadCard();
+    if (EXPLAINERS.some(id => key === `explain-${id}`)) return explainer(ctx, key.slice('explain-'.length));
     const d = DATA_TABLES[key];
     if (!d) return `<p class="todo">TODO: unknown data table "${esc(key)}"</p>\n`;
     return `<section class="dt" data-table="${key}">
@@ -551,7 +552,7 @@ write('404.html', shellDoc({ slug: '/404', title: 'Page not found', body: 'That 
 const IDENT = /(\$[A-Z][A-Z0-9]*|\b[A-Z]{1,2}\d{2,3}[A-Z]?\b|\bt\d{1,2}\b)/g;
 const index = [];
 for (const p of pages.filter(p => p.layout === 'doc')) {
-  const lines = p.body.split('\n');
+  const lines = p.body.replace(/```data\n[\s\S]*?```/g, "").split("\n");   // a generated component is not page text
   let head = null, anchor = '', buf = [];
   const flush = () => {
     if (!head && !buf.length) return;

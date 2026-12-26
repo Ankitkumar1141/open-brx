@@ -1,4 +1,4 @@
-// The three explainer videos' files and records, site/media/explain-<id>.*. site/explain/build.mjs writes them.
+// The explainer videos' files and records, site/media/explain-<id>.*. site/explain/build.mjs writes them.
 import fs from 'node:fs';
 import path from 'node:path';
 import { sha256 } from './highlight.mjs';

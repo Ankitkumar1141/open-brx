@@ -2,12 +2,20 @@
 // The canvas is 1920 by 1080. Keep the picture above y = 900: the captions sit below it.
 const shot = name => `<img src="/explain/screens/${name}.jpg" alt="">`;
 const photo = (add, name, o) => add('', { cls: 'photo', w: 1920, h: 1080, y: 540, ...o, style: `background-image:url("/photos/${name}.jpg");${o.style || ''}` });
-// a laptop showing one screen; zoom > 1 shows its top left part larger
-const laptop = (add, name, zoom, o) => add(`<div><img src="/explain/screens/${name}.jpg" alt="" style="width:${zoom * 100}%"></div>`, { cls: 'laptop', w: 1220, ...o });
+// a laptop showing one screen; zoom > 1 shows its top left part larger, and a negative zoom its top right part
+const laptop = (add, name, zoom, o) => add(`<div><img src="/explain/screens/${name}.jpg" alt="" style="width:${Math.abs(zoom) * 100}%;${zoom < 0 ? `margin-left:${(1 + zoom) * 100}%` : ''}"></div>`, { cls: 'laptop', w: 1220, ...o });
 const spot = (add, x, y, w, h, a, b) => add('', { w, h, x, y, style: 'border:5px solid #ffb02e;border-radius:14px' }).show(a, 0.2).hide(b, 0.2);
 // a box around a part of a screen that is drawn at (cx, cy), w by h
 const mark = (add, m, cx, cy, w, h, a, b) => spot(add, cx - w / 2 + (m.x + m.w / 2) * w, cy - h / 2 + (m.y + m.h / 2) * h, m.w * w + 20, m.h * h + 20, a, b);
 const TICK = '<svg viewBox="0 0 44 44"><path d="M8 23l10 10 18-22"/></svg>';
+
+// a box around a part of the screen in a laptop at (960, 460), with the laptop's own zoom
+const onLaptop = (add, m, zoom, a, b) => {
+  const w = 1196 * Math.abs(zoom), h = w * 0.625;
+  mark(add, m, zoom < 0 ? 1558 - w / 2 : 362 + w / 2, 96 + h / 2, w, h, a, b);
+};
+// one step of a list: its number, then its words
+const step = (add, n, text, y) => add(`<span class="acc" style="display:inline-block;width:110px">${n}</span>${text}`, { cls: 'txt', y, style: 'font-size:92px;width:900px' });
 
 function big(add, at, line, first, second, split, out) {
   add(first, { cls: 'big', y: 390 }).show(at(line), 0.15).hide(out, 0.2);
@@ -185,5 +193,104 @@ export const SCENES = {
     add('brx-mcp', { cls: 'big', y: 360 }).show(at('c8') - 0.05, 0.3);
     add('A new tool for your AI assistant', { cls: 'ui muted', y: 520, style: 'font-size:52px' }).show(at('c8', 0.3), 0.3);
     add('github.com/tony99nyr/open-brx', { cls: 'ui acc', y: 660, style: 'font-size:56px' }).show(at('c9'), 0.4);
+  },
+
+  host({ add, at, marks, tick }) {
+    const hero = photo(add, 'hero', { style: 'background-position:20% 40%', o: 1, s: 1.08 });
+    hero.to(0, { s: 1.02 }, at('h2') - 0.3).to(at('h1', 0.5), { o: 0.14 }, 0.5).hide(at('h2') - 0.2);
+    ['Get connected', 'Pick a game', 'Start'].forEach((text, i) => step(add, i + 1, text, 270 + i * 170).show(at('h1', 0.62) + i * 0.3, 0.2).hide(at('h2') - 0.2));
+
+    // 1. the gun, the headset, the phone, then the Wi-Fi around the laptop
+    const kit = photo(add, 'kit', { style: 'background-position:50% 45%', s: 1.02 });
+    kit.show(at('h2') - 0.1, 0.4).hide(at('h2', 0.72), 0.3);
+    spot(add, 760, 520, 1330, 560, at('h2', 0.4), at('h2', 0.5));
+    spot(add, 1400, 175, 480, 330, at('h2', 0.5), at('h2', 0.6));
+    add(shot('hud-kitted'), { cls: 'phone', w: 760, x: 1420, y: 640, s: 0.9 }).show(at('h2', 0.6), 0.2).to(at('h2', 0.6), { s: 1 }, 0.3).hide(at('h2', 0.72), 0.2);
+    const ring = add('', { cls: 'ring', w: 1240, h: 700, y: 460, s: 0.7 });
+    ring.show(at('h2', 0.74)).to(at('h2', 0.74), { s: 1 }, 0.6).hide(at('h3') - 0.2);
+    add('Wi-Fi', { cls: 'ui', y: 110, style: 'font-size:34px;color:#8fd3ff;background:var(--bg);padding:0 16px' }).show(at('h2', 0.8)).hide(at('h3') - 0.2);
+    laptop(add, 'mc-play', 1.5, { y: 460, s: 0.3 }).show(at('h2', 0.74)).hide(at('h3') - 0.2);
+    [[600, 330], [600, 590], [1320, 330], [1320, 590]].forEach(([x, y], i) => add(shot('hud-kitted'), { cls: 'phone mini b', w: 270, x, y }).show(at('h2', 0.76) + i * 0.1, 0.2).hide(at('h3') - 0.2));
+
+    // the phone scans the code, the player taps a gun, and the laptop puts a name to it
+    add(shot('mc-code'), { cls: 'screen', w: 470, x: 560, y: 450 }).show(at('h3') - 0.1, 0.25).hide(at('h3', 0.27), 0.2);
+    add(shot('hud-scan'), { cls: 'phone', w: 800, x: 1320, y: 450 }).show(at('h3', 0.03), 0.25).hide(at('h3', 0.27), 0.2);
+    add(shot('hud-idle'), { cls: 'phone', w: 1500, y: 450 }).show(at('h3', 0.28), 0.25).hide(at('h3', 0.54), 0.2);
+    mark(add, marks.gun, 960, 450, 1472, 1472 * 411 / 891, at('h3', 0.36), at('h3', 0.54));
+    laptop(add, 'mc-kit', 1.45, { y: 460 }).show(at('h3', 0.55), 0.25).hide(at('h4') - 0.2);
+
+    // 2. the game
+    laptop(add, 'mc-play', 1.45, { y: 460 }).show(at('h4') - 0.1).hide(at('h4', 0.88), 0.2);
+    laptop(add, 'mc-play', 1, { y: 460 }).show(at('h4', 0.86), 0.2).hide(at('h5') - 0.2);
+    marks.play.forEach((m, i) => onLaptop(add, m, i === 2 ? 1 : 1.45, at('h4', [0.3, 0.64, 0.92][i]), i === 2 ? at('h5') - 0.2 : at('h4', [0.6, 0.86][i])));
+
+    // ready, and who is not
+    const ready = add(shot('hud-kitted') + shot('hud-kitted-ready'), { cls: 'phone', w: 1500, y: 450 });
+    ready.show(at('h5') - 0.1).hide(at('h5', 0.47), 0.25);
+    const tapped = ready.el.querySelectorAll('img')[1];
+    tick(t => { tapped.style.opacity = +(t > at('h5', 0.36)); });
+    laptop(add, 'mc-lobby', -1.25, { y: 460 }).show(at('h5', 0.47), 0.25).hide(at('h6') - 0.2);
+    marks.notReady.forEach(m => onLaptop(add, m, -1.25, at('h5', 0.72), at('h6') - 0.2));
+
+    // 3. every phone is ready, then the countdown
+    [[510, 330], [960, 330], [1410, 330], [510, 610], [960, 610], [1410, 610]].forEach(([x, y], i) => {
+      add(shot('hud-kitted-ready'), { cls: 'phone mini b', w: 400, x, y }).show(at('h6') + i * 0.08, 0.2).to(at('h6', 0.55), { o: 0.16 }, 0.4).hide(at('h7') - 0.25);
+    });
+    const count = add('30', { cls: 'big', y: 450, style: 'font-size:420px' });
+    count.show(at('h6', 0.58), 0.2).hide(at('h7') - 0.25);
+    tick(t => { count.el.textContent = String(30 - Math.max(0, Math.floor(t - at('h6', 0.7)))); });
+    big(add, at, 'h7', 'Now leave the laptop.', 'Go and play.', 0.58, at('h8') - 0.25);
+
+    laptop(add, 'mc-recap', 1.2, { y: 460, s: 0.9 }).show(at('h8') - 0.1).to(at('h8') - 0.1, { s: 1 }, 0.6).hide(at('h9') - 0.2);
+    photo(add, 'kit', { style: 'background-position:50% 45%', s: 1.02 }).show(at('h9') - 0.1, 0.4).hide(at('h10') - 0.1);
+    spot(add, 1400, 175, 480, 330, at('h9', 0.4), at('h10') - 0.2);
+    endCard(add, at('h10'), 'Host a match', 'The full guide is on this page.', 'Part of Open BRX');
+  },
+
+  weapons({ add, at, tick }) {
+    const art = (name, o) => add(`<img src="/photos/weapon-${name}.jpg" alt="">`, { cls: 'screen', w: 760, ...o });
+    const NAMES = ['assault_rifle', 'sniper_rifle', 'shotgun', 'burst_rifle', 'energy_rifle', 'suppressor', 'amr', 'charge_rifle', 'toxin_rifle'];
+    NAMES.forEach((name, i) => {
+      art(name, { w: 480, x: 420 + (i % 3) * 540, y: 165 + Math.floor(i / 3) * 285 }).show(0.1 + i * 0.12, 0.25).to(at('w1', 0.5), { o: 0.25 }, 0.4).hide(at('w2') - 0.2);
+    });
+    add('Which one is best?', { cls: 'big', y: 470, style: 'font-size:150px' }).show(at('w1', 0.52), 0.2).hide(at('w2') - 0.2);
+
+    // a health bar that loses one piece per hit, and the count of hits
+    const health = (y, w, hits, from, every, show, out) => {
+      const bar = add(`<div style="display:flex;gap:6px;height:64px">${'<i style="flex:1;border-radius:4px"></i>'.repeat(hits)}</div>`, { w, x: 960, y });
+      bar.show(show, 0.2).to(out, { o: 0 }, 0.25);
+      const pieces = bar.el.querySelectorAll('i');
+      tick(t => pieces.forEach((p, i) => {
+        const gone = t >= from + (hits - 1 - i) * every;
+        p.style.background = gone ? '#1b2633' : '#3ddc84';
+      }));
+    };
+    health(400, 1200, 6, at('w2', 0.4), 0.42, at('w2', 0.12), at('w3') - 0.2);
+    add('Your health', { cls: 'ui muted', y: 310, style: 'font-size:46px' }).show(at('w2', 0.12)).hide(at('w3') - 0.2);
+    add("You're down", { cls: 'big', y: 590, style: 'font-size:120px' }).show(at('w2', 0.86), 0.15).hide(at('w3') - 0.2);
+
+    // one weapon: its picture, the hits it needs, and the catch
+    const card = (line, name, title, hits, every, catchText, catchAt, out) => {
+      art(name, { x: 540, y: 340 }).show(at(line) - 0.1, 0.25).hide(out);
+      add(title, { cls: 'txt', x: 1370, y: 215, style: 'font-size:72px;width:760px' }).show(at(line) - 0.05).hide(out);
+      add(`<b style="font-size:150px">${hits}</b> ${hits === 1 ? 'hit' : 'hits'}`, { cls: 'txt', x: 1370, y: 350, style: 'font-size:72px;width:760px' }).show(at(line, 0.3), 0.15).hide(out);
+      add(catchText, { cls: 'ui', x: 1370, y: 495, style: 'font-size:46px;width:760px;color:#ffb02e' }).show(at(line, catchAt), 0.2).hide(out);
+      health(720, 1540, hits, at(line, 0.36), every, at(line) - 0.05, out);
+    };
+    card('w3', 'assault_rifle', 'Assault rifle', 13, 0.1, 'Fires fast', 0.8, at('w4') - 0.2);
+    card('w4', 'sniper_rifle', 'Sniper rifle', 2, 1.3, 'Reload after every shot', 0.6, at('w5') - 0.2);
+    card('w5', 'shotgun', 'Shotgun', 3, 0.45, 'Best up close', 0.78, at('w6') - 0.2);
+    big(add, at, 'w6', "There's no best weapon.", 'Just the right fight.', 0.55, at('w7') - 0.25);
+    card('w7', 'rocket_launcher', 'Rocket launcher', 1, 1, 'Find it on the field', 0.7, at('w8') - 0.2);
+
+    // the same rifle against more health
+    art('assault_rifle', { w: 520, x: 960, y: 215 }).show(at('w8') - 0.1).hide(at('w9') - 0.2);
+    const row = (hits, w, y, t) => {
+      add(`<div style="display:flex;gap:6px;height:64px">${'<i style="flex:1;border-radius:4px;background:#3ddc84"></i>'.repeat(hits)}</div>`, { w, x: 260 + w / 2, y }).show(t, 0.25).hide(at('w9') - 0.2);
+      add(`${hits} hits`, { cls: 'txt', x: 1680, y, style: 'font-size:64px;width:240px' }).show(t, 0.25).hide(at('w9') - 0.2);
+    };
+    row(13, 960, 520, at('w8', 0.06));
+    row(17, 1255, 680, at('w8', 0.4));
+    endCard(add, at('w9'), 'The arsenal', 'Every weapon, and the fight it is for.', 'Part of Open BRX');
   },
 };

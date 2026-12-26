@@ -1,4 +1,4 @@
-// The words of the three explainer videos. One entry per spoken line; "|" splits a line into captions.
+// The words of the explainer videos. One entry per spoken line; "|" splits a line into captions.
 // `say` replaces the spoken text where the voice needs a different spelling. `big` shows the line as
 // large type instead of a caption: keep it for one moment per video.
 // A part that starts with "^" is spoken with no caption, because the picture already shows those words.
@@ -72,14 +72,72 @@ export const VIDEOS = {
       ['mcp/brx_mcp/protocol.py', '"FACTORY": "factory restore'],
     ],
   },
+  host: {
+    title: 'How do you host a match?',
+    poster: ['h4', 0.2],
+    lines: [
+      ['h1', "Somebody has to run the game.|If that's you, don't worry. It's three steps."],
+      ['h2', 'Step one: get everybody connected.|Each player has a gun, a headset,|and a phone on the same Wi-Fi as your laptop.'],
+      ['h3', 'They scan the code on your screen,|and tap their own gun in the list.|Then, on the laptop, you put a name|to each gun.'],
+      ['h4', 'Step two: pick a game.|Team Deathmatch is a good first one.|Choose how long it lasts, and load it.'],
+      ['h5', "Everybody picks a weapon and taps ready.|If someone isn't ready, the laptop shows you who."],
+      ['h6', 'Step three: send it to the guns, and start the countdown.|You get thirty seconds to walk to your side.'],
+      ['h7', 'Now leave the laptop.|Go and play.', { big: true }],
+      ['h8', "When it's over, come back to the laptop.|The scores come in, and you see who won."],
+      ['h9', "One tip before you go.|Check that every headset is switched on.|It's the usual reason a gun won't join."],
+      ['h10', 'The full guide is right here on this page.'],
+    ],
+    claims: [
+      ['docs/platform/run.md', '**SET MY GUN** and then taps their own tagger'],
+      ['docs/platform/run.md', 'On each phone: join the game Wi-Fi'],
+      ['docs/platform/run.md', "Add the player in Mission Control. Assign the player's tagger in"],
+      ['webapp/mc/src/screens/Armory.tsx', 'WHO CARRIES THIS?'],    // a phone that joined first: the host gives its gun a name
+      ['docs/platform/install.md', 'scan the QR code your host shows at the field'],
+      ['docs/platform/run.md', 'The default is 30 seconds'],
+      ['docs/platform/run.md', 'Players ready up on their phones, then you push the configuration'],
+      ['docs/platform/run.md', 'This is the single most common cause of'],
+      ['docs/platform/run.md', 'Mission Control is setup, start and recap only.'],
+    ],
+  },
+  weapons: {
+    title: 'Which weapon is best?',
+    poster: ['w1', 0.95],
+    lines: [
+      ['w1', 'Everybody asks the same question.|Which weapon is the best one?'],
+      ['w2', "Here's how it works. Every hit takes a bite out of your health.|When it's all gone, you're down."],
+      ['w3', 'With the assault rifle, that takes thirteen hits.|It sounds like a lot, but it fires fast.', { hold: 0.3 }],
+      ['w4', 'The sniper rifle only needs two.|But after every shot, you have to reload.', { hold: 0.3 }],
+      ['w5', 'The shotgun needs three, and it gets there quickly.|But it works best up close.', { hold: 0.3 }],
+      ['w6', "There's no best weapon.|Just the right fight.", { big: true }],
+      ['w7', 'Well, there is a rocket launcher. One hit, and you\'re down.|But nobody starts with it. You have to find it on the field.'],
+      ['w8', 'And if you want longer fights, the host gives everybody more health.|The weapons stay the same. It just takes more hits.'],
+      ['w9', "They're all on this page.|Pick one you like the look of."],
+    ],
+    claims: [
+      ['docs/platform/arsenal.md', 'there an assault rifle takes 13 hits'],
+      ['docs/platform/arsenal.md', 'The same rifle takes 17 hits if the host raises the pool to 150'],
+      ['docs/platform/arsenal.md', 'has to be found on the field rather than chosen'],
+    ],
+    // the numbers that the words and the pictures give: [weapon_id, fields of mcp/brx_mcp/mc/weapons.json]
+    weapons: [
+      ['assault_rifle', { htk: 13 }], ['sniper_rifle', { htk: 2, mag: 1 }],
+      ['shotgun', { htk: 3, range_band: 'close' }], ['rocket_launcher', { htk: 1, pickup_only: true }],
+    ],
+  },
 };
 
 export const plain = text => text.replaceAll('|', ' ').replaceAll('^', '');
 export const transcript = id => VIDEOS[id].lines.map(([, text]) => plain(text));
 
-// What a video says that the repo no longer says.
+// What a video says that the repo no longer says. The render and the site tests both refuse it.
 export function brokenClaims(id, repo) {
-  return VIDEOS[id].claims
-    .filter(([file, anchor]) => !fs.readFileSync(path.join(repo, file), 'utf8').includes(anchor))
-    .map(([file, anchor]) => `${id}: ${file} no longer says "${anchor}"`);
+  const read = file => fs.readFileSync(path.join(repo, file), 'utf8');
+  const { claims, weapons = [] } = VIDEOS[id];
+  const broken = claims.filter(([file, anchor]) => !read(file).includes(anchor)).map(([file, anchor]) => `${id}: ${file} no longer says "${anchor}"`);
+  const { weapons: catalogue } = weapons.length ? JSON.parse(read('mcp/brx_mcp/mc/weapons.json')) : {};
+  for (const [weapon, fields] of weapons) for (const [field, value] of Object.entries(fields)) {
+    const now = catalogue.find(w => w.weapon_id === weapon)?.[field];
+    if (now !== value) broken.push(`${id}: ${weapon} ${field} is ${now}, and the video says ${value}`);
+  }
+  return broken;
 }
