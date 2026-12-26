@@ -1,10 +1,11 @@
 # Platform docs
-Last verified: 2026-12-20
+Last verified: 2026-12-26
 
 Reference for installing and running Open BRX.
 
 - [Install](/docs/install/): what you need, the Android app, the Python package, running Mission Control, first contact with a tagger, the MCP server for agents.
 - [Running a match](/docs/run-a-game/): the two ways to run a game, setup, muster, reaching phones over the internet, during the match, after, reporting a problem and troubleshooting.
+- [Use a spare phone as a station](/docs/stations/): a hill, a respawn station or a powerup on a phone with no tagger.
 - [Modes and game setup](/docs/modes/): the modes Open BRX runs, how a game is put together, loadouts and weapons.
 - [What the lights mean in a game](/docs/leds/): the tagger body and headset LEDs during a hosted match.
 - [Download](/download/): the Android app, iOS, and the laptop package.

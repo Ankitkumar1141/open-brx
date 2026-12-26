@@ -76,13 +76,14 @@ first commands are outside the repo (the bench folder's checklist).
 | 51 | 🟢 F592 (1) | 10 | No sim (load over two guns). |
 | 36, 46 | 🟡 F395, F21, F442, F396 | 6 | Eyes only. |
 
-**5. Hills and stations in a 12 m hall (about 110 min).**
+**5. Hills and stations in a 12 m hall (about 130 min).**
 
 | step | row | min | the sim says; the bench confirms |
 |---|---|---|---|
 | 56, 65 | 🔴 F440 | 25 | Chaos: a binary circle, 2 s median, 4 s grace. The 8 dB phone asymmetry is radio. Tony picks the advert power after. |
 | P9 | 🟠 F648 | 20 | Chaos: a hill that missed arming takes the newest game byte and warns. Confirm: Bluetooth off and on mid-match. |
 | 56, 57 | 🟠 F383 | 20 | The default -78 reaches Stick and phone hills. RSSI is radio. |
+| P7 | 🟠 F666 | 20 | Chaos: points equal the owner timelines through drops; `own_ms` rises. Three utility phones as hills. |
 | 54 | 🟠 F525 | 10 | Chaos and stage: the latch goes within 2 s of the last advert. |
 | 55 | 🟠 F526 | 10 | Stage: the player claims the free station. Two real stations. |
 | 59 | 🟠 F345 | 10 | The threshold is -57 per platform. Walk in at about 3 m. |
@@ -90,7 +91,7 @@ first commands are outside the repo (the bench folder's checklist).
 | F444 | 🟠 F444 | 5 | Chaos: the badge fires at capture start. Eyes on the enemy-captured card. |
 | 62 | 🔴 F464 | 0 | Skip unless a labelled dense-advert APK exists (chaos: about 29 of 200 stray captures). |
 
-**6. The Sticks, after P1 (about 255 min).** The host tests (22 files) and `stick_sim.py` (69 scenarios, 0 flagged)
+**6. The Sticks, after P1 (about 240 min).** The host tests (22 files) and `stick_sim.py` (69 scenarios, 0 flagged)
 pass on main; each step keeps only its radio, Wi-Fi, flash or eyes part.
 
 | step | row | min | the sim says; the bench confirms |
@@ -101,7 +102,6 @@ pass on main; each step keeps only its radio, Wi-Fi, flash or eyes part.
 | SR22 | 🔴 F650 | 5 | A Stick Rockets powerup: a double ALT after a heavy. |
 | P2 (2, 5) | 🟠 F642 | 10 | Host: the dial order and last good. Confirm real mDNS (not with MC under WSL) and a reboot rejoin. |
 | P6, P18 | 🟠 F658 | 21 | Host: the hill follows live-bit players of the newest game. Confirm on real BLE with two phones. |
-| P7 | 🟠 F666 | 15 | Chaos: points equal the owner timelines through drops; host: `own_ms` rises. Three real hills. |
 | 67 | 🟠 F417 | 20 | One award per spawn. A true two-phone race. |
 | 66 | 🟠 F399 | 12 | The Stick leg adds about 0.1 s. Nine real claims within about 1 s. |
 | 76 | 🟠 F453 | 10 | Claim kept until acked, resent every 2 s. Pull Wi-Fi mid-claim. |
@@ -192,10 +192,10 @@ procedure. The minutes come from those steps. The total is about 25 h 50 min, so
 6. **Two guns, both phones, MC and a phone station (about 135 min).** Steps 36 (F395, F21), 38 (F438), 40 (F298,
    S57), 41 (F461), 42 (F459), 43 (F460), 44 (F436), 45 (F447), 46 (F442, F396), 48 (F463), 49 (F536), 50 (F296)
    and 51 (F592 part 1). F444 waits for its enemy-captured card (desk) before its bench.
-7. **Hills and stations in a 12 m hall (about 105 min).** Steps 54 (F525), 55 (F526), 56 and 57 (F440, F383),
+7. **Hills and stations in a 12 m hall (about 125 min).** P7 (F666, three utility phones as hills, 20 min). Steps 54 (F525), 55 (F526), 56 and 57 (F440, F383),
    58 (F452 (c)), 59 (F345), 60 (F443, F365) and 61 (F448). Step 62 (F464) only with a labelled dense-advert APK.
-8. **The Sticks (about 400 min).** SR22 with a Stick Rockets powerup (F650, 5 min). P2 parts 2 and 5 (F642, which
-   holds F397's check). P18 (F658's powerup and respawn Sticks). H7 (F673). P20 (F671) and P21 (F675). P23 (F692, saved networks), P24 (F693, battery). P6 (F658), P7 (F666) and P15 (A88). Steps 64 (F434),
+8. **The Sticks (about 380 min).** SR22 with a Stick Rockets powerup (F650, 5 min). P2 parts 2 and 5 (F642, which
+   holds F397's check). P18 (F658's powerup and respawn Sticks). H7 (F673). P20 (F671) and P21 (F675). P23 (F692, saved networks), P24 (F693, battery). P6 (F658) and P15 (A88). Steps 64 (F434),
    65 (F383, F440), 66 (F399, F380, F425), 67 (F417), 68 (F450), 69 (F345), 70 (F388), 71 (F504, F391),
    73 (F389), 74 (F386), 75 (F374), 76 (F453, a baseline: the fix is not built), 77 (F353), 78 (F519), 79 (F521),
    80 (F508), 81 (F392), 82 (F398) and 83 (H8). Optional: step 84 (F452 (b)).
@@ -214,13 +214,13 @@ With the rig about 1 m from a headset, one word sometimes lands twice on two sen
 
 | # | when | minutes | step | procedure |
 |---|---|---|---|---|
-| P1 | before a game | 40 | Reflash all 6 Sticks over USB from main (about 6 min a Stick; MC has seen 3 of them, and the other 3 have never joined, so they likely need the first-flash download mode and their Wi-Fi set), one Stick on USB at a time (auto-detect refuses two). Old firmware has no F642 self-discovery and no F658 scope check, live-bit follow or `own_ms`, so P6 and P7 fail without it; it also misreads advert byte 6, so powerup claims go to nobody, and it advertises no A88 hill tally (P15). Phones may get the new APK (P3) before this step; the Stick steps P2, P6, P7 and P15 must follow it. Until the reflash, do not use a Stick as a station in a match: an old Stick misreads byte 6 of a new phone's advert, so its powerup claims go to nobody. Commands and the post-flash check: [P1 in detail](#p1-in-detail-the-stick-reflash) below. | [NEXT step 63](#next-the-bench-after-0430-2026-10-26) (the control and the pass); [`hardware/m5sticks3/README.md`](../hardware/m5sticks3/README.md) → *The fast loop* (`stick.py flash`) |
+| P1 | before a game | 40 | Reflash all 6 Sticks over USB from main (about 6 min a Stick; MC has seen 3 of them, and the other 3 have never joined, so they likely need the first-flash download mode and their Wi-Fi set), one Stick on USB at a time (auto-detect refuses two). Old firmware has no F642 self-discovery and no F658 scope check, live-bit follow or `own_ms`, so P6 fails without it; it also misreads advert byte 6, so powerup claims go to nobody, and it advertises no A88 hill tally (P15). Phones may get the new APK (P3) before this step; the Stick steps P2, P6 and P15 must follow it. Until the reflash, do not use a Stick as a station in a match: an old Stick misreads byte 6 of a new phone's advert, so its powerup claims go to nobody. Commands and the post-flash check: [P1 in detail](#p1-in-detail-the-stick-reflash) below. | [NEXT step 63](#next-the-bench-after-0430-2026-10-26) (the control and the pass); [`hardware/m5sticks3/README.md`](../hardware/m5sticks3/README.md) → *The fast loop* (`stick.py flash`) |
 | P2 | before a game | 15 | **Parts 1, 3 and 4 PASS 2026-11-14; parts 2 and 5 still open.** F642 on one Stick: (1) a typed address that is absent, then the log shows typed, (2) mDNS, (3) the subnet scan, (4) a welcome and "last good saved"; (5) a reboot rejoins through the last good MC. A moved MC is found again (one Stick is enough). Then power the other two and see each one join MC. | FOLLOWUPS F642 |
 | P3 | before a game | 20 | Build the APK from a main checkout and install it on every phone, one phone at a time. It need not wait for P1 (see P1). The iPhone build needs the MacBook. | [`app/README.md`](../app/README.md) (`npm run android:install`); the iPhone: `.claude/skills/iphone-build` |
 | P4 | before a game | 5 | Parts 1 and 2 PASS 2026-11-08 (all three phones joined by themselves); parts 3 and 4 are still open. F659. (1) The black phone, with its stale `:8765` address, joins MC by itself. (2) Each other phone joins by itself. (3) A phone this MC has never seen (or any phone on a fresh MC home) shows NEW PHONE JOINED on the console; a phone it already knows does not. (4) Every phone shows in the LOBBY before READY. | FOLLOWUPS F659 |
 | P5 | before a game on the Mac | 10 | The Mac 5-step check, with the phone that could not ping on 2026-11-01 (F643). Skip it when MC runs on the PC. | [`mac-dev-runbook.md`](mac-dev-runbook.md) §1b, *5-step check* |
 | P6 | before a game | 5 | Hill off: an FFA with hills turned off, with a Stick hill powered in the field. | FOLLOWUPS F658 (its hill-off bench line) |
-| P7 | before a Domination game | 20 | F666: three Stick hills, a Domination game, two players. Check the target reads 1000 before START (a KOTH game before it can carry its hold target over, F666 item 6). Capture each hill once; an owned hill keeps scoring while contested; the console shows the score. The phone HUD shows one hill only for now (F666 item 2). | FOLLOWUPS F666 (open item 5), [`domination-design.md`](domination-design.md) §2 |
+| P7 | before a Domination game | 20 | F666: three utility phones as hills ([how](platform/stations.md)), a Domination game, two player phones, all on the APK from P3. Check the target reads 1000 before START. Capture each hill once; an owned hill keeps scoring while contested; the console shows the score. Each player phone shows the three lettered hills, A, B and C, with their owners. | FOLLOWUPS F666 (open item 5), [`domination-design.md`](domination-design.md) §2 |
 | P8 | before a game (P0) | 8 | Swap and reload: SR16, SR6, SR7 and SR8 passed on 2026-11-14/15; SR5 part 3 and the SR23 tap cases passed on 2026-11-22; SR13, SR22 and SR24 (P0, the 2026-11-29 desync) are still open. Zero desyncs is the pass. | [the swap and reload sheet](#next-game-swap-and-reload-the-torture-sheet-f650-f645) |
 | P9 | before a game with phone hills | 20 | F648: arm a phone hill, toggle its Bluetooth off and on mid-match. Pass: it logs "the advert is down" and comes back with the point intact. Needs the APK from P3. Then a short KOTH match on that phone hill (10 min). | FOLLOWUPS F648 |
 | P15 | before a Domination game | 70 | A88, the hill tally relay, HT1-HT5, after P1, P3 and P7. HT4 and HT5 need brx4's MC half of A88 on main (`config.hill_tally`). | [HT1-HT5](#next-the-hill-tally-relay-a88) |
