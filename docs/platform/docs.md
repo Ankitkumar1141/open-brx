@@ -3,6 +3,7 @@ Last verified: 2026-12-26
 
 Reference for installing and running Open BRX.
 
+- [What's in Open BRX](/docs/features/): every feature, and how well each one is tested.
 - [Install](/docs/install/): what you need, the Android app, the Python package, running Mission Control, first contact with a tagger, the MCP server for agents.
 - [Running a match](/docs/run-a-game/): the two ways to run a game, setup, muster, reaching phones over the internet, during the match, after, reporting a problem and troubleshooting.
 - [Use a spare phone as a station](/docs/stations/): a hill, a respawn station or a powerup on a phone with no tagger.

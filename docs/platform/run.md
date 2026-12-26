@@ -32,7 +32,7 @@ a MacBook host, and an outdoor Team Deathmatch on 2026-09-01 with two Android ph
 field session played four matches (Free-for-all, Team Deathmatch and two King of the Hill) with four
 player phones and two station phones. It is also unfinished and changes week to week, and the
 published Android build can be behind the current game rules. Three things have never been run: a
-dispersed start with players out of Wi-Fi range before T-0, a recovery after real coverage loss, and
+dispersed start with players out of Wi-Fi range before T-0, a recovery after a real loss of the field Wi-Fi with no mobile data, and
 a 20 minute soak. The 2026-10-17 field day does not count as that recovery, because all four player phones stayed on the Wi-Fi and kept sending status all day. It did lead to fixes in how Mission Control waits for results, which were then measured and tested. On 2026-12-06 a field session played eight 5-minute matches with four player phones. Phones dropped off the Wi-Fi mid-match, and between matches Android kept them off it. That led to the OFF THE FIELD WI-FI line and CONNECT AND SYNC (see *When something goes wrong*).
 
 ## What you need

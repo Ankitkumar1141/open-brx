@@ -13,6 +13,7 @@ If something is not on this page, it is not a feature. Adopted 2026-09-09 (see `
 | `docs/platform/docs.md` | `/docs` | Platform docs |
 | `docs/platform/install.md` | `/docs/install` | Install |
 | `docs/platform/run.md` | `/docs/run-a-game` | Running a match |
+| `docs/platform/features.md` | `/docs/features` | What's in Open BRX |
 | `docs/platform/stations.md` | `/docs/stations` | Use a spare phone as a station |
 | `docs/platform/modes.md` | `/docs/modes` | Modes and game setup |
 | `docs/platform/leds.md` | `/docs/leds` | What the lights mean in a game |
