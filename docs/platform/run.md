@@ -1,5 +1,5 @@
 # Running a match
-Last verified: 2026-12-20
+Last verified: 2026-12-26
 
 How to get from a bag of taggers to a finished game with a scoreboard. There are two ways to run
 one, and the simpler way needs nothing but a laptop.
@@ -46,6 +46,8 @@ For Mission Control plus phones, all of the above, and:
   option and is what the first two live matches used. The laptop's own hotspot works for a small game.
 - One phone per player, with the Open BRX app installed and paired to that player's tagger
   **before** match day. Install it at home, where there is internet.
+- Optional: a spare phone as a hill, a respawn station or a powerup. See
+  [Use a spare phone as a station](/docs/stations/).
 - The armory map for your taggers (`~/.brx-mcp/armory.json`) on the machine that will host.
 - Keep `~/.brx-mcp/mc-install-secret` on the machine that hosts. A new one makes every phone scan the QR again.
 - Put the router in the middle of the field, raised. Give it a steady internet uplink or none at all.

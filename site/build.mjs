@@ -39,6 +39,7 @@ const PAGES = [
   { file: 'platform/docs.md', slug: '/docs', section: 'docs', nav: 'Overview', layout: 'doc' },
   { file: 'platform/install.md', slug: '/docs/install', section: 'docs', nav: 'Install', layout: 'doc' },
   { file: 'platform/run.md', slug: '/docs/run-a-game', section: 'docs', nav: 'Run a match', layout: 'doc' },
+  { file: 'platform/stations.md', slug: '/docs/stations', section: 'docs', nav: 'Stations', layout: 'doc' },
   { file: 'platform/modes.md', slug: '/docs/modes', section: 'docs', nav: 'Modes and setup', layout: 'doc' },
   { file: 'platform/leds.md', slug: '/docs/leds', section: 'docs', nav: 'The lights', layout: 'doc' },
   { file: 'platform/download.md', slug: '/download', section: 'docs', nav: 'Download', layout: 'doc' },
