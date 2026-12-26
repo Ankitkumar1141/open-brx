@@ -1,0 +1,19 @@
+{
+  "files": {
+    "explain-platform.mp4": "6ad3a7329ecff670c46a7b31f4e07aa0359f94b159a03d1bdcea1ce8c5a54637",
+    "explain-platform-poster.jpg": "108b84497f5a32fa1a43adb2c66fa7875af8edb494533ae399429d2943909417"
+  },
+  "title": "What is Open BRX?",
+  "seconds": 49,
+  "transcript": [
+    "This is a BRX. It's a laser tag gun you can buy and play with at home.",
+    "It's a great bit of kit. But on its own, nobody keeps score, so you never really know who won.",
+    "So we made two bits of free software. The first one goes on your phone, and the phone clips onto the gun.",
+    "Now you can see your health and your ammo. And when somebody gets you, it tells you who.",
+    "The second one goes on a laptop. You pick a game, sort out the teams, and start everybody at the same time.",
+    "After that, the laptop's job is done for a while. Each phone runs its own gun, so you can all spread out.",
+    "Lose the Wi-Fi? Keep playing.",
+    "When everyone's back, the phones hand in their scores, and you find out who won.",
+    "It's free, it's open source, and it never touches the software inside your gun."
+  ]
+}

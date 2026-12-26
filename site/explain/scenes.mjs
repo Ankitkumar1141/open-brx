@@ -1,0 +1,189 @@
+// What each explainer shows, in time with the narration. at('p4', 0.5) is the middle of spoken line p4.
+// The canvas is 1920 by 1080. Keep the picture above y = 900: the captions sit below it.
+const shot = name => `<img src="/explain/screens/${name}.jpg" alt="">`;
+const photo = (add, name, o) => add('', { cls: 'photo', w: 1920, h: 1080, y: 540, ...o, style: `background-image:url("/photos/${name}.jpg");${o.style || ''}` });
+// a laptop showing one screen; zoom > 1 shows its top left part larger
+const laptop = (add, name, zoom, o) => add(`<div><img src="/explain/screens/${name}.jpg" alt="" style="width:${zoom * 100}%"></div>`, { cls: 'laptop', w: 1220, ...o });
+const spot = (add, x, y, w, h, a, b) => add('', { w, h, x, y, style: 'border:5px solid #ffb02e;border-radius:14px' }).show(a, 0.2).hide(b, 0.2);
+// a box around a part of a screen that is drawn at (cx, cy), w by h
+const mark = (add, m, cx, cy, w, h, a, b) => spot(add, cx - w / 2 + (m.x + m.w / 2) * w, cy - h / 2 + (m.y + m.h / 2) * h, m.w * w + 20, m.h * h + 20, a, b);
+const TICK = '<svg viewBox="0 0 44 44"><path d="M8 23l10 10 18-22"/></svg>';
+
+function big(add, at, line, first, second, split, out) {
+  add(first, { cls: 'big', y: 390 }).show(at(line), 0.15).hide(out, 0.2);
+  add(second, { cls: 'big', y: 600 }).show(at(line, split), 0.12).hide(out, 0.2);
+}
+
+function endCard(add, t, title, sub, url) {
+  photo(add, 'hero', { style: 'background-position:20% 40%' }).to(t - 0.1, { o: 0.2 }, 0.6);
+  add(title, { cls: 'big', y: 370, style: 'font-size:150px' }).show(t, 0.5);
+  add(sub, { cls: 'ui muted', y: 525, style: 'font-size:48px' }).show(t + 0.25, 0.5);
+  add(url, { cls: 'ui acc', y: 660, style: 'font-size:56px' }).show(t + 0.5, 0.5);
+}
+
+export const SCENES = {
+  platform({ add, at, tick, clamp }) {
+    // 1. the gun, and nobody keeping score
+    const kit = photo(add, 'kit', { style: 'background-position:50% 45%', o: 1, s: 1.12 });
+    kit.to(0, { s: 1.02 }, at('p2')).to(at('p2', 0.28), { o: 0.22 }, 0.6).hide(at('p3') - 0.2, 0.4);
+    const score = add('<span style="color:#5b9bff">Blue ?</span><span class="muted" style="margin:0 60px">:</span><span style="color:#ffd23f">Yellow ?</span>', { cls: 'big', y: 440, style: 'font-size:150px' });
+    score.show(at('p2', 0.36), 0.3).hide(at('p3') - 0.2);
+
+    // 2. the phone on the gun, then what the phone shows
+    const hero = photo(add, 'hero', { style: 'background-position:20% 40%', s: 1.02 });
+    hero.show(at('p3') - 0.1, 0.5).to(at('p3', 0.3), { s: 1.35, x: 1240, y: 640 }, 2.2).hide(at('p4') - 0.15, 0.4);
+    const hud = add(shot('hud-live') + shot('hud-live-hit') + shot('hud-down'), { cls: 'phone', w: 1500, y: 450, s: 0.8 });
+    hud.show(at('p4') - 0.2, 0.4).to(at('p4') - 0.2, { s: 1 }, 0.7).to(at('p5') - 0.35, { x: 235, y: 700, s: 0.23 }, 0.7);
+    const [, hit, down] = hud.el.querySelectorAll('img');
+    tick(t => { hit.style.opacity = +(t > at('p4', 0.5)); down.style.opacity = +(t > at('p4', 0.68) && t < at('p5') - 0.3); });
+    hud.hide(at('p5', 0.62), 0.3);
+    // point at health and ammo as they are named
+    spot(add, 540, 640, 640, 250, at('p4', 0.2), at('p4', 0.33));
+    spot(add, 1395, 610, 530, 310, at('p4', 0.35), at('p4', 0.47));
+
+    // 3. the laptop: pick, teams, start
+    const lap = laptop(add, 'mc-play', 1.5, { x: 1110, y: 460 });
+    lap.show(at('p5') - 0.2, 0.4).hide(at('p5', 0.6), 0.3);
+    const lap2 = laptop(add, 'mc-kit', 1.45, { x: 1110, y: 460 });
+    lap2.show(at('p5', 0.42), 0.25).hide(at('p5', 0.68), 0.3);
+    // 4. one start on every phone, then they spread out from the laptop
+    const HOME = { x: 960, y: 460 };
+    const players = [[330, 250, 'b'], [1610, 260, 'y'], [1690, 600, 'b'], [250, 610, 'y'], [620, 760, 'b'], [1330, 750, 'y']];
+    const svg = add('<svg id="lines" viewBox="0 0 1920 1080"></svg>', { w: 1920, h: 1080, y: 540, o: 1 }).el.querySelector('svg');
+    const ring = add('', { cls: 'ring', w: 780, h: 680, ...HOME, s: 0.4 });
+    ring.show(at('p6') - 0.1).to(at('p6') - 0.1, { s: 1 }, 0.8).hide(at('p7') - 0.3);
+    add('Wi-Fi', { cls: 'ui', x: 960, y: 118, style: 'font-size:34px;color:#8fd3ff;background:var(--bg);padding:0 16px' }).show(at('p6') + 0.3).hide(at('p7') - 0.3);
+    const small = laptop(add, 'mc-play', 1.5, { ...HOME, s: 0.25 });
+    small.show(at('p6') - 0.1, 0.4).to(at('p6', 0.75), { o: 0.45 }, 0.6).hide(at('p7') - 0.3);
+    small.to(at('p8') - 0.2, { o: 1 }, 0.4).hide(at('p8', 0.62), 0.3);
+    const phones = players.map(([x, y, team], i) => {
+      const gx = 510 + (i % 3) * 450, gy = i < 3 ? 330 : 610;                      // the grid at the countdown
+      const far = Math.hypot(x - 960, y - 460);
+      const near = { x: 960 + (x - 960) / far * 300, y: 460 + (y - 460) / far * 250 };       // around the laptop
+      const ph = add(shot('hud-armed') + shot('hud-live'), { cls: `phone mini ${team}`, w: 400, x: gx, y: gy });
+      const [, live] = ph.el.querySelectorAll('img');
+      live.style.opacity = 0;
+      tick(t => { live.style.opacity = +(t > at('p6') - 0.45); });
+      ph.show(at('p5', 0.66), 0.25)
+        .to(at('p6') - 0.3, { ...near, s: 0.44 }, 0.7)
+        .to(at('p6', 0.5) + i * 0.08, { x, y, s: 0.62 }, 1.5)
+        .hide(at('p7') - 0.3)
+        .to(at('p8') - 0.2, { o: 1 }, 0.4)
+        .to(at('p8') + 0.1 + i * 0.06, { ...near, s: 0.44 }, 1.3)
+        .hide(at('p8', 0.62), 0.3);
+      return ph.el;
+    });
+    // a link line shows while a phone is inside the ring; it breaks outside
+    tick(t => {
+      const on = (t > at('p6') - 0.1 && t < at('p7') - 0.2) || (t > at('p8') && t < at('p8', 0.62));
+      svg.innerHTML = !on ? '' : phones.map(el => {
+        const m = new DOMMatrix(getComputedStyle(el).transform);
+        const cx = m.e + el.offsetWidth / 2, cy = m.f + el.offsetHeight / 2;
+        const d = Math.hypot(cx - 960, cy - 460), o = clamp((420 - d) / 60) * +el.style.opacity;
+        return `<line x1="960" y1="460" x2="${cx}" y2="${cy}" stroke="#39b4ff" stroke-width="5" opacity="${o}"/>`;
+      }).join('');
+    });
+    big(add, at, 'p7', 'Lose the Wi-Fi?', 'Keep playing.', 0.56, at('p8') - 0.3);
+    const recap = laptop(add, 'mc-recap', 1.2, { y: 460, s: 0.9 });
+    recap.show(at('p8', 0.6), 0.3).to(at('p8', 0.6), { s: 1 }, 0.6).hide(at('p9') - 0.2);
+    endCard(add, at('p9'), 'Open BRX', 'Free and open source. The gun keeps its own software.', 'github.com/tony99nyr/open-brx');
+  },
+
+  manual({ add, at, marks, tick, clamp }) {
+    const kit = photo(add, 'kit', { style: 'background-position:50% 45%', o: 1, s: 1.12 });
+    kit.to(0, { s: 1.02 }, at('m2') - 0.4)
+      .to(at('m2') - 0.2, { s: 2.3, x: 946, y: 9 }, 1.4)
+      .to(at('m2', 0.62), { o: 0.18 }, 0.5).hide(at('m3') - 0.2);
+    spot(add, 1400, 175, 480, 330, at('m1', 0.6), at('m2') - 0.3);
+    const click = add('click.', { cls: 'txt', x: 600, y: 650, style: 'font-size:120px;color:#ffb02e' });
+    click.show(at('m2', 0.34), 0.05).hide(at('m2', 0.62), 0.2);
+    add('So where do you look?', { cls: 'big', y: 440, style: 'font-size:130px' }).show(at('m2', 0.66), 0.2).hide(at('m3') - 0.2);
+
+    // scattered answers fly into one manual
+    const bits = [
+      ['A PDF', 'Page 14, maybe', 420, 250, -5, 'paper', 0.54], ['A video', 'Somewhere near the end', 1440, 270, 4, '', 0.68],
+      ["Somebody's old post", '"Mine did that too"', 900, 520, -2, '', 0.84], ['Another PDF', 'For the older model', 1500, 640, -4, 'paper', 0.03],
+      ['A group chat', 'Scroll up a bit', 380, 690, 5, '', 0.18],
+    ];
+    for (const [title, sub, x, y, r, cls, part] of bits) {
+      add(`${title}<small>${sub}</small>`, { cls: `card ${cls}`, w: 520, x, y, r, s: 0.94 })
+        .show(at('m3', part), 0.18).to(at('m3', part), { s: 1 }, 0.3)
+        .to(at('m4') - 0.1, { x: 960, y: 460, r: 0, s: 0.3 }, 0.7).hide(at('m4') + 0.4, 0.25);
+    }
+    const home = add(shot('manual-home'), { cls: 'screen', w: 1290, y: 460, s: 0.6 });
+    home.show(at('m4') + 0.3, 0.3).to(at('m4') + 0.3, { s: 1 }, 0.7).hide(at('m4', 0.52), 0.2);
+    add(shot('manual-doors'), { cls: 'screen', w: 1290, y: 460 }).show(at('m4', 0.42), 0.25).hide(at('m5') - 0.2);
+    marks.doors.forEach((m, i) => mark(add, m, 960, 460, 1290, 806, at('m4', [0.46, 0.65, 0.82][i]), at('m4', [0.63, 0.8, 1][i])));
+
+    // the rule: three facts, each with how it was confirmed
+    const facts = [
+      ['Tested on a real gun', 0.42, 250], ['In an official document', 0.62, 430], ['Owners already agree on it', 0.85, 610],
+    ];
+    for (const [text, part, y] of facts) {
+      add(text, { cls: 'card', w: 860, x: 1010, y, style: 'font-size:46px' }).show(at('m5', part), 0.2).hide(at('m6') - 0.2);
+      add(TICK, { cls: 'mark yes', x: 505, y, s: 0.5 }).show(at('m5', part) + 0.15, 0.1).to(at('m5', part) + 0.15, { s: 1.25 }, 0.25).hide(at('m6') - 0.2);
+    }
+    add('One rule: it has to be confirmed', { cls: 'txt', y: 430, style: 'font-size:92px' }).show(at('m5', 0.08), 0.25).hide(at('m5', 0.38), 0.25);
+    big(add, at, 'm6', "If we're not sure,", 'we leave it out.', 0.56, at('m7') - 0.25);
+
+    // back to the gun that would not fire
+    const box = add('<span></span>', { cls: 'search', w: 1000, h: 110, y: 430 });
+    const typed = box.el.firstChild, words = "won't fire";
+    tick(t => { typed.textContent = words.slice(0, Math.round(clamp((t - at('m7', 0.18)) / (at('m7', 0.42) - at('m7', 0.18))) * words.length)) + (t < at('m7', 0.46) ? '|' : ''); });
+    box.show(at('m7') - 0.1).hide(at('m7', 0.47), 0.2);
+    const fix = add(shot('manual-fix'), { cls: 'screen', w: 1060, y: 460 });
+    fix.show(at('m7', 0.47), 0.25).hide(at('m8') - 0.2);
+    marks.steps.forEach((m, i) => {
+      const t = at('m7', 0.56 + i * 0.11), y = 460 - 407 + m.y * 813 + 16;
+      add(TICK, { cls: 'mark yes', x: 365, y, s: 0.6 }).show(t, 0.1).to(t, { s: 1 }, 0.25).hide(at('m8') - 0.2);
+    });
+    endCard(add, at('m8'), 'The BRX manual', 'Free to read. Open to corrections.', 'Part of Open BRX');
+  },
+
+  mcp({ add, at }) {
+    const kit = photo(add, 'kit', { style: 'background-position:50% 45%', o: 1, s: 1.12 });
+    kit.to(0, { s: 1.02 }, at('c2') - 0.4).to(at('c2') - 0.2, { o: 0.14 }, 0.5).hide(at('c3') - 0.2);
+
+    // the gun's own words, as they come off the Bluetooth link
+    const wire = ['$BUT,0,1,*', '$ALCD,31,100,0,384,0,*', '$HIR,4,0,19,2,9,0,3,*', '$HP,43,0,0,*', '$BUT,0,0,*'];
+    wire.forEach((w, i) => add(w, { cls: 'wire', y: 220 + i * 110, style: 'font-size:64px' }).show(at('c2', 0.22) + i * 0.16, 0.05).hide(at('c3') - 0.2));
+
+    // assistant <-> tool <-> gun
+    const node = (title, sub, x) => add(`${title}<small>${sub}</small>`, { cls: 'card', w: 470, x, y: 380, style: 'text-align:center;font-size:46px' });
+    node('AI assistant', 'speaks your language', 340).show(at('c3') - 0.05).hide(at('c4') - 0.2);
+    node('Laser tag gun', 'speaks Bluetooth', 1580).show(at('c3', 0.2)).hide(at('c4') - 0.2);
+    node('Our tool', 'speaks both', 960).show(at('c3', 0.62), 0.2).hide(at('c4') - 0.2).el.style.borderColor = '#39b4ff';
+    for (const x of [650, 1270]) add('', { w: 130, h: 6, x, y: 380, style: 'background:#39b4ff' }).show(at('c3', 0.72), 0.2).hide(at('c4') - 0.2);
+    // what the tool does to one message
+    add('$BUT,0,1,*', { cls: 'wire', x: 1580, y: 580, style: 'font-size:46px' }).show(at('c3', 0.3)).hide(at('c4') - 0.2);
+    add('"The trigger was pulled."', { cls: 'ui', x: 340, y: 580 }).show(at('c3', 0.84), 0.2).hide(at('c4') - 0.2);
+
+    // two conversations
+    const say = (html, who, y, t, out, w) => add(html, { cls: `bubble ${who}`, w, x: who === 'me' ? 1560 - w / 2 : 360 + w / 2, y }).show(t, 0.2).to(out, { o: 0 }, 0.25);
+    const note = add('Example chat', { cls: 'ui muted', x: 480, y: 90, style: 'font-size:30px' });
+    note.show(at('c4') - 0.1).hide(at('c7') - 0.2);
+    const o1 = at('c5') - 0.25;
+    say('Which of my guns needs charging?', 'me', 210, at('c4', 0.22), o1, 740);
+    say('<span class="muted">Found 3 guns. Checking batteries…</span>', 'ai', 360, at('c4', 0.58), o1, 760);
+    [['Gun 1', '8.1 V', 0.9, '#3ddc84'], ['Gun 2', '7.9 V', 0.8, '#3ddc84'], ['Gun 3', '6.8 V', 0.16, '#ff5a4f']].forEach(([n, v, f, c], i) => {
+      const t = at('c4', 0.68) + i * 0.22, y = 490 + i * 84;
+      add(`<div style="display:flex;align-items:center;gap:34px"><span style="width:130px">${n}</span><span style="width:430px;height:30px;border:2px solid #2c3d50;border-radius:6px;padding:4px;box-sizing:content-box"><i style="display:block;height:100%;width:${f * 100}%;background:${c};border-radius:3px"></i></span><span class="muted">${v}</span></div>`, { cls: 'ui', x: 780, y }).show(t, 0.15).to(o1, { o: 0 }, 0.25);
+    });
+    say('Charge gun 3. The other two are fine.', 'ai', 800, at('c4', 0.93), o1, 820);
+    const o2 = at('c6') - 0.25;
+    say("I'm going to pull the trigger. Tell me what you see.", 'me', 230, at('c5', 0.12), o2, 1060);
+    say('<span class="muted">Waiting for the trigger…</span>', 'ai', 400, at('c5', 0.54), o2, 560);
+    say('Got it. One shot fired, and you have 31 rounds left.', 'ai', 570, at('c5', 0.8), o2, 1130);
+
+    // blocked
+    const o3 = at('c7') - 0.2;
+    say('Factory reset gun 3, please.', 'me', 330, at('c6') - 0.05, o3, 660);
+    say('No. That command is blocked.', 'ai', 510, at('c6', 0.78), o3, 660);
+    big(add, at, 'c7', 'Even if you', 'say please.', 0.5, at('c8') - 0.25);
+
+    photo(add, 'hero', { style: 'background-position:20% 40%' }).to(at('c8') - 0.1, { o: 0.2 }, 0.6);
+    add('brx-mcp', { cls: 'big', y: 360 }).show(at('c8') - 0.05, 0.3);
+    add('A new tool for your AI assistant', { cls: 'ui muted', y: 520, style: 'font-size:52px' }).show(at('c8', 0.3), 0.3);
+    add('github.com/tony99nyr/open-brx', { cls: 'ui acc', y: 660, style: 'font-size:56px' }).show(at('c9'), 0.4);
+  },
+};

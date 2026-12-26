@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en-GB" class="landing">
+<meta charset="utf-8">
+<title>Open BRX explainer stage</title>
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+  html, body { width: 1920px; height: 1080px; margin: 0; overflow: hidden; background: var(--bg); }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  .el { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+  .photo { background-size: cover; }
+  .screen { border: 2px solid #2c3d50; border-radius: 14px; overflow: hidden; background: #05070a; box-shadow: 0 30px 80px #000a; }
+  .screen img, .phone img { display: block; width: 100%; }
+  .laptop { border: 12px solid #33414f; border-bottom-width: 20px; border-radius: 18px; overflow: hidden; background: #05070a; box-shadow: 0 30px 80px #000a; }
+  .laptop > div { height: 720px; overflow: hidden; } .laptop img { display: block; width: 100%; }
+  .phone { border: 14px solid #33414f; border-radius: 46px; overflow: hidden; background: #05070a; box-shadow: 0 24px 70px #000a; position: absolute; }
+  .phone.mini { border-width: 6px; border-radius: 18px; box-shadow: 0 10px 30px #0009; }
+  .phone.mini.b { border-color: #2f6fe0; } .phone.mini.y { border-color: #d9b130; }
+  .phone img + img { position: absolute; inset: 0; }
+  .txt { font: 600 54px/1.25 var(--display); color: var(--ink); white-space: nowrap; }
+  .ui { font: 600 40px/1.3 var(--ui); color: var(--ink); white-space: nowrap; }
+  .muted { color: var(--muted); } .acc { color: var(--accent); }
+  .big { font: 600 170px/1.08 var(--display); color: var(--ink); text-align: center; white-space: nowrap; }
+  .card { box-sizing: border-box; padding: 30px 34px; border: 2px solid #48607a; border-radius: 10px; background: #131c27; font: 600 36px/1.35 var(--ui); color: var(--ink); }
+  .card small { display: block; margin-top: 10px; font-size: 27px; color: var(--muted); font-weight: 500; }
+  .paper { background: #dfe5ec; color: #1a2430; border: 0; border-radius: 4px; } .paper small { color: #526172; }
+  .bubble { box-sizing: border-box; padding: 26px 34px; border-radius: 26px; font: 600 40px/1.35 var(--ui); max-width: 1300px; }
+  .me { background: var(--accent); color: var(--accent-ink); border-bottom-right-radius: 6px; }
+  .ai { background: #17202b; color: var(--ink); border-bottom-left-radius: 6px; }
+  .wire { font: 500 44px/1.5 var(--mono); color: #7f93a8; white-space: pre; }
+  .mark { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; }
+  .mark svg { width: 44px; height: 44px; fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+  .yes { background: #1d8f4e; } .yes svg { stroke: #fff; }
+  .search { box-sizing: border-box; display: flex; align-items: center; padding: 0 36px; border: 3px solid var(--accent); border-radius: 12px; background: #0f151d; font: 600 46px/1 var(--ui); color: var(--ink); }
+  .ring { border: 4px dashed #39b4ff88; border-radius: 50%; }
+  #lines { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+  /* one shade under the captions, over every picture */
+  #shade { position: absolute; inset: 0; background: linear-gradient(0deg, var(--bg) 11%, transparent 23%); }
+  #caption { position: absolute; left: 0; right: 0; bottom: 74px; text-align: center; font: 600 48px/1.25 var(--ui); color: var(--ink); text-shadow: 0 2px 14px #000, 0 0 4px #000; }
+</style>
+<div id="stage"></div><div id="shade"></div><div id="caption"></div>
+<script type="module" src="/explain/stage.mjs"></script>
+</html>

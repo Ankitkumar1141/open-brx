@@ -4,29 +4,13 @@
 // It builds the site into <out folder>, rewrites root paths to relative ones (the review copy is
 // served from a folder, not a domain root), and writes <out folder>/storyboard.html. Each frame is a
 // live iframe of the built landing page, clipped to the video. No screenshots.
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reviewCopy } from '../lib/review-copy.mjs';
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const out = path.resolve(process.argv[2] || '');
-if (!process.argv[2]) throw new Error('usage: node site/video/storyboard.mjs <out folder>');
-// Delete only an earlier storyboard: a mistyped path (the repo root, say) must not lose work.
-if (fs.existsSync(out) && fs.readdirSync(out).length && !fs.existsSync(path.join(out, 'storyboard.html'))) {
-  throw new Error(`${out} is not empty and holds no storyboard.html. Give a new or empty folder.`);
-}
-fs.rmSync(out, { recursive: true, force: true });
-execFileSync('node', ['build.mjs', '--out', out], { cwd: SITE, stdio: 'inherit' });
-
-// Root paths to relative: index.html sits at the folder root, the CSS one folder down.
-const index = path.join(out, 'index.html');
-fs.writeFileSync(index, fs.readFileSync(index, 'utf8').replace(/((?:href|src|poster|data-src)=")\/(?!\/)/g, '$1./').replace(/url\('\//g, "url('./"));
-for (const f of fs.readdirSync(path.join(out, 'assets')).filter(f => f.endsWith('.css'))) {
-  const p = path.join(out, 'assets', f);
-  fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/url\(\//g, 'url(../'));
-}
-const media = Object.fromEntries(fs.readdirSync(path.join(out, 'media')).map(f => [f.replace(/\.[0-9a-f]{10}\./, '.'), `media/${f}`]));
+const { out, media } = reviewCopy('site/video/storyboard.mjs', { 'index.html': './' });
 // The square cut is not on the site. Show it for review when a render left it in site/video/out.
 const square = path.join(SITE, 'video', 'out', 'highlight-1x1.mp4');
 if (fs.existsSync(square)) fs.copyFileSync(square, path.join(out, 'media', 'highlight-1x1.mp4'));

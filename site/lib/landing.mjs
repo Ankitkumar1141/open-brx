@@ -13,6 +13,7 @@
 //   fenced code, no language     a terminal panel
 //   ```data <keyword>```         a generated component (counts, modes, roles, manual, release)
 import { marked } from 'marked';
+import { EXPLAINERS, explainerFiles } from './explain.mjs';
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const slugify = s => s.toLowerCase().replace(/<[^>]*>/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -124,6 +125,7 @@ ${w.pickupOnly ? '<span class="badge">Pickup only</span>' : ''}
 <source src="${esc(ctx.asset('/media/highlight-16x9.webm'))}" type="video/webm">
 </video><button type="button" class="video-toggle" aria-label="Play video" hidden></button><figcaption id="highlight-text" class="sr-only">${said}</figcaption></figure>`;
   },
+  ...Object.fromEntries(EXPLAINERS.map(id => [`explain-${id}`, ctx => explainer(ctx, id)])),
   // the real phone HUD, live, in the phone frame: loads on tap so the page stays light
   huddemo(ctx) {
     const poster = ctx.asset('/shots/hud-kitted.jpg');
@@ -145,6 +147,16 @@ ${w.pickupOnly ? '<span class="badge">Pickup only</span>' : ''}
 </ul>`;
   },
 };
+// A narrated explainer: it has sound, so it never starts by itself. The words are in the picture and in the transcript.
+function explainer(ctx, id) {
+  const v = ctx.explain[id];
+  if (!v) return '';
+  const files = explainerFiles(id);
+  return `<figure class="video explain" data-reveal><video controls playsinline preload="none" width="1920" height="1080" poster="${esc(ctx.asset(`/media/${files.poster}`))}" aria-label="${esc(v.title)} Video, ${v.seconds} seconds, with sound">
+<source src="${esc(ctx.asset(`/media/${files.video}`))}" type="video/mp4">
+</video><figcaption><span>${esc(v.title)}</span> <span class="len">${v.seconds} seconds, with sound</span></figcaption>
+<details><summary>Read the transcript</summary><p>${v.transcript.map(esc).join(' ')}</p></details></figure>`;
+}
 const sentenceCase = s => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 
 /**
