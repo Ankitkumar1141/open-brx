@@ -765,12 +765,17 @@ step('real-stale-token', async ({ browser }) => {
     // The refused writes below log their 401 as a console error; every other console error still fails the step.
     pg.removeAllListeners('console');
     const owner = current;
-    pg.on('console', m => { if (m.type() === 'error' && !/status of 401/.test(m.text())) failures.push(`${owner}: [console] ${m.text().slice(0, 300)}`); });
+    // While MC restarts, the tab's own retries meet a server that is down (CI, 2026-12-26). Only then are these two expected.
+    let restarting = false;
+    const expected = t => /status of 401/.test(t) || (restarting && /WebSocket connection .* failed|502 \(Bad Gateway\)/.test(t));
+    pg.on('console', m => { if (m.type() === 'error' && !expected(m.text())) failures.push(`${owner}: [console] ${m.text().slice(0, 300)}`); });
     await pickMode(pg, 'KING OF THE HILL');                     // CONTROL: the tab's token works before the restart
     await until(async () => (await mode()) === 'koth', 8000, 'the pick to land with the right token');
+    restarting = true;
     await mc.stop();
     mc = await startRealMC({ token: 'tok-after', port: mc.port, wsPort: mc.wsPort });
     await until(() => pg.locator('[data-alert="frame-token-required-app"]').count().then(n => n > 0), 15000, 'the TOKEN pill');
+    restarting = false;
     // F644: before any write, the tab says LOUDLY that its board is frozen; the neutral pill alone let it pass for live
     const frozen = pg.locator('[data-alert="frame-token-stale"]');
     await until(() => frozen.isVisible(), 5000, 'the red BOARD FROZEN pill');
