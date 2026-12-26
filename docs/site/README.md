@@ -28,8 +28,9 @@ block-DSL generator cost, what was cut, what was measured): history, not instruc
   works. `site/test/site.spec.mjs` is the source of truth for exactly what it checks.
 - `npm run serve` previews `webapp/` on :4173.
 
-**Where it ships.** `webapp/` is published as an assets-only Cloudflare Worker via the root
-`wrangler.toml`, and **a push to `main` deploys it**. Cloudflare rebuilds the site itself: Workers
+**Where it ships.** `webapp/` is published as a Cloudflare Worker with static assets via the root
+`wrangler.toml`. The script `site/worker.mjs` answers byte-range requests for the videos: Safari and iPhones play no
+video without them. **A push to `main` deploys it**. Cloudflare rebuilds the site itself: Workers
 Builds runs `npx wrangler deploy`, and `wrangler deploy` runs the `[build]` command
 (`npm run build:ci`) before reading the assets directory. **The generated pages are git-ignored**, so
 a push cannot publish a stale build and you never need to rebuild before committing. `webapp/mc/` and
