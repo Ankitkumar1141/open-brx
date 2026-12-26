@@ -15,3 +15,7 @@ manual
 ### A laser tag gun and headset, sold by Battle Company.
 
 The BRX is a rifle-shaped infrared laser tag gun with a wireless headset that senses hits, made by [Battle Company](https://battlecompany.com/) and built like it walked out of Halo. It shoots a coded infrared beam, plays a speaker full of sounds, runs on a rechargeable pack, and talks Bluetooth to a phone. Battle Company's own words for it: "a serious laser tag system for the home user, not some junkie toy with no gameplay depth", down to sighting in your own scope. This manual is the community's single place for everything known about it: how it works, how to run it, how to fix it, and every command it understands.
+
+```data
+explain-manual
+```

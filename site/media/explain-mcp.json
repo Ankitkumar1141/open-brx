@@ -1,0 +1,19 @@
+{
+  "files": {
+    "explain-mcp.mp4": "1bb385b76bd5a67dc7e875a3f47c6a7c82faa29d9fabb12f2159a33806eecb37",
+    "explain-mcp-poster.jpg": "81dce4f558bbe8336c9d6f3fb5b68824723fd53a93ec5fa9bd0a593333520061"
+  },
+  "title": "What is brx-mcp?",
+  "seconds": 49,
+  "transcript": [
+    "This is a laser tag gun. It has Bluetooth, so a computer can talk to it.",
+    "The catch is, it talks like this. Which isn't much fun to read.",
+    "But an AI assistant doesn't mind that at all. So we made a tool that connects the two.",
+    "Now you just ask, in normal words. Which of my guns needs charging? It finds them, checks every battery, and tells you.",
+    "Or you say: I'm going to pull the trigger, tell me what you see. And it waits, and it watches, and it tells you.",
+    "And the really risky one, a factory reset, is blocked.",
+    "Even if you say please.",
+    "It's called brx-mcp. MCP is just the standard way to give an assistant a new tool.",
+    "It's free, and it runs on your own laptop."
+  ]
+}

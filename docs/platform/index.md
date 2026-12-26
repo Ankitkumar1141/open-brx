@@ -80,6 +80,10 @@ huddemo
 
 brx-mcp is the instrument underneath everything. A Python command line and an MCP server that drive a BRX over Bluetooth from a Windows or Mac laptop. Scan, identify, listen. Read firmware, battery and health. Write custom weapons. Search and play the 2,477 sounds on the gun. Capture and replay the IR word with the ESP32 rig.
 
+```data
+explain-mcp
+```
+
 ```
 # find every tagger in range, then read one
 $ python -m brx_mcp scan

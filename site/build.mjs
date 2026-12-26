@@ -14,6 +14,7 @@ import { ledFacts, ledPalette, drainDirection } from './lib/led-facts.mjs';
 import { modes as readModes, roles as readRoles, release as readRelease, arsenal as readArsenal } from './lib/facts.mjs';
 import { renderLanding } from './lib/landing.mjs';
 import { highlight } from './lib/highlight.mjs';
+import { explainers } from './lib/explain.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
@@ -489,6 +490,9 @@ try {
 // the highlight video's captions, for screen readers: they must come from the render of the committed video
 const { captions: videoCaptions, problems: videoProblems } = highlight(path.join(HERE, 'media'));
 problems.push(...videoProblems);
+// site/explain/build.mjs takes screenshots of this site to make the videos, so it builds without them
+const { videos: explain, problems: explainProblems } = process.argv.includes('--without-explainers') ? { videos: {}, problems: [] } : explainers(path.join(HERE, 'media'));
+problems.push(...explainProblems);
 if (problems.length) {
   // Nothing has been written yet, and that is the point: the build used to emit the assets, the
   // data files and every page and THEN exit 1, leaving a bad page and orphaned hashed assets in
@@ -503,7 +507,7 @@ for (const f of hudFiles) write(f.rel, f.buf);
 write('data/weapons.json', JSON.stringify(weapons));
 write('data/sounds.json', JSON.stringify(sounds));
 
-const ctx = { asset: imageHref, dims: imageDims, facts, github: GITHUB, videoCaptions };
+const ctx = { asset: imageHref, dims: imageDims, facts, github: GITHUB, videoCaptions, explain };
 for (const p of pages) {
   let html;
   if (p.layout === 'doc') {
