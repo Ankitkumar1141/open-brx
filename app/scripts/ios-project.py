@@ -9,6 +9,9 @@ Called by ios-setup.sh after `cap add`/`cap sync`. Safe to re-run.
 2. The privacy manifest: copy scripts/ios/PrivacyInfo.xcprivacy into ios/App/App/ and add it to the App
    target's resources. App Store Connect rejects an upload whose app has no manifest of its own.
 
+3. iPhone only (Tony, 2026-12-26): the HUD is made for a phone on a tagger and leaves an iPad half empty. Adding
+   the iPad later is easy; the App Store does not let a released app drop it.
+
     python3 scripts/ios-project.py <ios dir>
 """
 import os
@@ -32,6 +35,13 @@ def stamp_version(s, ver, build):
     s, n2 = re.subn(r"CURRENT_PROJECT_VERSION = [^;]+;", f"CURRENT_PROJECT_VERSION = {build};", s)
     if n1 == 0 or n2 == 0:
         raise SystemExit("ios-project: MARKETING_VERSION or CURRENT_PROJECT_VERSION not found in project.pbxproj")
+    return s
+
+
+def iphone_only(s):
+    s, n = re.subn(r'TARGETED_DEVICE_FAMILY = [^;]+;', "TARGETED_DEVICE_FAMILY = 1;", s)
+    if n == 0:
+        raise SystemExit("ios-project: TARGETED_DEVICE_FAMILY not found in project.pbxproj")
     return s
 
 
@@ -66,11 +76,12 @@ def main(ios_dir):
     ver = version()
     build = build_number(ver)
     s = stamp_version(s, ver, build)
+    s = iphone_only(s)
     s = add_privacy_manifest(s)
     with open(pbx, "w", encoding="utf-8") as f:
         f.write(s)
     shutil.copyfile(MANIFEST_SRC, os.path.join(ios_dir, "App", "App", NAME))
-    print(f"   version {ver} ({build}), {NAME} in the App target")
+    print(f"   version {ver} ({build}), {NAME} in the App target, iPhone only")
 
 
 if __name__ == "__main__":

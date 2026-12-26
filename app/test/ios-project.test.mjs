@@ -12,7 +12,7 @@ const APP = new URL('..', import.meta.url).pathname;
 const TEMPLATE = path.join(APP, 'node_modules/@capacitor/cli/assets/ios-spm-template.tar.gz');
 const py = (...a) => spawnSync('python3', a, { cwd: APP, encoding: 'utf8' });
 
-test('ios-project.py stamps the version and adds the privacy manifest to the App target, once', ctx => {
+test('ios-project.py stamps the version, targets the iPhone only and adds the privacy manifest to the App target, once', ctx => {
   if (!fs.existsSync(TEMPLATE)) return ctx.skip('no Capacitor CLI template (run npm ci in app/)');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ios-project-'));
   ctx.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -30,6 +30,7 @@ test('ios-project.py stamps the version and adds the privacy manifest to the App
 
   assert.equal(once.match(/MARKETING_VERSION = ([^;]+);/g)?.every(l => l.includes(ver)), true);
   assert.equal(once.match(/CURRENT_PROJECT_VERSION = ([^;]+);/g)?.every(l => l.endsWith(` ${build};`)), true);
+  assert.deepEqual([...new Set(once.match(/TARGETED_DEVICE_FAMILY = [^;]+;/g))], ['TARGETED_DEVICE_FAMILY = 1;']);
   // six mentions: the build file and the file reference (twice each), the App group, the Resources phase
   assert.equal(once.match(/PrivacyInfo\.xcprivacy/g)?.length, 6);
   assert.match(once, /files = \(\n\t+B0B0C0DE0000000000000002 \/\* PrivacyInfo\.xcprivacy in Resources \*\/,/);

@@ -1,6 +1,6 @@
 # Store listing draft (Google Play and the App Store)
 
-Updated: 2026-12-22. A draft for Tony. Nothing here is submitted. The privacy policy is the site page
+Updated: 2026-12-26. A draft for Tony. Nothing here is submitted. The privacy policy is the site page
 [`docs/platform/privacy.md`](../platform/privacy.md), served at `https://open-brx.iamrossi.workers.dev/privacy/`.
 The steps of a store build are in [`app/RELEASING.md`](../../app/RELEASING.md).
 
@@ -123,6 +123,6 @@ reviewers:
 ## Screenshots
 
 The site generator already renders HUD screenshots (`site/shots/`). The stores want their own sizes: Play phone
-screenshots (16:9 landscape works) and App Store 6.9-inch and 6.5-inch iPhone sets. Render them from the HUD stage
+screenshots (16:9 landscape works) and an App Store 6.9-inch iPhone set (the app is iPhone only, so no iPad set). Render them from the HUD stage
 (`cd app && npm run ui:stage`) at the store sizes. This is a desk task, but the stills show the UI, so Tony picks
 the frames.
