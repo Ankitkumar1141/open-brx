@@ -14,14 +14,16 @@ log = logging.getLogger("brx.mc.armory")
 
 def _to_record(serial: str, r: dict) -> ArmoryRecord:
     addr = r.get("ble_address") or ""
-    tail = "".join(ch for ch in addr if ch.isalnum())[-4:].upper() if addr else ""
+    # A macOS address is a UUID with no tail in it, so only the advert can give one (`ble_tail`)
+    is_uuid = len(addr) == 36 and addr.count("-") == 4
+    tail = str(r.get("ble_tail") or "") or ("" if is_uuid else "".join(ch for ch in addr if ch.isalnum())[-4:].upper())
     ble: BleId = {"tail": tail}
     if addr:
         if platform.system() == "Darwin":
             ble["uuid"] = addr
         else:
             ble["address"] = addr
-    return {"gun_id": serial, "sticker": (r.get("gun_name") or f"Tactix-{tail}").strip(), "headset_pin": serial,
+    return {"gun_id": serial, "sticker": (r.get("gun_name") or (f"Tactix-{tail}" if tail or not addr else "Tactix")).strip(), "headset_pin": serial,
             "ble": ble, "gen": "gen1" if isinstance(r.get("gen"), str) and r["gen"].lower() == "gen1" else "gen2_3", "fw": r.get("firmware") or r.get("fw"),
             "labeled": bool(r.get("labeled")), "notes": r.get("notes", "")}
 

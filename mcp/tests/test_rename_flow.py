@@ -64,6 +64,76 @@ def _rename_capturing_stderr(mgr, address, name) -> str:
             del sys.modules["brx_mcp.ble"]
 
 
+def _enroll_with(mgr, advert, name, address=ADDR):
+    """`enroll <name>` with one cabled gun, serial S1. Returns (exit code, what it printed)."""
+    from unittest import mock
+    from brx_mcp.__main__ import _enroll
+
+    class Console:
+        def query(self): return {"serial_head_pin": "S1", "gun_name": "Tactix2", "raw": "x"}
+        def close(self): pass
+
+    async def scan(_seconds): return [{"name": advert, "address": address, "has_uart_service": True}]
+    mgr.scan = scan
+    stub = types.ModuleType("brx_mcp.ble")
+    stub.ConnectionManager = lambda: mgr
+    buf = io.StringIO()
+    with mock.patch.dict(sys.modules, {"brx_mcp.ble": stub}), mock.patch.object(_uc, "UsbConsole", Console), \
+            contextlib.redirect_stderr(buf), contextlib.redirect_stdout(io.StringIO()):
+        try:
+            _run(_enroll(name))
+        except SystemExit as e:
+            return e.code, buf.getvalue()
+    return 0, buf.getvalue()
+
+
+def test_enroll_names_the_gun_and_learns_its_bluetooth_tail():
+    def body():
+        code, out = _enroll_with(FakeConnectionManager([FakeTagger(ADDR)]), "Tactix2-3d4f", "BRAVO")
+        r = _uc.load_inventory()["S1"]
+        assert code == 0 and "ENROLLED S1 as 'BRAVO'" in out, out
+        assert (r["gun_name"], r["ble_address"], r["ble_tail"]) == ("BRAVO", ADDR, "3D4F"), r
+    _with_tmp_base(body)
+
+
+def test_enroll_records_the_name_the_gun_got_not_the_copied_advert():
+    def body():
+        code, out = _enroll_with(FakeConnectionManager([FakeTagger(ADDR)]), "BRAVO-EE01", "BRAVO-EE01")
+        assert code == 0 and "as 'BRAVO'" in out and _uc.load_inventory()["S1"]["gun_name"] == "BRAVO", out
+        code, out = _enroll_with(FakeConnectionManager([FakeTagger(ADDR)]), "HEADSET1-EE01", "HEADSET1-EE01")
+        assert code == 0 and "as 'HEADSET1'" in out, out      # over 12 characters: the tail goes before the cut
+    _with_tmp_base(body)
+
+
+def test_on_a_mac_the_advert_gives_the_tail_to_drop():
+    uuid = "0B1C2D3E-4F50-6172-8394-A5B6C7D8E9FA"
+
+    def body():
+        code, out = _enroll_with(FakeConnectionManager([FakeTagger(uuid)]), "Tactix2-3D4F", "BRAVO-3D4F", uuid)
+        assert code == 0 and _uc.load_inventory()["S1"]["gun_name"] == "BRAVO", out
+        err = _rename_capturing_stderr(FakeConnectionManager([FakeTagger(uuid)]), uuid, "CHARLIE-3D4F")   # the stored tail
+        assert "sending $NAME,CHARLIE." in err and _uc.load_inventory()["S1"]["gun_name"] == "CHARLIE", err
+    _with_tmp_base(body)
+
+
+def test_enroll_refuses_a_name_with_no_usable_character():
+    def body():
+        code, out = _enroll_with(FakeConnectionManager([FakeTagger(ADDR)]), "Tactix2-EE01", "$$$")
+        assert code == 1 and "ENROLLED" not in out, out
+    _with_tmp_base(body)
+
+
+def test_enroll_does_not_record_a_name_that_never_reached_the_gun():
+    class Refuses(FakeConnectionManager):
+        async def connect(self, *a, **k): raise ConnectionError("no link")
+
+    def body():
+        code, out = _enroll_with(Refuses([FakeTagger(ADDR)]), "Tactix2-3D4F", "BRAVO")
+        assert code == 1 and "NOT RENAMED" in out and "ENROLLED" not in out, out
+        assert _uc.load_inventory()["S1"]["gun_name"] == "Tactix2"
+    _with_tmp_base(body)
+
+
 class _DropsOnDisconnect(FakeConnectionManager):
     """Models the bench find: the gun goes off the air the moment it accepts $NAME, so
     the disconnect that follows a SUCCESSFUL rename raises — that is the NORMAL case,

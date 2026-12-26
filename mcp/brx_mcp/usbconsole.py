@@ -26,6 +26,16 @@ from typing import Optional
 TEENSY_VID = "16c0"   # PJRC/Teensy — the BRX gun's USB CDC
 
 
+def pyserial_missing() -> Optional[str]:
+    """What to tell the operator when USB cannot be read at all, or None."""
+    try:
+        import serial  # noqa: F401 — local import so the module loads without pyserial
+    except ImportError:
+        return ("the pyserial package is missing, so USB cannot be read; run ./start.sh --setup-only "
+                "(start.cmd --setup-only on Windows) once, then try again")
+    return None
+
+
 def find_tagger_port() -> Optional[str]:
     """Best-effort auto-detect of a cabled tagger's COM port (Teensy VID 16C0)."""
     try:
@@ -95,11 +105,13 @@ class UsbConsole:
 
     def __init__(self, port: Optional[str] = None, baud: int = 115200,
                  timeout: float = 0.25):
+        if missing := pyserial_missing():
+            raise RuntimeError(missing)
+        import serial
         self.port = port or find_tagger_port()
         if not self.port:
             raise RuntimeError("no tagger USB port found (Teensy VID 16C0); pass one "
                                "explicitly, e.g. COM5 / /dev/ttyACM0")
-        import serial  # local import so the module loads without pyserial on WSL
         self._ser = serial.Serial(self.port, baud, timeout=timeout)
         time.sleep(0.3)
 
@@ -382,6 +394,13 @@ def advert_basename(advert: str) -> str:
     return re.sub(r"-[0-9A-Fa-f]{4}$", "", advert or "").strip() or (advert or "")
 
 
+def advert_tail(advert: str) -> str:
+    """The `3D4F` of `<GunName>-3D4F`, or "". On macOS this is the only source of the tail: Bluetooth gives
+    a UUID there, not a MAC, and the phones report the MAC's tail."""
+    m = re.search(r"-([0-9A-Fa-f]{4})$", advert or "")
+    return m.group(1).upper() if m else ""
+
+
 @_under_inventory_lock
 def correlate(scan_entries: list) -> list:
     """Bind `ble_address` + set `name_confirmed` for inventory records whose gun_name
@@ -393,10 +412,12 @@ def correlate(scan_entries: list) -> list:
     inv = _read_inventory_locked()
     name_counts = Counter((r.get("gun_name") or "").strip().lower() for r in inv.values())
     adv: dict[str, list] = {}
+    tails = {e.get("address"): advert_tail(e.get("name", "")) for e in scan_entries}
     for e in scan_entries:
         bn = advert_basename(e.get("name", "")).lower()
         if bn:
             adv.setdefault(bn, []).append(e.get("address"))
+    learned = False
     bound = []
     for serial, r in inv.items():
         gn = (r.get("gun_name") or "").strip().lower()
@@ -404,22 +425,31 @@ def correlate(scan_entries: list) -> list:
         if gn and name_counts[gn] == 1 and len(addrs) == 1:
             if r.get("ble_address") != addrs[0] or not r.get("name_confirmed"):
                 bound.append((serial, addrs[0]))
+            if r.get("ble_address") != addrs[0]:
+                r.pop("ble_tail", None)      # another radio: its tail is not this one's
             r["ble_address"] = addrs[0]
             r["name_confirmed"] = True
-    if bound:                       # only rewrite armory.json when something changed
+            if tails[addrs[0]] and r.get("ble_tail") != tails[addrs[0]]:
+                r["ble_tail"], learned = tails[addrs[0]], True
+    if bound or learned:            # only rewrite armory.json when something changed
         _save_inventory(inv)
     return bound
 
 
 @_under_inventory_lock
-def bind_address(serial: str, address: str, name: Optional[str] = None) -> bool:
+def bind_address(serial: str, address: str, name: Optional[str] = None, advert: str = "") -> bool:
     """Bind a BLE MAC to an inventory record with certainty (isolation enroll: the
     gun was the only one powered, so this address IS this serial). Optionally set the
-    name too. Marks name_confirmed=True (we know both facts). Returns True if bound."""
+    name too. `advert` = the name the gun advertised, for its Bluetooth tail. Marks name_confirmed=True (we
+    know both facts). Returns True if bound."""
     inv = _read_inventory_locked()
     if serial not in inv:
         return False
+    if inv[serial].get("ble_address") != address:
+        inv[serial].pop("ble_tail", None)    # another radio: its tail is not this one's
     inv[serial]["ble_address"] = address
+    if tail := advert_tail(advert):
+        inv[serial]["ble_tail"] = tail
     if name:
         inv[serial]["gun_name"] = name
     inv[serial]["name_confirmed"] = True

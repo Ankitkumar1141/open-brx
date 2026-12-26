@@ -2,7 +2,7 @@
 # (Linux). scripts/start.mjs installs with `pip install -c mcp/constraints.txt`, and its install stamp
 # hashes this file, so a changed pin reinstalls. Bump a pin on purpose, then run the suites.
 #
-# The six direct dependencies and every platform-independent package they pull in are exact pins.
+# The seven direct dependencies and every platform-independent package they pull in are exact pins.
 # NOT pinned, because a Linux freeze cannot list them: the platform BLE backends (pyobjc-* on macOS,
 # winrt-* on Windows, dbus-fast on Linux). They stay bounded only by bleak's own requirements.
 #
@@ -29,6 +29,7 @@ opentelemetry-api==1.44.0
 pydantic==2.13.4
 pydantic-core==2.46.4
 pyjwt==2.13.0
+pyserial==3.5
 python-multipart==0.0.32
 referencing==0.37.0
 rpds-py==2026.6.3

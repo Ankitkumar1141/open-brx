@@ -15,7 +15,7 @@ dependencies = [
 # Neither venv is a plain `pip install -e ./mcp` today (both are hand-built per CLAUDE.md), but this
 # is the accurate dependency list for whichever install path replaces that by hand.
 [project.optional-dependencies]
-mc = ["websockets>=13", "starlette", "uvicorn", "zeroconf"]
+mc = ["websockets>=13", "starlette", "uvicorn", "zeroconf", "pyserial"]   # pyserial: `enroll` reads a new tagger over USB
 # `matplotlib`: `tools/soundbank_analyze.py` imports it for the spectrogram/envelope plots and was
 # the one undeclared third-party import in tools/ (found 2026-09-12 by tests/test_optional_deps.py).
 bench = ["numpy", "pillow", "pyserial", "librosa", "faster-whisper", "matplotlib"]

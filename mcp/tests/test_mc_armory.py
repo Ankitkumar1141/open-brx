@@ -25,11 +25,15 @@ def test_to_record_ble_tail_is_last_four_alnum_chars_uppercased():
     assert r["ble"]["tail"] == "EE1F"
 
 
-def test_to_record_ble_tail_strips_all_non_alnum_punctuation():
-    # bleak on macOS hands back a UUID with dashes, not a colon-separated MAC — the strip must
-    # not be colon-specific.
+def test_to_record_prefers_the_advertised_tail_because_a_mac_gives_a_uuid():
+    r = A._to_record("S1", {"ble_address": "0F5E3C1A-0000-4000-8000-00805F9B1234", "ble_tail": "3D4F"})
+    assert r["ble"]["tail"] == "3D4F"
+
+
+def test_to_record_takes_no_tail_from_a_macos_uuid():
+    # the last 4 characters of a CoreBluetooth UUID have nothing to do with the gun, so a phone never matches them
     r = A._to_record("SN1", {"ble_address": "1234ABCD-56EF-0000-0000-00112233FF9A"})
-    assert r["ble"]["tail"] == "FF9A"
+    assert r["ble"]["tail"] == "" and r["sticker"] == "Tactix"
 
 
 def test_to_record_short_address_keeps_the_whole_alnum_run():

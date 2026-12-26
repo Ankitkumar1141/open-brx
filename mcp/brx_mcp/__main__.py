@@ -1507,7 +1507,8 @@ def _sounds(query: str, addr: str | None) -> None:
 def _armory() -> None:
     """Armory inventory sweep: QUERY the cabled tagger (if one is), then print the
     accumulated tagger↔headset identity table. Cable each tagger in turn + re-run."""
-    from .usbconsole import find_tagger_port, UsbConsole, save_backup, add_to_inventory, load_inventory, InventoryCorrupt
+    from .usbconsole import (find_tagger_port, pyserial_missing, UsbConsole, save_backup, add_to_inventory, load_inventory,
+                             InventoryCorrupt)
     port = find_tagger_port()
     if port:
         try:
@@ -1523,7 +1524,7 @@ def _armory() -> None:
         except Exception as e:  # noqa: BLE001
             print(f"# QUERY on {port} failed: {type(e).__name__}: {e}", file=sys.stderr)
     else:
-        print("# no tagger cabled (USB Teensy VID 16C0) — showing the inventory; "
+        print(f"# {pyserial_missing() or 'no tagger cabled (USB Teensy VID 16C0)'} — showing the inventory; "
               "scanning BLE to bind/reconfirm addresses.", file=sys.stderr)
 
     # BLE scan → correlate: bind ble_address + confirm names (also the post-rename
@@ -1765,19 +1766,18 @@ async def _enroll(name: str | None) -> None:
     cable it. Reads its serial over USB, scans BLE — the single tagger visible IS this
     gun — binds serial↔address with certainty, and (optionally) renames it. No
     name-matching needed, so it works even for indistinguishable stock guns."""
-    from .usbconsole import UsbConsole, save_backup, add_to_inventory, bind_address
+    from .usbconsole import UsbConsole, save_backup, add_to_inventory, bind_address, advert_tail
     from .ble import ConnectionManager
-    from .modes.driver import clean_callsign
-    nm = clean_callsign(name) if name else None
+    nm = (name or "").strip()          # `_rename` cleans it: it drops the gun's own tail first, then cuts the length
     # 1. USB identity
     try:
         con = UsbConsole()
     except Exception as e:  # noqa: BLE001
-        print(f"# no cabled tagger (Teensy VID 16C0): {e}", file=sys.stderr); return
+        print(f"# cannot read a tagger over USB: {e}", file=sys.stderr); raise SystemExit(1) from None
     rec = con.query(); con.close()
     serial = rec.get("serial_head_pin")
     if not serial:
-        print("# no serial over USB — recable and retry", file=sys.stderr); return
+        print("# no serial over USB — recable and retry", file=sys.stderr); raise SystemExit(1)
     save_backup(rec); add_to_inventory(rec)
     print(f"# USB identity: {serial}  (headset sticker should read {serial})", file=sys.stderr)
     # 2. isolate on BLE — exactly one tagger must be powered
@@ -1788,15 +1788,19 @@ async def _enroll(name: str | None) -> None:
         print(f"# found {len(brx)} tagger(s) on BLE [{names}] — power ON ONLY the gun you're "
               f"enrolling (all others OFF), then re-run. {serial}'s USB identity is saved.",
               file=sys.stderr)
-        return
+        raise SystemExit(1)
     address = brx[0]["address"]
     print(f"# BLE isolated: {serial} <-> {address} (advert {brx[0]['name']!r})", file=sys.stderr)
     # 3. rename over BLE (optional) — mark pending; the bind below confirms it
-    if nm:
-        await _rename(address, nm)
-    # 4. bind with certainty (isolation)
-    bind_address(serial, address, name=nm)
-    final = nm or rec.get("gun_name")
+    sent = await _rename(address, nm, advert_tail(brx[0]["name"])) if nm else None      # may differ: the gun's own '-3D4F' is dropped
+    # 4. bind with certainty (isolation). A name that never reached the gun stays out of the armory.
+    bind_address(serial, address, name=sent, advert=brx[0]["name"])
+    if nm and not sent:
+        # a link that drops during `$NAME` leaves the answer unknown; `armory` reads the cabled gun's own name
+        print(f"\n# NOT RENAMED, as far as we can tell: {serial} is in the armory as '{rec.get('gun_name')}'. The "
+              f"reason is above. Power-cycle the gun and run `armory` with the cable in to read its real name.", file=sys.stderr)
+        raise SystemExit(1)
+    final = sent or rec.get("gun_name")
     print(f"\n# ENROLLED {serial} as '{final}' @ {address}."
           + ("  Power-cycle to refresh its BLE advert." if nm else ""), file=sys.stderr)
 
@@ -1857,7 +1861,7 @@ def _mac_tail(address: str) -> str:
     return ""
 
 
-def name_for_rename(name: str, address: str) -> tuple[str, bool]:
+def name_for_rename(name: str, address: str, tail: str = "") -> tuple[str, bool]:
     """The name to actually put in `$NAME`: tail stripped FIRST, then sanitized/truncated.
 
     Order matters and getting it wrong is silent. `clean_callsign` truncates to CALLSIGN_MAX, so
@@ -1865,13 +1869,13 @@ def name_for_rename(name: str, address: str) -> tuple[str, bool]:
     wrote that to a real gun on 2026-09-02. Test THIS function, not the two halves.
     """
     from .modes.driver import clean_callsign
-    stripped, changed = strip_advert_tail(str(name or "").strip(), address)
+    stripped, changed = strip_advert_tail(str(name or "").strip(), address, tail)
     # Truncating to CALLSIGN_MAX can land exactly ON the tail and RE-CREATE it
     # ("ABCDEFG-3d4fZZZZ" -> "ABCDEFG-3d4f"), which is this bug again one layer down and with no
     # NOTE printed because `changed` stayed False. Iterate to a fixed point.
     for _ in range(4):
         once = clean_callsign(stripped)
-        again, did = strip_advert_tail(once, address)
+        again, did = strip_advert_tail(once, address, tail)
         if not did:
             stripped = once
             break
@@ -1882,13 +1886,13 @@ def name_for_rename(name: str, address: str) -> tuple[str, bool]:
     # becomes "-3D4F-3D4F": the exact doubling bug this whole path exists to prevent, just
     # reached from a typed name instead of a copy-pasted advert. Nothing meaningful
     # survives the tail here, so blank it -- the empty-name guard below refuses to send it.
-    tail = _mac_tail(address)
+    tail = (tail or _mac_tail(address)).lower()
     if tail and stripped.lower() in (tail, "-" + tail):
         return "", True
     return clean_callsign(stripped), changed
 
 
-def strip_advert_tail(name: str, address: str) -> tuple[str, bool]:
+def strip_advert_tail(name: str, address: str, tail: str = "") -> tuple[str, bool]:
     """Drop the `-<MACtail>` the GUN appends itself, so a re-fed advert name cannot double.
 
     The gun advertises as `<$NAME>-<last 4 hex of its MAC>`, and `scan` prints exactly that. So the
@@ -1898,9 +1902,10 @@ def strip_advert_tail(name: str, address: str) -> tuple[str, bool]:
 
     Only a tail that MATCHES THIS ADDRESS is stripped, so a legitimate name ending in hex (say
     `SQUAD-BEEF` on a different gun) survives. Repeats are stripped to a fixed point, which repairs a
-    gun that has already been doubled. Returns (name, changed).
+    gun that has already been doubled. `tail` = the tail its advert showed: macOS gives no MAC to read it
+    from. Returns (name, changed).
     """
-    tail = _mac_tail(address)
+    tail = (tail or _mac_tail(address)).lower()
     out = name
     if tail:
         while out.lower().endswith("-" + tail) and len(out) > len(tail) + 1:
@@ -1908,18 +1913,20 @@ def strip_advert_tail(name: str, address: str) -> tuple[str, bool]:
     return out, out != name
 
 
-async def _rename(address: str, name: str) -> None:
+async def _rename(address: str, name: str, tail: str = "") -> str | None:
     """Set a tagger's persistent name over BLE via `$NAME` (the app's rename path).
     Mirrors the app ritual ($STOP → $PLAYX,0 → $NAME) — no $PHONE, so the on-gun
-    menu isn't locked. Verify with a re-scan / USB QUERY afterwards."""
+    menu isn't locked. Verify with a re-scan / USB QUERY afterwards.
+    Returns the name that the gun got, or None when none was sent."""
     from .ble import ConnectionManager
     from .usbconsole import mark_rename, load_inventory
-    nm, stripped = name_for_rename(name, address)
+    tail = tail or next((r.get("ble_tail") or "" for r in load_inventory().values() if r.get("ble_address") == address), "")
+    nm, stripped = name_for_rename(name, address, tail)
     if not nm:
         print("# empty/invalid name after sanitize -- a name that's only this gun's own "
               "'-<MACtail>' has nothing left once the tail is dropped; pick a real name.",
               file=sys.stderr)
-        return
+        return None
     if stripped:
         print(f"# NOTE: dropped the '-<MACtail>' the gun appends itself -- sending $NAME,{nm}.\n"
               f"#       (`scan` shows the ADVERT, which is $NAME + the tail; renaming with the\n"
@@ -1948,7 +1955,7 @@ async def _rename(address: str, name: str) -> None:
               f"#       if this gun was JUST renamed, this is EXPECTED: a rename knocks it\n"
               f"#       off the air until it's power-cycled. Power-cycle it and retry.",
               file=sys.stderr)
-        return
+        return None
     finally:
         # the gun goes off the air as soon as it accepts $NAME (bench-confirmed
         # 2026-09-02), so disconnecting from an already-vanished link is the NORMAL
@@ -1971,6 +1978,7 @@ async def _rename(address: str, name: str) -> None:
     print("# NEXT: 1) power-cycle that gun.  2) run `armory` to RECONFIRM -- the advert\n"
           f"#       should come back '{nm}-<MACtail>' and the map is then confirmed.",
           file=sys.stderr)
+    return nm
 
 
 async def _play(mode: str, addresses: list[str], kvs: list[str]) -> None:
@@ -2133,7 +2141,8 @@ def _dispatch(cmd: str, args: list[str]) -> None:
     elif cmd == "reset" and len(args) > 1:
         asyncio.run(_reset(args[1]))
     elif cmd == "rename" and len(args) > 2:
-        asyncio.run(_rename(args[1], " ".join(args[2:])))   # keep multi-word names
+        if not asyncio.run(_rename(args[1], " ".join(args[2:]))):   # keep multi-word names
+            raise SystemExit(1)
     elif cmd == "enroll":
         asyncio.run(_enroll(" ".join(args[1:]) if len(args) > 1 else None))
     elif cmd == "usb-query":

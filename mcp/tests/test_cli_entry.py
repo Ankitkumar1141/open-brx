@@ -161,6 +161,7 @@ def test_a_name_may_start_with_a_dash():
 
     async def fake(address, name):
         seen.append((address, name))
+        return name
 
     cli._rename = fake
     real_argv = sys.argv
