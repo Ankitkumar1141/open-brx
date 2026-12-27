@@ -249,6 +249,7 @@ export class Transport {
     /** @type {TransportState} */ this.state = 'offline';
     /** @type {string|null} */ this.url = null;
     this.closed = false; this.attempt = 0; this.reconnects = 0; this.rejected = null;
+    this._socketOpen = false; /** @type {number|null} */ this._silentSince = null;   // F729: silentMs
     /** @type {string|null} */ this.serverName = null; /** @type {number|null} */ this.mcStartedAt = null;   // F659: from the welcome
     this.stats = { sent: 0, received: 0, malformed: 0, batches: 0 };
     /** @type {TransportSocket|null} */ this._ws = null;
@@ -274,6 +275,7 @@ export class Transport {
     // old connect() promise, and dial the new target from the top of the ladder below.
     this._abortInFlight('superseded by a new connect()', 'reconnect');
     this.attempt = 0;
+    this._silentSince = this.now();
     this.verify = verify === true; this._challenge = null; this.verifyFailed = null;
     // F346 (d) r1: a first-contact session never hands on the utility proof, even once it has welcomed us
     this._firstContact = firstContact === true;
@@ -458,6 +460,17 @@ export class Transport {
   }
   /** Alias: app.js's network listener reads better as `kick()`. */
   kick() { return this.dialNow(); }
+  /** F729: how long the dial has had no answer, in ms: 0 while a socket is open (waiting for the welcome, or welcomed),
+   *  else the time since connect() or since the last open socket closed. Redials of a dead host do not reset it.
+   *  @returns {number} */
+  get silentMs() {
+    if (this._socketOpen || this.state === 'open' || this.state === 'bound' || this._silentSince == null) return 0;
+    const now = this.now();
+    if (now < this._silentSince) this._silentSince = now;   // a wall clock that stepped back must not freeze the age
+    return now - this._silentSince;
+  }
+  /** F729: no socket is open any more; if one was, the silence starts now. */
+  _socketGone() { if (this._socketOpen) { this._socketOpen = false; this._silentSince = this.now(); } }
   /** Test/diagnostic hook: drop the link as if we walked out of range (reconnect loop continues). */
   dropLink() { const ws = this._ws; if (ws) { try { ws.close(4002, 'drop'); } catch (_) { /* ignore */ } } }
 
@@ -477,7 +490,7 @@ export class Transport {
     if (!rejectReason) { keepConnectTimer = this._connectTimer; this._connectTimer = null; }
     this._clearTimers();
     this._connectTimer = keepConnectTimer;
-    const ws = this._ws; this._ws = null; this._viaCurrent = null;
+    const ws = this._ws; this._ws = null; this._viaCurrent = null; this._socketGone();
     if (ws) { try { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; ws.close(1000, wsReason); } catch (_) { /* ignore */ } }
     if (rejectReason && this._firstWelcome) { const p = this._firstWelcome; this._firstWelcome = null; p.reject(new Error('connect: ' + rejectReason)); }
   }
@@ -702,7 +715,7 @@ export class Transport {
       if (via === 'lan') { this._lanFailed(); return; }
       this._setState('offline'); this._scheduleReconnect(); return;
     }
-    this._ws = ws; this._viaCurrent = via;
+    this._ws = ws; this._viaCurrent = via; this._socketGone();
     // Arm the giveup the INSTANT we start dialling, not just after onopen: a dial that accepts the TCP
     // connection but never completes the websocket upgrade, or blackholes entirely (a dead tunnel
     // hostname still in DNS, cellular dropping packets to the edge, a LAN address with no route from
@@ -715,7 +728,7 @@ export class Transport {
     // ladder really is lan -> pub, then lan again, bounded by LAN_GIVEUP_MS, not by Android.
     this._helloTimer = this.timers.setTimeout(() => {
       if (this._ws !== ws || this.state !== 'connecting') return;
-      this._helloTimer = null; this._ws = null;
+      this._helloTimer = null; this._ws = null; this._socketGone();
       try { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; ws.close(); } catch (_) { /* ignore */ }
       if (via === 'lan') { this._log(this.pub && !this.verify ? 'lan giveup: falling back to pub' : 'lan giveup'); this._lanFailed(); return; }
       this._log('backhaul giveup: the next pass dials the LAN');
@@ -723,6 +736,7 @@ export class Transport {
     }, via === 'backhaul' ? this.backhaulGiveupMs : this.lanGiveupMs);
     ws.onopen = () => {
       if (ws !== this._ws) return;
+      this._socketOpen = true;
       if (this.verify) {   // A60: a fresh challenge per socket, so a recorded proof can never be replayed
         try { this._challenge = newChallenge(this.randomBytes); } catch (_) { this._failVerify('no_random'); return; }
       }
@@ -735,13 +749,14 @@ export class Transport {
       // would close a perfectly good socket mid-hydration) and swap in the shorter welcome timeout.
       if (via === 'lan') {
         if (this._helloTimer) { this.timers.clearTimeout(this._helloTimer); this._helloTimer = null; }
-        this._helloTimer = this.timers.setTimeout(() => { if (this._ws === ws && this.state === 'connecting') { this._log('welcome timeout'); this.dropLink(); } }, this.helloTimeoutMs);
+        this._helloTimer = this.timers.setTimeout(() => { if (this._ws === ws && this.state === 'connecting') { this._log('welcome timeout'); this._socketGone(); this.dropLink(); } }, this.helloTimeoutMs);
       }
     };
     ws.onmessage = evt => { if (ws === this._ws) this._onFrame(typeof evt.data === 'string' ? evt.data : String(evt.data)); };
     ws.onerror = () => { /* onclose follows, or (a true blackhole) the giveup above fires */ };
     ws.onclose = evt => {
       if (ws !== this._ws) return; this._ws = null;
+      this._socketGone();
       if (this._helloTimer) { this.timers.clearTimeout(this._helloTimer); this._helloTimer = null; }
       const code = evt && evt.code;
       if (code === 4001 || code === 4003) { this._onOngoingClose(evt); return; }

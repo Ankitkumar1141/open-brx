@@ -72,7 +72,7 @@ export function nativeNotice(ref) {
 }
 
 function nativeNotices() {
-  const roots = ['plugins/brx-beacon', 'plugins/brx-debug', 'plugins/brx-net', 'node_modules/@capacitor/android/capacitor',
+  const roots = ['plugins/brx-beacon', 'plugins/brx-bonjour', 'plugins/brx-debug', 'plugins/brx-net', 'node_modules/@capacitor/android/capacitor',
     ...Object.keys(JSON.parse(readFileSync(path.join(app, 'package-lock.json'), 'utf8')).packages[''].dependencies)
       .filter(n => !n.startsWith('brx-') && n !== '@capacitor/cli').map(n => `node_modules/${n}`)];
   const refs = new Set();
