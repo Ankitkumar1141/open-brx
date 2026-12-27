@@ -50,6 +50,16 @@ export const ANNOUNCE_TTL_MS = {
  *  Tony's match 2026-09-24: lines landing 10-15 s late inside the gun are worse than silence. Must-hear lines (my own
  *  kill confirm, the lead change) get longer: the kill's own TTL is Infinity, its VOICE stops mattering after 6 s. */
 export const ANNOUNCE_AUDIO_LATE_MS = { kill_confirmed: 6000, medal: 6000, lead_taken: Infinity, lead_lost: Infinity };
+/** How long an item has waited, and the longest it may: before it is dropped (`ttlMs`), and before its voice is (`lateMs`).
+ *  The dead queue lengthens both, except for an item that names its own `waitMs`. */
+const waited = (it, now) => now - (it.waitMs != null ? it.bornAt : it.at);
+const limitMs = (it, byKind, dflt) => {
+  if (it.waitMs != null) return it.waitMs;
+  const ms = byKind[it.kind] != null ? byKind[it.kind] : dflt;
+  return it.deadQueued ? Math.max(ms, DEAD_QUEUE_TTL_MS) : ms;
+};
+const ttlMs = it => limitMs(it, ANNOUNCE_TTL_MS, 4000);
+const lateMs = it => limitMs(it, ANNOUNCE_AUDIO_LATE_MS, ANNOUNCE_AUDIO_LATE_DEFAULT_MS);
 /** How long an item holds the air: its sound plus the gap, or its banner time if that is longer. */
 function slotMs(item) {
   return Math.max(item.audioMs ? item.audioMs + ANNOUNCE_GAP_MS : 0, item.bannerMs != null ? item.bannerMs : (ANNOUNCE_BANNER_MS[item.kind] || 0));
@@ -113,6 +123,8 @@ const rank = kind => { const i = ANNOUNCE_PRIORITY.indexOf(kind); return i < 0 ?
  *   key with a different kind still queued is REPLACED (the newest state is the true one: lead taken, then
  *   lost). `preemptKey: true` lets a new item take over a PLAYING item of the same key (the hill rule).
  * - `ok()` is checked again at play time (a hill line is not said to a player who died while it waited).
+ * - `waitMs` (F730): the longest this item may wait since its event (`bornAt`, default the push), for its voice and its card alike. It replaces the kind's
+ *   TTL and late limit, a death does not extend it, and an item cut and queued again keeps its first age.
  * - `onDrop()` runs when the item leaves the queue WITHOUT playing (expired, refused, replaced, cleared), so a caller can
  *   undo what it booked for it (the kill-confirm pairing must never pair with a confirm nobody heard).
  */
@@ -191,7 +203,7 @@ export class Announcer {
   push(item) {
     const now = this.now();
     if (this.sync) this.sync(now)
-    const it = { ...item, at: now, n: ++this.seq, rank: rank(item.kind), audioMs: Math.max(0, item.audioMs || 0) };
+    const it = { ...item, at: now, bornAt: item.bornAt ?? now, n: ++this.seq, rank: rank(item.kind), audioMs: Math.max(0, item.audioMs || 0) };
     const dead = this._isDead();
     if (dead) it.deadQueued = true;
     if (!dead && STREAK_SILENT.has(it.kind) && it.audioMs > 0 && this.streak(now)) it.streakSilent = true;
@@ -265,9 +277,7 @@ export class Announcer {
     // Kept past the respawn (`waitQuiet`): it waits for real clips only.
     if (next.audioMs > 0 && this.gun && ((this._isDead() && this.gun.outstanding(now) > 0) || (next.waitQuiet && this.gun.playingUntil(now) > now))) return null;
     if (next.audioMs > 0 && !MUST_HEAR.has(next.kind) && this.gun && this.gun.outstanding(now) > 0) {
-      const late0 = ANNOUNCE_AUDIO_LATE_MS[next.kind] != null ? ANNOUNCE_AUDIO_LATE_MS[next.kind] : ANNOUNCE_AUDIO_LATE_DEFAULT_MS;
-      const late = next.deadQueued ? Math.max(late0, DEAD_QUEUE_TTL_MS) : late0;
-      if (now - next.at <= late) return null;
+      if (waited(next, now) <= lateMs(next)) return null;
       next.forceMute = true;
     }
     if (STREAK_SILENT.has(next.kind) && next.audioMs > 0 && !this._isDead() && this.streak(now)) next.streakSilent = true;   // a kill queued ahead of it meanwhile
@@ -282,25 +292,21 @@ export class Announcer {
       if (!this.queue.length) return null;
       let best = null;
       for (const q of this.queue) if (!best || q.rank < best.rank || (q.rank === best.rank && q.n < best.n)) best = q;
-      const ttl0 = ANNOUNCE_TTL_MS[best.kind] != null ? ANNOUNCE_TTL_MS[best.kind] : 4000;
-      const ttl = best.deadQueued ? Math.max(ttl0, DEAD_QUEUE_TTL_MS) : ttl0;
-      if (now - best.at > ttl) { this.remove(best); this.log(`announcer: ${best.kind} expired after ${now - best.at} ms in the queue, dropped`); this._dropped(best); continue; }
+      if (waited(best, now) > ttlMs(best)) { this.remove(best); this.log(`announcer: ${best.kind} expired after ${waited(best, now)} ms in the queue, dropped`); this._dropped(best); continue; }
       if (best.ok && !best.ok()) { this.remove(best); this.log(`announcer: ${best.kind} no longer applies, dropped`); this._dropped(best); continue; }
       return best;
     }
   }
 
   _start(it, now, preempted) {
-    const waited = now - it.at;
-    const late0 = ANNOUNCE_AUDIO_LATE_MS[it.kind] != null ? ANNOUNCE_AUDIO_LATE_MS[it.kind] : ANNOUNCE_AUDIO_LATE_DEFAULT_MS;
-    const late = it.deadQueued ? Math.max(late0, DEAD_QUEUE_TTL_MS) : late0;
+    const age = waited(it, now), late = lateMs(it);
     // A card that was muted once stays muted: a silent card a kill displaced shows again after it, still without its line.
     const again = !!it.muted;
-    const muted = again || (it.audioMs > 0 && (waited > late || !!it.forceMute || !!it.streakSilent));
+    const muted = again || (it.audioMs > 0 && (age > late || !!it.forceMute || !!it.streakSilent));
     if (muted && !again) {   // too late to be worth hearing: the card (if any) still shows, silently, for its own hold
       this.log(it.streakSilent ? `announcer: ${it.kind} silent: kill streak on air (Tony), shown without its line`
-        : it.forceMute && waited <= late ? `announcer: ${it.kind}: the gun is busy, shown without its line`
-        : `announcer: ${it.kind} would start ${waited} ms after its event, past ${late} ms: shown without its line`);
+        : it.forceMute && age <= late ? `announcer: ${it.kind}: the gun is busy, shown without its line`
+        : `announcer: ${it.kind} would start ${age} ms after its event, past ${late} ms: shown without its line`);
       it.audioMs = 0;
       it.slotMs = it.bannerMs != null ? it.bannerMs : (ANNOUNCE_BANNER_MS[it.kind] || 0);
     }
@@ -308,7 +314,7 @@ export class Announcer {
     const replay = it.startedAt != null;
     it.startedAt = now; it.audioUntil = now + it.audioMs; it.until = now + it.slotMs; it.muted = muted;
     this.current = it;
-    it.play({ preempted, waited, muted, replay }, it);
+    it.play({ preempted, waited: age, muted, replay }, it);
   }
 
   /** For `state()`: what is on air, and how many wait behind it. */

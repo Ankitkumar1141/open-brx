@@ -2769,6 +2769,11 @@ CONTROL_RECONNECT_MS = 30000
 # phones that claim the same id, so the floor is what bounds the damage to one line per 3 s.
 HILL_CALLOUT_MIN_MS = 3000
 
+# F730 (field 2026-12-27): with several hills in earshot, the lines of two hills wait for each other instead of cutting
+# each other. In Domination one that has waited longer than this since its hill changed hands is dropped, dead or
+# alive: late news about a hill sounds random. Two full lines (1.9-3.0 s each) fit in it.
+HILL_LINE_WAIT_MS = 5000
+
 # D: while OUR point is draining, the possession tick doubles. That is the "you are losing this, get help"
 # signal, delivered by audio rather than by a screen the defender is not looking at -- and it is the only
 # audible warning before "Hill Lost!", which arrives when it is already too late to matter.

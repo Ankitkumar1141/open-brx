@@ -16,7 +16,7 @@ import * as W from '../src/transport/envelope.js';
 import { Presence, encodeUuid } from '../src/beacon.js';   // the REAL advert path, for the clock-mismatch guard
 import { mkStorage } from './_helpers.mjs';
 import * as E from '../src/engine.js';
-import { ADVERT_CONTROL_STATE, CONTROL_STALE_MS } from '../src/transport/contract.gen.js';
+import { ADVERT_CONTROL_STATE, CONTROL_STALE_MS, HILL_LINE_WAIT_MS } from '../src/transport/contract.gen.js';
 
 const golden = JSON.parse(readFileSync(fileURLToPath(new URL('../../mcp/brx_mcp/mc/golden_bundle.json', import.meta.url))));
 
@@ -589,8 +589,8 @@ test('control point: an unchanged owner first seen while armed is not announced 
   h.adv(20000); h.eng.tick();
   assert.equal(h.eng.phase, 'live');
   assert.equal(h.eng.alive, true);
-  assert.equal(h.eng.hl._hillOwnerWhenSilenced, null, 'the armed window retained an unknown spoken owner');
-  assert.equal(h.eng.hl._controlLastOwner?.owner, 1, 'the station owner remains latched across go-live');
+  assert.equal(h.eng.hl._sites[11].silenced, null, 'the armed window retained an unknown spoken owner');
+  assert.equal(h.eng.hl._sites[11].owner, 1, 'the station owner remains latched across go-live');
   assert.equal(h.eng.hl.audioOn(true), true);
   assert.equal(h.eng.hl.callout(null, 1), 'hill_captured');
   control(h, { team: 1, state: HELD, value: 100 });             // same owner after go-live
@@ -1343,6 +1343,105 @@ test('Domination on Bluetooth hills announces a capture: each point names itself
   control(h, { team: 0, state: HELD, value: 100 });
   runControl(h, 3000, { team: 1, state: HELD, value: 100 });
   assert.equal(nWrites(h, HILL_CAPTURED_F), 1, 'our capture is announced');
+});
+
+/** A Domination player with the phone's REAL presence model: adverts in, `setStations` out, as app.js's presenceTick does.
+ *  `sites[id]` = { team, state, value, rssi, threshold, off } is what each hill says now; `step(ms)` plays it at 4 Hz. */
+function domField(ids, cfg = {}) {
+  const h = dom({ stations: ids.map((id, i) => ({ id, kind: 'control', letter: 'ABCDE'[i] })), ...cfg });
+  const pres = new Presence({ defaultThreshold: -74, dwellMs: 800 });
+  const sites = Object.fromEntries(ids.map(id => [id, { team: 255, state: 0, value: 0, rssi: -75, threshold: -62 }]));
+  const said = [];   // { at, line } for every hill line and stop, `at` in ms since the field began
+  const t0 = h.eng.now(); let seq = 0, closed = false, from = h.writes.length;
+  const LINE = { [HILL_CAPTURED_F]: 'captured', [HILL_LOST_F]: 'lost', [HILL_CONTESTED_F]: 'contested', [PLAYX]: 'STOP' };
+  return { h, sites, said, at: () => h.eng.now() - t0,
+    lines: () => said.map(x => x.line),
+    scan(open) { closed = !open; if (open) pres.resume(h.eng.now()); else pres.pause(h.eng.now()); },
+    step(ms) {
+      for (let i = 0; i < ms / 250; i++) {
+        const now = h.adv(250);
+        if (!closed) for (const id of ids) {
+          const s = sites[id]; if (s.off) continue;
+          pres.observe([encodeUuid({ role: 'station', id, kind: 'control', team: s.team, state: s.state, value: s.value, threshold: s.threshold, seq: ++seq & 0xff })], s.rssi, now);
+        }
+        pres.tick(now);
+        h.eng.setStations(closed ? pres.stations().map(e => ({ ...e, paused: true })) : pres.stations());
+        h.eng.tick();
+        for (; from < h.writes.length; from++) if (LINE[h.writes[from]]) said.push({ at: now - t0, line: LINE[h.writes[from]] });
+      }
+    } };
+}
+const OURS = { team: 1, state: HELD, value: 100 }, THEIRS = { team: 0, state: HELD, value: 100 };
+
+test('F730 (field 2026-12-27): five hills in earshot, each capture is said once, whichever hill the phone follows', () => {
+  // The shape of match 9fc85b5076 (our team is blue here): one house, hill 5 with a wide circle the player never left, so the
+  // phone followed hill 5 from start to finish. Our team took 1 at 34 s, 2 and 4 at 42 s while the phone's own scan was
+  // closed for 5 s (the flood guard), 3 at 76 s and 5 at 85 s, contested 1 s later. Only hill 5 was ever said, for 1 s.
+  const f = domField([1, 2, 3, 4, 5]), { sites } = f;
+  sites[4].threshold = sites[5].threshold = -78;
+  Object.assign(sites[5], { rssi: -65, team: 1, state: RISING | CONTESTED, value: 15 });
+  sites[4].rssi = -96;
+  f.step(30_000);
+  sites[1].rssi = -50; f.step(4000);
+  assert.equal(f.h.eng.state().hill.site, 5, 'setup: hill 5 is the one the phone follows, though we stand on 1 too');
+  Object.assign(sites[1], OURS); f.step(1000);
+  assert.deepEqual(f.lines(), ['captured'], 'hill 1, at once');
+  f.step(6000); sites[1].rssi = -82; sites[2].rssi = -53;
+  f.scan(false); Object.assign(sites[2], OURS); Object.assign(sites[4], OURS, { rssi: -78 });
+  f.step(5000); f.scan(true);
+  const opened = f.at(); f.step(6000);
+  const two = f.said.slice(1);
+  assert.deepEqual(two.map(x => x.line), ['captured', 'captured'], 'hills 2 and 4, heard when the scan reopened, one after the other');
+  assert.ok(two[0].at - opened <= 500 && two[1].at - opened <= 3000, `promptly (${two.map(x => x.at - opened)} ms)`);
+  f.step(22_000); sites[2].rssi = -76; sites[3].rssi = -58; f.step(2000);
+  Object.assign(sites[3], OURS); f.step(1000);
+  assert.equal(f.lines().length, 4, 'hill 3');
+  f.step(8000); Object.assign(sites[5], OURS); f.step(1000);
+  assert.equal(f.h.eng.state().hill.site, 5, 'setup: still following hill 5');
+  sites[5].state = HELD | CONTESTED; f.step(4000);
+  assert.deepEqual(f.lines(), ['captured', 'captured', 'captured', 'captured', 'captured', 'contested'], 'hill 5, and no line is ever stopped');
+  const [cap, con] = f.said.slice(-2);
+  assert.ok(con.at - cap.at >= CLIP_MS.VB0N, `Hill Contested waits for Hill Captured to finish (${con.at - cap.at} ms)`);
+  f.step(10_000);
+  assert.equal(f.said.length, 6, 'and nothing stale follows');
+});
+
+test('F730: a hill we do not follow says Hill Lost, and shows an enemy capture', () => {
+  const f = domField([1, 2, 3]), { sites } = f;
+  Object.assign(sites[1], { rssi: -50 }); Object.assign(sites[2], OURS);
+  f.step(4000);
+  assert.deepEqual(f.said, [], 'a first hearing is adopted silently, on every hill');
+  Object.assign(sites[2], { team: 0, state: 0, value: 0 }); f.step(3500);
+  assert.equal(f.h.eng.state().hill.site, 1, 'setup: we follow hill 1');
+  assert.deepEqual(f.lines(), ['lost'], 'hill 2 is lost when it goes neutral');
+  Object.assign(sites[2], THEIRS); f.step(250);
+  assert.equal(f.h.eng._lanes.obj.hill.kind, 'hill_enemy_captured'); assert.equal(f.h.eng._lanes.obj.hill.tid, 0);
+  Object.assign(sites[3], THEIRS); f.step(5000);
+  assert.deepEqual(f.lines(), ['lost'], 'an enemy capture has no voice line');
+});
+
+test('F730: a hill that changed hands while we could not hear it is adopted silently', () => {
+  const f = domField([1, 2]), { sites } = f;
+  sites[1].rssi = -50; Object.assign(sites[2], OURS); f.step(2000);
+  sites[2].off = true; f.step(5000);
+  Object.assign(sites[2], THEIRS, { off: false }); f.step(4000);
+  assert.deepEqual(f.said, []); assert.notEqual(((f.h.eng._lanes || {}).obj || {}).hill?.kind, 'hill_enemy_captured');
+  // The same when our own scan stayed closed past Presence's pause cap: that silence counts
+  f.scan(false); Object.assign(sites[2], OURS); f.step(12_000); f.scan(true); f.step(4000);
+  assert.deepEqual(f.said, [], 'no claim about a change we did not hear');
+});
+
+test('F730: a hill line that waited longer than HILL_LINE_WAIT_MS is dropped, not played later', () => {
+  const f = domField([1, 2]), { h, sites } = f;
+  sites[1].rssi = -50; f.step(2000);
+  h.frame('$HIR,4,0,19,2,9,0,3,*'); h.frame('$HP,0,0,0,*');                          // down: every line waits for the scream
+  assert.equal(h.eng.alive, false);
+  const orig = h.eng._gun.outstanding; h.eng._gun.outstanding = () => 1;             // a gun that stays busy
+  Object.assign(sites[2], OURS); f.step(HILL_LINE_WAIT_MS + 500);
+  h.eng._gun.outstanding = orig; f.step(4000);
+  assert.deepEqual(f.said.filter(x => x.line !== 'STOP'), [], 'too old to say');
+  Object.assign(sites[1], OURS); f.step(1000);
+  assert.deepEqual(f.said.filter(x => x.line !== 'STOP').map(x => x.line), ['captured'], 'CONTROL: a fresh one is said, also while down');
 });
 
 test('F666: state().hills lists every bundle hill by id, heard ones live, unheard ones at their last state', () => {

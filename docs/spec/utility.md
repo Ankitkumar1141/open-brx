@@ -629,6 +629,11 @@ implements for the grenade path, reused verbatim. "Hill Lost!" fires the moment 
 drain completing), which is the moment the defender needs to hear it; the attacker's "Hill Captured" comes later,
 when the build completes. Two teams, two moments, one scale.
 
+**Every hill in earshot is announced, not only the one the HUD follows (F730).** The phone keeps one owner record per hill
+(`hill.js` `_siteEdge`), so a capture or a loss is said for the hill that changed. A first hearing, or one after 4 s
+out of earshot, is adopted silently. The phone's own closed scan (F537, about 5 s) is not out of earshot: a change heard
+when the scan reopens is said. "Hill Contested" and the tick still read the one hill the phone follows.
+
 ⭐ **`VB0O` "Hill Contested" is unlocked by the phone path specifically.** On the grenade path it cannot be
 wired at all: **F75** — a non-capturing IR hit emits nothing decodable, so contest can only be guessed at from
 *I fired* + *enemy hill in range* + *no capture word*, which cannot tell a hit from a miss. `HILL_CUES.hill_contested`

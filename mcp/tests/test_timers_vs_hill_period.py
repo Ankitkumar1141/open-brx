@@ -19,6 +19,8 @@ PERIOD_S = hb.BEACON_PERIOD_S
 
 # name -> why a 5 s emitter cannot keep it from firing (or why it is not a fuse at all)
 JUDGED = {
+    "HILL_LINE_WAIT_MS": "F730 (field 2026-12-27): the oldest a Domination hill line may be when it plays. It runs from the owner\n"
+                         "change itself, a repeated beacon or advert is no change, and it only drops a line",
     "CLOCK_TRUST_WAIT_S": "chaos harness only (brx-chaos-fix, 2026-12-08): how long a scripted `clock_wait` may wait\n"
                           "for MC to confirm or clear a clock step. A test bound on real time, not a game timer;\n"
                           "no beacon bears on it",

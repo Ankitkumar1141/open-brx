@@ -1,7 +1,7 @@
 // The KOTH hill listener: one model for grenade beacons and phone control points.
 import { OBJECTIVE_MODES, OWNERSHIP_SCORED_MODES, HILL_REFUSED_TID, HILL_MAG, HILL_CAPTURE_MAG, HILL_WAS_NEUTRAL_MAG, GRENADE_STALE_MS,
   ADVERT_CONTROL_STATE, HILL_TICK_MS, CONTROL_STALE_MS, CONTROL_RECONNECT_MS,
-  HILL_CALLOUT_MIN_MS, HILL_TICK_LOSING_MS } from './transport/contract.gen.js';
+  HILL_CALLOUT_MIN_MS, HILL_LINE_WAIT_MS, HILL_TICK_LOSING_MS } from './transport/contract.gen.js';
 import { clipMs } from './announcer.js';
 import { LANE_HILL_CLEAR_MS } from './lanes.js';
 import { claimable } from './control.js';
@@ -51,9 +51,8 @@ const HILL_AUDIO_EXCLUDED_MODES = new Set(['domination']);
  *  there (PERSIST_AS); these are the listener's own working fields, carried over from the engine's PERSIST_TRANSIENT. */
 export const HILL_TRANSIENT = Object.freeze({
   _hill: 'rebuilt from the next advert', _hillTickAt: 'tick cadence', _hillTeam2Warned: 'log once per game',
-  _hillWasContested: 'edge detector', _controlSig: 'render cache', _controlLastOwner: 'the next advert says the owner',
-  _controlSpokenOwner: 'announcer edge', _hillPendingCallout: 'announcer edge', _hillSaidAt: 'announcer spacing',
-  _hillOwnerWhenSilenced: 'announcer edge', _hillSourceWarned: 'log once per game', _hillModeWarned: 'log once per game', _hillContestedAt: 'announcer edge',
+  _hillWasContested: 'edge detector', _controlSig: 'render cache', _sites: 'F730: each point\'s owner edge, rebuilt from the next adverts',
+  _hillSourceWarned: 'log once per game', _hillModeWarned: 'log once per game', _hillContestedAt: 'announcer edge',
   _hillContestOwed: 'announcer edge', _hillEp: 'reconnect episode window', _hillBeginsAt: 'announcer edge',
   _holdAt: 'accrual anchor: the next advert re-anchors', _siteHold: 'F556: the per-point accrual anchors, re-anchored by the next advert', _possessionSentAt: 'report cadence', _own: 'own_change cadence: after a restart the first hearing re-asserts each owner',
   _possessionSig: 'report change test: starts empty, so the first tally after a restart always goes out (a restarted MC whose replay failed starts at zero)',
@@ -69,11 +68,7 @@ export class HillListener {
     this._hillTeam2Warned = false;  // F82 is logged once per game, not once per beacon
     this._hillWasContested = false; // our point was held AND contested at the last advert: the holder's stall episode (edge-triggered)
     this._controlSig = '';          // the control-point advert fields that are worth a re-render
-    this._controlLastOwner = null;  // keep the last owner across presence expiry, for a returning point
-    this._controlSpokenOwner = null; // owner represented by the last spoken station hill line
-    this._hillPendingCallout = null; // a transition inside the 3 s floor, replaced by each newer owner edge
-    this._hillSaidAt = 0;           // when a captured/lost line last played, for HILL_CALLOUT_MIN_MS
-    this._hillOwnerWhenSilenced = undefined;  // C: the owner as we last heard it while audio was ON (undefined = never)
+    this._sites = {};               // F730: site -> its owner edge, for every control point heard (`_siteEdge`)
     this._hillSourceWarned = '';    // B: the refused objective source, logged once per game
     this._hillModeWarned = '';      // F535: a mode with no hill, logged once per game
     this._hillsSeen = {};           // F666: each control point's last heard state, by id (`noteStations`)
@@ -187,15 +182,16 @@ export class HillListener {
    *  false; the newest word is always the true one. A preempt sends `$PLAYX,0,*` in the SAME write, so
    *  the stale line is actually stopped on the gun rather than left to mix — and only when we are cutting
    *  off our OWN in-flight hill callout, so nothing else's audio is ever clipped by this path. */
-  say(kind, why) {
-    // docs/announcer.md: one announcer item, keyed 'hill'. The later hill word still wins outright over a hill line on
+  say(kind, why, site = null, since = this.host.now()) {
+    // docs/announcer.md: one announcer item, keyed 'hill' (a station's: per point). The later hill word still wins outright over a hill line on
     // air (`preemptKey`), and `preempted` is true only while THAT line is still sounding, so the `$PLAYX` only ever
     // cuts our own hill callout. Behind any other item (a kill confirm, a lead change) it waits like everything else.
     const cue = this.cue(kind);
     const card = kind === 'hill_captured' || kind === 'hill_lost';
     if (card) this.host._laneObj('hill', { kind, src: /control point/.test(why) ? 'BLE' : 'IR' });   // `show` drops it while I am down; the line still queues (announcer.md, "My death wins" rule 8)
     if (!cue.frame && !card) return;
-    this.host._ann.push({ kind: card ? kind : 'alert', key: 'hill', preemptKey: true, stopsOwn: true, audioMs: cue.frame ? cue.ms : 0, ...(card ? {} : { bannerMs: 0 }),
+    // F730: the key is the POINT, so a newer line cuts only a line about the same point; two points' lines take turns.
+    this.host._ann.push({ kind: card ? kind : 'alert', key: site == null ? 'hill' : `hill:${site}`, preemptKey: true, ...(site != null && this.ownershipScored() ? { waitMs: HILL_LINE_WAIT_MS, bornAt: since } : {}), stopsOwn: true, audioMs: cue.frame ? cue.ms : 0, ...(card ? {} : { bannerMs: 0 }),
       ok: () => this.audioOn(true),   // Tony 2026-09-25: a hill line already queued is still said while I am dead
       play: ({ preempted, muted }, self) => {
         // QA-05: the HUD's HILL CAPTURED / HILL LOST card reads this, set when the line starts (a muted line still shows).
@@ -289,14 +285,17 @@ export class HillListener {
    *     each time a contest stops their scoring (Tony, 2026-10-02); see the block that says it below.
    *
    *  ⚠ ONE point. A station advert does name its own id, so unlike F88's grenades several points ARE
-   *  distinguishable on this wire -- but `this.hill` models a single point, so the nearest/occupied one wins
-   *  and multi-point Domination stays out of scope (`HILL_AUDIO_EXCLUDED_MODES` already mutes it). That is the HUD and the
-   *  audio only: since F556 the possession clock accrues every point heard (`accrueStations`). */
+   *  distinguishable on this wire -- but `this.hill` models a single point, so the nearest/occupied one wins. That is the
+   *  hill card, Hill Contested and the possession tick only: the captured and lost lines (`_siteEdge`, F730), the possession
+   *  clock (`accrueStations`, F556) and the row of hills (`noteStations`, F666) read every point heard. */
   onAdvert(now) {
     this.noteStations(now);
     const e = this.host._controlStation();
     if (!e) return;
-    if (e.paused) return;   // F537 review r3: a frozen entry is not a fresh advert; it must not keep the point alive or scoring
+    if (e.paused) {   // F537 review r3: a frozen entry is not a fresh advert; it must not keep the point alive or scoring
+      for (const o of this.host._controlStations()) this._siteEdge(o, now, false);   // it says nothing, and only keeps each record's age
+      return;
+    }
     if (!this.sourceAllowed('station')) return;   // B: this game's objective is a grenade, not a phone point
     if (this.host.teamTid === HILL_REFUSED_TID && !this._hillTeam2Warned) {   // F82, the same warning as the IR path
       this._hillTeam2Warned = true;
@@ -312,7 +311,7 @@ export class HillListener {
     // with it (control.js), and a hand-copy of that boundary is one edit away from disagreeing with it. A
     // mutation audit (2026-09-11) moved the old literal to `<= 4` and the whole suite stayed green, which
     // would have made a COLOUR tid a point owner — tids 4-7 are not teams ($TID is masked to 2 bits, F35/F96).
-    const owner = (held && claimable(e.team)) ? e.team : HILL_REFUSED_TID;
+    const owner = this._advertOwner(e);
     const contested = !!(e.state & ADVERT_CONTROL_STATE.contested);
     // §5d.3: `rising && falling` is INVALID and direction falls back to UNKNOWN. Flags are independent bits,
     // so unlike a 2-bit phase field they CAN both be set -- and adverts are unauthenticated (§3), so a buggy
@@ -324,27 +323,14 @@ export class HillListener {
     const prev = this.hill;
     // A: two points are two different objectives, and `site` was recorded and never compared. A point we
     // were not reading before tells us NOTHING about a change of hands — walking from our own point toward
-    // an enemy's used to fire "Hill Lost!" for a point nobody had taken. A different site (or the other
-    // source's state) is adopted SILENTLY, exactly as walking back into range is (`onBeacon`).
+    // an enemy's used to fire "Hill Lost!" for a point nobody had taken. Each site is compared only with
+    // its own last heard owner (`_heardOwner`), and a first hearing is adopted SILENTLY, as in `onBeacon`.
     const sameSite = !!prev && prev.source === 'station' && prev.site === e.id;
-    const remembered = this._controlLastOwner;
-    // The uncertainty rule (brx1 2026-11-02, from the Domination storyboard; the same rule as pickups): the HUD never claims
-    // a change it did not hear. The remembered owner bridges only a gap inside the stale window, a point we never stopped
-    // hearing. A point that went out of earshot and comes back owned by someone else is adopted SILENTLY: no HILL LOST and
-    // no HILL CAPTURED, because nobody here heard it change hands. It used to bridge CONTROL_RECONNECT_MS (30 s), so
-    // walking back to a hill the enemy took while we were away said HILL LOST.
-    const rememberedFresh = remembered?.site === e.id && now - remembered.at <= CONTROL_STALE_MS;
-    if (sameSite && !rememberedFresh) {
-      if (this._controlSpokenOwner?.site === e.id) this._controlSpokenOwner = null;
-      if (this._hillPendingCallout?.site === e.id) this._hillPendingCallout = null;
-      this._hillOwnerWhenSilenced = undefined;
-    }
-    const prevOwner = sameSite ? (rememberedFresh ? prev.owner : null) : rememberedFresh ? remembered.owner : null;
+    const prevOwner = this._heardOwner(e.id, now);
     if (!sameSite && prev && prev.site !== e.id) {
-      this.host.log(`control point ${e.id} is a different point from ${prev.source === 'station' ? prev.site : 'the grenade hill'} — adopting its owner silently`, 'li');
-      this._hillWasContested = false; this._hillOwnerWhenSilenced = undefined;
+      this.host.log(`control point ${e.id} is a different point from ${prev.source === 'station' ? prev.site : 'the grenade hill'} — the HUD follows it now`, 'li');
+      this._hillWasContested = false;
     }
-    if (this._hillPendingCallout && this._hillPendingCallout.site !== e.id) this._hillPendingCallout = null;
     this.host._controlSite = e.id;
     this.hill = {
       owner, at: now,
@@ -359,47 +345,11 @@ export class HillListener {
       onPoint: !!e.present,
       letter: this.letterOf(e.id),   // Domination: MC's name for the point (`config.stations[].letter`), else null
     };
-    // C: a transition that lands while we are DOWN used to be swallowed, not deferred — so a player
-    // respawned and "we lost it", "out of range" and "nothing is happening" were all the same silence, and
-    // only OWNING the point ever spoke. We remember the owner as we last heard it WITH audio on, and on the
-    // first advert after revive we say the one line that describes the net change across the death window.
-    // The net change, not a replay: the point may have changed hands twice, and the newest word is the true
-    // one (the same rule `say` enforces by preempting).
     const audio = this.audioOn(true);   // Tony 2026-09-25: a hill change while I am dead queues too ("game alerts")
-    let said = false;
-    const announceFrom = audio && this._hillOwnerWhenSilenced !== undefined && this._hillOwnerWhenSilenced !== prevOwner
-      ? this._hillOwnerWhenSilenced : prevOwner;
-    const spokenOwner = this._controlSpokenOwner?.site === e.id ? this._controlSpokenOwner.owner : prevOwner;
-    const calloutFrom = spokenOwner ?? announceFrom;
-    const ownerChanged = prevOwner != null && prevOwner !== owner;
-    const netChange = spokenOwner != null && spokenOwner !== owner;
-    const owedChange = audio && this._hillOwnerWhenSilenced != null && this._hillOwnerWhenSilenced !== owner;
-    if (ownerChanged) this.enemyCaptured(prevOwner, owner, 'BLE');
-    if ((ownerChanged || owedChange) && netChange) {
-      const kind = audio ? this.callout(calloutFrom, owner) : null;
-      if (audio && kind) {
-        // A transition inside the floor stays pending. A later owner edge replaces or cancels it, so the
-        // tick never announces a state that the latest advert has already disproved.
-        if (now - this._hillSaidAt >= HILL_CALLOUT_MIN_MS) {
-          this._hillPendingCallout = null;
-          this._hillSaidAt = now;
-          this.say(kind, calloutFrom === prevOwner ? `control point ${e.id}: team ${prevOwner} -> ${owner}`
-            : `control point ${e.id}: it changed hands while we were down (team ${calloutFrom} -> ${owner})`);
-          this._controlSpokenOwner = { site: e.id, owner };
-          said = true;
-        } else {
-          this._hillPendingCallout = { site: e.id, from: calloutFrom, to: owner, kind };
-        }
-      } else if (this._hillPendingCallout?.site === e.id) {
-        this._hillPendingCallout = null;
-      }
-    } else if (!netChange && this._hillPendingCallout?.site === e.id) {
-      this._hillPendingCallout = null;
-    }
-    const advertAge = Number.isFinite(e.ageMs) ? Math.max(0, e.ageMs) : 0;
-    this._controlLastOwner = { site: e.id, owner, at: now - advertAge };
-    // Track the owner we last heard with audio ON, so the line above can be owed across a death window.
-    this._hillOwnerWhenSilenced = audio ? undefined : (this._hillOwnerWhenSilenced === undefined ? prevOwner : this._hillOwnerWhenSilenced);
+    // F730: the owner edge of EVERY point heard, this one first. The followed point is what the HUD draws and the tick
+    // plays; a capture is news whichever point the phone follows.
+    const said = this._siteEdge(e, now, audio);
+    for (const o of this.host._controlStations()) if (o.id !== e.id) this._siteEdge(o, now, audio);
     // Tony, 2026-10-02: "Hill contested should play whenever you stop scoring points because of the other team's
     // presence." Scoring pauses exactly while a point is HELD and contested (`accrue`, `tick`, and the
     // station's own tally in control.js), and contested is the station's count of two teams in the circle. So the
@@ -415,10 +365,12 @@ export class HillListener {
     // cannot reach; HILL_CALLOUT_MIN_MS (3 s, the floor the transition lines already have) bounds that. A stall inside
     // the floor is owed, and said when the floor passes only if the point is still held and contested.
     // H-L (review 2026-10-03): an edge the floor blocks is OWED, and said once the floor passes if it is still a stall.
-    const floorOk = now - (this._hillContestedAt || 0) >= HILL_CALLOUT_MIN_MS;
+    // F730: in Domination it also waits for a captured or lost line, on air or queued. Contested one second after our capture
+    // cut Hill Captured short (field 2026-12-27), and the hill scores all the same. In KOTH the contest stops the score, so it cuts in.
+    const floorOk = now - (this._hillContestedAt || 0) >= HILL_CALLOUT_MIN_MS && !(this.ownershipScored() && this._ownerLineBusy(now));
     if (stalled && (!this._hillWasContested || this._hillContestOwed) && !said && audio && floorOk) {
       this._hillContestedAt = now; this._hillContestOwed = false;
-      this.say('hill_contested', `control point ${e.id}: our scoring stopped, the other team is in the circle (${e.value}%)`);
+      this.say('hill_contested', `control point ${e.id}: ${this.ownershipScored() ? 'ours, and' : 'our scoring stopped,'} the other team is in the circle (${e.value}%)`, e.id);
     } else if (!stalled || said || !audio) this._hillContestOwed = false;
     else if (!this._hillWasContested && !floorOk) this._hillContestOwed = true;
     this.begins(e.id, now, audio && !said && !this.host._alertsMissed(), said && !this.host._alertsMissed());   // down: the episode is marked, its badge missed (and its 10 s floor not spent)
@@ -427,6 +379,65 @@ export class HillListener {
     // rounding in `setStations`).
     const sig = `${e.id}:${owner}:${held}:${contested}:${this.hill.progress}:${this.hill.holding}:${rising}:${falling}:${e.present}`;
     if (sig !== this._controlSig) { this._controlSig = sig; this.host._changed(); }
+  }
+  /** Who an advert says holds the point: a claimable tid with the `held` bit, else nobody (tid 2). PURE. */
+  _advertOwner(e) { return (e.state & ADVERT_CONTROL_STATE.held) && claimable(e.team) ? e.team : HILL_REFUSED_TID; }
+  /** The owner we last heard at `site`, or null when we did not hear it inside the stale window.
+   *  The uncertainty rule (brx1 2026-11-02, from the Domination storyboard; the same rule as pickups): the HUD never claims
+   *  a change it did not hear. A point that went out of earshot and comes back owned by someone else is adopted SILENTLY.
+   *  Our own closed scan (F537, up to 5 s) is not out of earshot: `_siteEdge` keeps a paused point's record fresh. PURE. */
+  _heardOwner(site, now) { const r = this._sites[site]; return r && now - r.at <= CONTROL_STALE_MS ? r.owner : null; }
+  /** F730 (field 2026-12-27): one point's owner edge. The edge used to be read off the ONE point the HUD follows, so with
+   *  every hill of a small field in earshot the phone stood in hill 5's wide circle all match and said nothing about our
+   *  captures of 1, 2, 3 and 4. Each point now has its own record in `_sites`: { owner, at (last advert), spoken (the owner
+   *  the last line said), silenced (the owner when audio went off), pending, saidAt }. A point's first advert, or its first
+   *  after CONTROL_STALE_MS unheard, is adopted silently. Returns true when it said a line. */
+  _siteEdge(e, now, audio) {
+    const owner = this._advertOwner(e), site = e.id;
+    const at = now - (Number.isFinite(e.ageMs) ? Math.max(0, e.ageMs) : 0);
+    const prevOwner = this._heardOwner(site, now);
+    if (e.paused) { if (prevOwner != null) this._sites[site].at = at; return false; }   // our scan is closed: `ageMs` is frozen, up to Presence's pause cap
+    const r = prevOwner != null ? this._sites[site] : (this._sites[site] = { saidAt: this._sites[site]?.saidAt || 0 });
+    // C: a transition that lands while audio is off is owed, not swallowed. We remember the owner as we last heard it
+    // WITH audio on, and on the first advert after it we say the one line that describes the NET change. Not a replay: the
+    // point may have changed hands twice, and the newest word is the true one (the same rule `say` enforces by preempting).
+    const spokenOwner = r.spoken ?? prevOwner;
+    const ownerChanged = prevOwner != null && prevOwner !== owner;
+    const netChange = spokenOwner != null && spokenOwner !== owner;
+    const owedChange = audio && r.silenced != null && r.silenced !== owner;
+    let said = false;
+    if (ownerChanged) this.enemyCaptured(prevOwner, owner, 'BLE');
+    if (!netChange) r.pending = null;
+    else if (ownerChanged || owedChange) {
+      const kind = audio ? this.callout(spokenOwner, owner) : null;
+      // A transition inside the floor stays pending. A later owner edge replaces or cancels it, so the
+      // tick never announces a state that the latest advert has already disproved.
+      r.pending = null;
+      if (kind && now - r.saidAt >= HILL_CALLOUT_MIN_MS) {
+        r.saidAt = now; r.spoken = owner; said = true;
+        this.say(kind, spokenOwner === prevOwner ? `control point ${site}: team ${prevOwner} -> ${owner}`
+          : `control point ${site}: it changed hands while we were down (team ${spokenOwner} -> ${owner})`, site);
+      } else if (kind) r.pending = { from: spokenOwner, to: owner, kind, since: now };
+    }
+    r.owner = owner; r.at = at;
+    r.silenced = audio ? undefined : (r.silenced === undefined ? prevOwner : r.silenced);
+    return said;
+  }
+  /** Say each line the floor held back, once its own point's floor has passed. Called from `tick`. */
+  _sayPending(now) {
+    for (const [site, r] of Object.entries(this._sites)) {
+      const p = r.pending; if (!p) continue;
+      if (now - r.at >= CONTROL_STALE_MS) r.pending = null;   // out of earshot: no line about it is certain now
+      else if (now - r.saidAt >= HILL_CALLOUT_MIN_MS && this.audioOn(true)) {
+        r.pending = null; r.saidAt = now; r.spoken = p.to;
+        this.say(p.kind, `control point ${site}: team ${p.from} -> ${p.to} (deferred by callout floor)`, Number(site), p.since);
+      }
+    }
+  }
+  /** A Hill Captured or Hill Lost line is sounding, or waits its turn. */
+  _ownerLineBusy(now) {
+    const line = i => !!i && (i.kind === 'hill_captured' || i.kind === 'hill_lost'), c = this.host._ann.current;
+    return (line(c) && now < c.audioUntil) || this.host._ann.queue.some(line);
   }
   /** Tony, 2026-10-02: HILL CAPTURE STARTED. One badge on the hill lane (the same OBJECTIVE item as HILL CAPTURED /
    *  HILL LOST, so the same queue and clash rules), a NEUTRAL badge whose marker names the CAPTURING team, shown to EVERYONE,
@@ -594,8 +605,8 @@ export class HillListener {
   /** A new match must not inherit the last one's point, its tally, or its once-per-game warnings. */
   reset() {
     this.hill = null; this.host.hillCallout = null; this._hillTickAt = 0;
-    this.host._controlSite = null; this._controlLastOwner = null; this._controlSpokenOwner = null; this._hillPendingCallout = null; this._controlSig = ''; this._hillSaidAt = 0;
-    this._hillWasContested = false; this._hillContestedAt = 0; this._hillContestOwed = false; this._hillOwnerWhenSilenced = undefined;
+    this.host._controlSite = null; this._sites = {}; this._controlSig = '';
+    this._hillWasContested = false; this._hillContestedAt = 0; this._hillContestOwed = false;
     this._hillTeam2Warned = false; this._hillSourceWarned = ''; this._hillModeWarned = '';
     this._hillEp = null; this._hillBeginsAt = {};
     this.host.hold = {}; this.host.observed = {}; this._holdAt = 0; this._siteHold = {}; this.host._holdSource = null;
@@ -659,7 +670,7 @@ export class HillListener {
     if (!h) { this._holdAt = 0; this._siteHold = {}; return; }   // nothing to hear: the next accrual must not count the gap
     // F535 (Codex review): a hill still in memory from a KOTH game is dropped in a mode with no hill: no tick, no hold.
     if (!this.modeHasHill()) {
-      this.hill = null; this._hillTickAt = 0; this._holdAt = 0; this._siteHold = {}; this._hillPendingCallout = null; this._controlSig = ''; this._hillWasContested = false;
+      this.hill = null; this._hillTickAt = 0; this._holdAt = 0; this._siteHold = {}; this._sites = {}; this._controlSig = ''; this._hillWasContested = false;
       this.host.log(`hill dropped: ${this.host.config.mode} has no hill`, 'li'); this.host._changed();
       return;
     }
@@ -671,7 +682,6 @@ export class HillListener {
     const window = h.source === 'station' ? CONTROL_STALE_MS : GRENADE_STALE_MS;
     if (now - h.at >= window) {   // out of range or off the point. NOT a "lost" — nobody took it from us
       this.hill = null; this._hillTickAt = 0; this._holdAt = 0; this._siteHold = {};
-      if (this._hillPendingCallout?.site === h.site) this._hillPendingCallout = null;
       this._controlSig = ''; this._hillWasContested = false;   // K1: walking back into range must be able to re-announce
       this.host.log(`hill presence expired (${Math.round((now - h.at) / 1000)}s since its last beacon)`, 'li');
       this.host._changed();
@@ -680,16 +690,7 @@ export class HillListener {
     // the CLOCK runs whatever the audio does: possession is a fact about the point. F556: a station hill counts EVERY point
     // heard, each on its own anchor; the latched one (`h`) is only what the HUD and the audio read.
     if (h.source === 'station') this.accrueStations(now); else this.accrue(h, now);
-    const pending = this._hillPendingCallout;
-    if (pending) {
-      if (h.source !== 'station' || h.site !== pending.site || h.owner !== pending.to) this._hillPendingCallout = null;
-      else if (now - this._hillSaidAt >= HILL_CALLOUT_MIN_MS && this.audioOn(true)) {
-        this._hillPendingCallout = null;
-        this._hillSaidAt = now;
-        this.say(pending.kind, `control point ${pending.site}: team ${pending.from} -> ${pending.to} (deferred by callout floor)`);
-        this._controlSpokenOwner = { site: pending.site, owner: pending.to };
-      }
-    }
+    if (h.source === 'station') this._sayPending(now);
     if (h.contested && !this.ownershipScored()) { this._hillTickAt = now; return; } // contested ownership earns no audible score tick (KOTH); in Domination it still scores, so it still ticks
     if (!this.audioOn() || !this.mine()) return;
     // docs/announcer.md: the tick never queues behind a clip on the gun, nor jumps a waiting line, nor sounds while the item on

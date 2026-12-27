@@ -1946,6 +1946,7 @@ def test_the_control_point_constants_the_advert_layout_and_the_source_gate_are_t
 
     assert S.CONTROL_STALE_S == num("CONTROL_STALE_MS") / 1000.0, "a station point's window is SECONDS here"
     assert S.HILL_CALLOUT_MIN_S == num("HILL_CALLOUT_MIN_MS") / 1000.0
+    assert S.HILL_LINE_WAIT_S == num("HILL_LINE_WAIT_MS") / 1000.0
     assert S.HILL_TICK_LOSING_S == num("HILL_TICK_LOSING_MS") / 1000.0
     assert S.RARE_GUARD_S == num("RARE_GUARD_MS") / 1000.0, "F58(b): the pool-rise guard is SECONDS here"
     assert (S.CONTROL_STALE_S, S.HILL_TICK_LOSING_S) == (4.0, 1.5)

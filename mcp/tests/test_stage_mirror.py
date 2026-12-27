@@ -493,7 +493,7 @@ def test_an_unchanged_station_owner_first_seen_while_armed_is_not_announced_afte
         assert not st.spawned, "the station advert arrives before spawn"
         st.station_advert(id=1, team=1, held=True, value=100, present=True)
         assert st.hill and st.hill["owner"] == 1
-        assert st._hill_owner_when_silenced is None
+        assert st._sites[1]["silenced"] is None
         assert audio(mgr, 0) == [], "the first owner is adopted silently before spawn"
         await st.spawn()
         await settle(st)
@@ -502,6 +502,29 @@ def test_an_unchanged_station_owner_first_seen_while_armed_is_not_announced_afte
         await adv(st, id=1, team=1, held=True, value=100, present=True)
         await ticks(st, clock, 4.0)
         assert CAPTURED not in audio(mgr, n), "the unchanged first live advert is not a capture"
+    asyncio.run(go())
+
+
+def test_f730_a_domination_line_behind_the_scream_goes_stale_and_two_points_take_turns():
+    """hill.js `waitMs` (F730): a hill line that waited longer than HILL_LINE_WAIT_S is dropped, dead or alive. Two points
+    captured at one moment are both said, one after the other, with no `$PLAYX` between them."""
+    async def go():
+        st, mgr, clock = mk_point(tid=1, mode="domination")
+        await in_play(st)
+        for i in (1, 2, 3):
+            await adv(st, id=i, team=None, value=0, present=i == 1)
+        n = mark(mgr)
+        for i in (2, 3):
+            await adv(st, id=i, team=1, held=True, value=100, present=False)
+        assert audio(mgr, n) == [CAPTURED], "the second point waits for the first"
+        await ticks(st, clock, S.HILL_CUES["hill_captured"]["s"] + 0.3)
+        assert [f for f in audio(mgr, n) if f != TICK] == [CAPTURED, CAPTURED], audio(mgr, n)
+        await ticks(st, clock, 3.0)
+        n = mark(mgr)
+        st._hill_scream_until = clock.t + S.HILL_LINE_WAIT_S + 1.0
+        await adv(st, id=1, team=1, held=True, value=100, present=True)
+        await ticks(st, clock, S.HILL_LINE_WAIT_S + 2.0)
+        assert CAPTURED not in audio(mgr, n), "too old to say"
     asyncio.run(go())
 
 
@@ -520,7 +543,7 @@ def test_station_flap_back_to_the_last_spoken_owner_cancels_the_duplicate_pendin
         n = mark(mgr)
         await ticks(st, clock, 0.2)
         assert audio(mgr, n) == [], "the latest owner matches the last spoken line"
-        assert st._hill_pending_callout is None
+        assert st._sites[1]["pending"] is None
     asyncio.run(go())
 
 
@@ -2324,6 +2347,8 @@ _HILL_PAIRS = {
     "hl.tick": "_hill_tick", "hl.reset": "_reset_hill",
     "hl.letterOf": "_hill_letter_of", "hl.ownershipScored": "_hill_ownership_scored",   # Domination (2026-11-02)
     "hl.noteStations": "_note_stations", "hl.hillsView": "_hills_view",                 # F666: the row of hills
+    "hl._advertOwner": "_advert_owner", "hl._heardOwner": "_heard_owner", "hl._siteEdge": "_site_edge",   # F730: one owner edge per point
+    "hl._sayPending": "_hill_say_pending", "hl._ownerLineBusy": "_hill_owner_line_busy",
 }
 
 # AMMO pickup (2026-10-18): the two powerup-player.js methods the stage mirrors, as a hand-driven grant (the rest of
@@ -2418,7 +2443,7 @@ def test_every_ammo_pair_is_real():
 def test_every_hill_pair_is_real():
     """Each `_HILL_PAIRS` entry names a HillListener method and its GunStage counterpart."""
     hill, stage = _hill_methods(), _stage_methods()
-    assert len(_HILL_PAIRS) == 14, _HILL_PAIRS
+    assert len(_HILL_PAIRS) == 19, _HILL_PAIRS
     for js, py in sorted(_HILL_PAIRS.items()):
         assert js in hill, f"_HILL_PAIRS names `{js}`, which hill.js `HillListener` does not declare"
         assert py in stage, f"_HILL_PAIRS pairs `{js}` with `{py}`, which GunStage does not declare"

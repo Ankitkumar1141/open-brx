@@ -1,0 +1,173 @@
+{
+  "name": "hill-domination-captures",
+  "why": "F730 (field 2026-12-27): four hills in earshot, and the player never leaves the wide circle of hill 5, so the phone follows hill 5 throughout. Each owner change is said once, for the hill that changed: 1, then 2 and 3 at one moment (one line after the other, no $PLAYX), then 5, whose Hill Contested one second later waits for Hill Captured. Hill 2 lost is said; an enemy capture has no line.",
+  "source": "app/src/hill.js `_siteEdge`; app/test/engine.test.mjs F730 tests",
+  "runners": ["engine","stage"],
+  "setup": {
+    "config": {"mode":"domination","station_source":"phone","teams":[{"team_id":"red","name":"RED","color":"red","tid":0},{"team_id":"blue","name":"BLUE","color":"blue","tid":1}],"stations":[{"id":1,"kind":"control","letter":"A"},{"id":2,"kind":"control","letter":"B"},{"id":3,"kind":"control","letter":"C"},{"id":5,"kind":"control","letter":"D"}]},
+    "fields": ["hill"],
+    "stations_age": true
+  },
+  "steps": [
+    {"advance_ms":10},
+    {"advance_ms":3000},
+    {"check":"live","preamble":true},
+    {"stations":[{"id":5,"kind":"control","team":1,"state":4,"value":15,"threshold":-78,"median":-65,"present":true},{"id":1,"kind":"control","team":255,"state":0,"value":0,"threshold":-62,"median":-50,"present":true},{"id":2,"kind":"control","team":255,"state":0,"value":0,"threshold":-62,"median":-75,"present":false},{"id":3,"kind":"control","team":255,"state":0,"value":0,"threshold":-62,"median":-75,"present":false}]},
+    {"advance_ms":1000},
+    {"check":"all_heard_silently"},
+    {"stations":[{"id":5,"kind":"control","team":1,"state":4,"value":15,"threshold":-78,"median":-65,"present":true},{"id":1,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-50,"present":true},{"id":2,"kind":"control","team":255,"state":0,"value":0,"threshold":-62,"median":-75,"present":false},{"id":3,"kind":"control","team":255,"state":0,"value":0,"threshold":-62,"median":-75,"present":false}]},
+    {"advance_ms":4000},
+    {"check":"hill_1_captured_while_5_is_followed"},
+    {"stations":[{"id":5,"kind":"control","team":1,"state":4,"value":15,"threshold":-78,"median":-65,"present":true},{"id":1,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false},{"id":2,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-50,"present":true},{"id":3,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false}]},
+    {"advance_ms":6000},
+    {"check":"two_at_once_take_turns"},
+    {"stations":[{"id":5,"kind":"control","team":1,"state":1,"value":100,"threshold":-78,"median":-65,"present":true},{"id":1,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false},{"id":2,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false},{"id":3,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false}]},
+    {"advance_ms":1000},
+    {"stations":[{"id":5,"kind":"control","team":1,"state":3,"value":100,"threshold":-78,"median":-65,"present":true},{"id":1,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false},{"id":2,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false},{"id":3,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false}]},
+    {"advance_ms":4000},
+    {"check":"contested_waits_for_captured"},
+    {"stations":[{"id":5,"kind":"control","team":1,"state":1,"value":100,"threshold":-78,"median":-65,"present":true},{"id":1,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false},{"id":2,"kind":"control","team":0,"state":0,"value":0,"threshold":-62,"median":-75,"present":false},{"id":3,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false}]},
+    {"advance_ms":4000},
+    {"check":"hill_2_lost"},
+    {"stations":[{"id":5,"kind":"control","team":1,"state":1,"value":100,"threshold":-78,"median":-65,"present":true},{"id":1,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false},{"id":2,"kind":"control","team":0,"state":1,"value":100,"threshold":-62,"median":-75,"present":false},{"id":3,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false}]},
+    {"advance_ms":4000},
+    {"check":"enemy_took_it_no_line"}
+  ],
+  "stage_ignores": [
+    {"what":"write:$LIFE,0,0,0,*","why":"Deliberate, not a divergence: the F272 gun liveness probe (engine.js `_sendGunProbe`) is on test_stage_mirror.py's KNOWN_UNMIRRORED list, so the stage has only the divergence poll and asks the gun with `$LIFE,0,0,0,*` less often."}
+  ],
+  "expect": [
+    {
+      "at": "live",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"hill":null},
+      "facts": [],
+      "reports": [],
+      "writes": [
+        "$STOP,*",
+        "$PHONE,*",
+        "$VERSION,*",
+        "$VOL,80,0,*",
+        "$CLEAR,*",
+        "$START,*",
+        "$GSET,0,0,1,0,1,0,0,1,*",
+        "$PSET,7,1,45,70,0,50,,H44,JAD,VA3,,,,,,H06,,H02,H21,X49,U15,W71,,*",
+        "$WEAP,0,,100,0,0,9,0,,,,,,,,100,850,32,384,1400,0,0,100,100,,0,,,R01,,,,D04,D03,D02,D18,,,,,32,192,75,*",
+        "$WEAP,1,2,100,0,0,19,0,,,,,,20,100,400,850,6,48,400,2,7,100,100,,0,,,T01,,,,D01,D28,D27,D18,,,,,6,24,75,100,*",
+        "$WEAP,4,1,90,13,1,60,0,,,,,,,,3000,100,1,0,0,10,13,100,100,,0,0,,M92,,,,,,,,,,,,1,0,20,*",
+        "$SIR,0,0,,28,0,0,1,,*",
+        "$SIR,0,1,,28,0,0,1,,*",
+        "$SIR,0,3,,28,0,0,1,,*",
+        "$SIR,8,0,,28,0,0,1,,*",
+        "$SIR,9,3,,28,0,0,1,,*",
+        "$SIR,10,0,,28,0,0,1,,*",
+        "$SIR,6,0,,28,0,0,1,,*",
+        "$SIR,13,1,,28,0,0,1,,*",
+        "$SIR,13,0,,28,0,0,1,,*",
+        "$SIR,13,3,,28,0,0,1,,*",
+        "$SIR,4,0,,28,0,0,1,,*",
+        "$SIR,15,0,,28,0,0,1,,*",
+        "$BMAP,0,98,,,,,*",
+        "$BMAP,1,98,,,,,*",
+        "$BMAP,2,97,,,,,*",
+        "$BMAP,3,98,,,,,*",
+        "$BMAP,4,98,,,,,*",
+        "$BMAP,5,98,,,,,*",
+        "$BMAP,8,4,,,,,*",
+        "$HLED,1,0,,,10,,*",
+        "$GLED,1,1,1,0,10,,*",
+        "$TID,1,*",
+        "$PLAY,VA81,4,6,,,,,*",
+        "$GSET,0,0,1,0,1,0,0,1,*",
+        "$SIR,0,0,,1,0,0,1,,*",
+        "$SIR,0,1,,36,0,0,1,,*",
+        "$SIR,0,3,,37,0,0,1,,*",
+        "$SIR,8,0,,1,0,0,1,,*",
+        "$SIR,9,3,,1,0,0,1,,*",
+        "$SIR,10,0,X13,1,0,100,2,60,*",
+        "$SIR,6,0,H02,1,0,90,1,40,*",
+        "$SIR,13,1,H57,1,0,0,1,,*",
+        "$SIR,13,0,H50,1,0,0,1,,*",
+        "$SIR,13,3,H49,1,0,100,0,60,*",
+        "$SIR,4,0,,2,0,0,1,,*",
+        "$SIR,15,0,,28,0,0,1,,*",
+        "$PSET,7,1,45,70,0,50,,H44,JAD,VA3,,,,,,H06,,H36,H21,X49,U15,W71,,*",
+        "$PLAYX,0,*",
+        "$SPAWN,,*",
+        "$TID,1,*",
+        "$AMMO,0,32,384,1,*",
+        "$AMMO,1,6,48,1,*",
+        "$BMAP,0,0,,,,,*",
+        "$SFLASH,*",
+        "$PLAY,U16,4,6,VAI,,,,*",
+        "$GLED,,,,5,,,*",
+        "$GLED,1,1,1,0,1,,*",
+        "$HLED,6,2,120,120,10,2,*",
+        "$HLED,9,0,,,10,,*",
+        "$LIFE,0,0,0,*",
+        "$QUERY,*",
+        "$LIFE,0,0,0,*"
+      ]
+    },
+    {
+      "at": "all_heard_silently",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"hill":{"owner":2,"contested":false,"progress":0}},
+      "facts": [{"type":"possession","match_id":"m1","site":"1","hold_ms":{"2":250},"observed_ms":250,"source":"station"},{"type":"possession","match_id":"m1","site":"2","hold_ms":{"2":250},"observed_ms":250,"source":"station"},{"type":"possession","match_id":"m1","site":"3","hold_ms":{"2":250},"observed_ms":250,"source":"station"},{"type":"possession","match_id":"m1","site":"5","hold_ms":{"2":250},"observed_ms":250,"source":"station"}],
+      "reports": [],
+      "writes": []
+    },
+    {
+      "at": "hill_1_captured_while_5_is_followed",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"hill":{"owner":1,"contested":false,"progress":100}},
+      "facts": [],
+      "reports": [{"kind":"ack_config","body":{"config_id":"golden-tdm","ok":true,"gun_echo":"$ALCD,32,100,0,192,0,*"}}],
+      "writes": [
+        "$PLAY,,4,6,VB0N,,,,*",
+        "$PLAY,U100,4,6,,,,,*"
+      ]
+    },
+    {
+      "at": "two_at_once_take_turns",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"hill":{"owner":1,"contested":false,"progress":100}},
+      "facts": [{"type":"possession","match_id":"m1","site":"1","hold_ms":{"1":9500,"2":750},"observed_ms":10250,"source":"station"},{"type":"possession","match_id":"m1","site":"2","hold_ms":{"1":5500,"2":4750},"observed_ms":10250,"source":"station"},{"type":"possession","match_id":"m1","site":"3","hold_ms":{"1":5500,"2":4750},"observed_ms":10250,"source":"station"},{"type":"possession","match_id":"m1","site":"5","hold_ms":{"2":10250},"observed_ms":10250,"source":"station"}],
+      "reports": [],
+      "writes": [
+        "$PLAY,,4,6,VB0N,,,,*",
+        "$PLAY,,4,6,VB0N,,,,*",
+        "$LIFE,0,0,0,*",
+        "$PLAY,U100,4,6,,,,,*"
+      ]
+    },
+    {
+      "at": "contested_waits_for_captured",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"hill":{"owner":1,"contested":true,"progress":100}},
+      "facts": [],
+      "reports": [],
+      "writes": [
+        "$PLAY,,4,6,VB0N,,,,*",
+        "$PLAY,,4,6,VB0O,,,,*",
+        "$PLAY,U100,4,6,,,,,*",
+        "$LIFE,0,0,0,*"
+      ]
+    },
+    {
+      "at": "hill_2_lost",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"hill":{"owner":1,"contested":false,"progress":100}},
+      "facts": [],
+      "reports": [],
+      "writes": [
+        "$PLAY,,4,6,VB0P,,,,*",
+        "$PLAY,U100,4,6,,,,,*"
+      ]
+    },
+    {
+      "at": "enemy_took_it_no_line",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"hill":{"owner":1,"contested":false,"progress":100}},
+      "facts": [{"type":"possession","match_id":"m1","site":"1","hold_ms":{"1":19500,"2":750},"observed_ms":20250,"source":"station"},{"type":"possession","match_id":"m1","site":"2","hold_ms":{"0":500,"1":11000,"2":8750},"observed_ms":20250,"source":"station"},{"type":"possession","match_id":"m1","site":"3","hold_ms":{"1":15500,"2":4750},"observed_ms":20250,"source":"station"},{"type":"possession","match_id":"m1","site":"5","hold_ms":{"1":9500,"2":10750},"observed_ms":20250,"source":"station"}],
+      "reports": [],
+      "writes": [
+        "$PLAY,U100,4,6,,,,,*",
+        "$LIFE,0,0,0,*"
+      ]
+    }
+  ]
+}

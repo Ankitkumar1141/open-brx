@@ -58,6 +58,7 @@ from ..mc.types import (  # seams review 2026-10-10 #3: the engine tunables, one
     EVENT_MIN_GAP_MS,
     GRENADE_STALE_MS,
     HILL_CALLOUT_MIN_MS,
+    HILL_LINE_WAIT_MS,
     HILL_TICK_LOSING_MS,
     HILL_TICK_MS,
     HURT_DEBOUNCE_MS,
@@ -388,6 +389,7 @@ PRESENCE_EXPIRY_S = PRESENCE_EXPIRY_MS / 1000      # beacon.js `Presence` expiry
 CONTROL_LATCH_HEARD_S = PRESENCE_SIGHT_WINDOW_MS / 1000   # engine.js `_controlStation` heard() (F525): a latched point is heard this long
 CONTROL_RECONNECT_S = CONTROL_RECONNECT_MS / 1000     # types.py CONTROL_RECONNECT_MS: remember an owner from the last advert for 30 s
 HILL_CALLOUT_MIN_S = HILL_CALLOUT_MIN_MS / 1000       # types.py HILL_CALLOUT_MIN_MS: a floor between the transition lines (two phones on one id)
+HILL_LINE_WAIT_S = HILL_LINE_WAIT_MS / 1000           # types.py HILL_LINE_WAIT_MS (F730): a Domination line that waited longer is dropped
 HILL_TICK_LOSING_S = HILL_TICK_LOSING_MS / 1000       # types.py HILL_TICK_LOSING_MS 1500: OUR point draining is quicker than the ordinary tick
 GUN_SPAWN_WAIT_S = 1.5   # app/src/gunmodel.js SPAWN_WAIT_MS (emulator 2026-11-09, bench SR23); test_stage_constants pins the pair
 GUN_SPAWN_AIR_S = 0.06   # engine.js GUN_SPAWN_AIR_MS: the `$SPAWN` frame's air time after its send (late is safe, early is the bug)
@@ -426,7 +428,7 @@ def dot_echo_matches(echo: "DotEchoState", before: dict[str, int], after: dict[s
 # The 16-byte advert layout the phone's scanner decodes is beacon.py's codec (the Python twin of app/src/beacon.js);
 # the stage only adapts it to its own JSON-boundary dict shape.
 ADVERT_KIND = _beacon.KIND
-_UNSET = object()              # engine.js `undefined` (distinct from `null`/None) for `_hillOwnerWhenSilenced`
+_UNSET = object()              # engine.js `undefined` (distinct from `null`/None) for a site's `silenced`
 
 
 def claimable(tid) -> bool:
@@ -1189,7 +1191,9 @@ class GunStage:
         self._hill_busy_until = 0.0                # a hill callout owns the announcer until here: the tick waits, it never overlaps
         self._last_event_cue: str | None = None    # the last `_event_now` cue frame written (the poison onset times it)
         self._hill_scream_until = 0.0               # the native death scream owns the gun until this time
-        self._hill_scream_pending: dict | None = None  # the hill lines have no announcer queue here: defer one until the scream ends
+        self._hill_busy_site: int | None = None    # F730: whose callout that is (None = the grenade hill): only a line about the same point cuts it
+        self._hill_busy_kind = ""                  # and which line
+        self._hill_waiting: list[dict] = []        # the hill lines have no announcer queue here: {site, kind, why, at} behind the scream or another point's line, one per point
         self._hill_tick_at = 0.0                   # when the possession tick last played (0 = not ticking)
         self._hill_team2_warned = False            # F82 is logged once per game, not once per beacon
         # K1 / F102: the phone CONTROL POINT half (engine.js `_onControlAdvert` / `_controlStation`), field for field.
@@ -1197,15 +1201,11 @@ class GunStage:
         # through `decode_advert_uuid` exactly as the phone's scanner would decode the air.
         self.stations: dict[str, StationEntry] = {}  # 'station:<id>' -> the presence entry (beacon.js `Presence` shape + seen_at/advertising)
         self._control_site: int | None = None      # the point we are latched to, so walking between two does not read as a capture
-        self._control_last_owner: dict | None = None  # the last owner across presence expiry
-        self._control_spoken_owner: dict | None = None  # owner represented by the last spoken station hill line
-        self._hill_pending_callout: dict | None = None  # a transition inside the 3 s floor, replaced by a newer owner edge
+        self._sites: dict[int, dict] = {}          # F730 (hill.js `_sites`): each point's owner edge {owner, at, spoken, silenced, pending, said_at}
         self._control_sig = ""                     # last published advert signature (a change is worth a log line)
-        self._hill_said_at = 0.0                   # when a captured/lost line last played, for HILL_CALLOUT_MIN_S
         self._hill_was_contested = False           # our point held AND contested at the last advert (the holder's stall, edge-triggered)
         self._hill_contested_at = -1e9             # when "Hill Contested" last played (the HILL_CALLOUT_MIN_S floor against a flapping bit)
         self._hill_contest_owed = False            # H-L: a stall edge the floor blocked, said once the floor passes if still a stall
-        self._hill_owner_when_silenced: Any = _UNSET   # C: the owner as we last heard it while audio was ON (_UNSET = never)
         self._hill_source_warned = ""              # B: the refused objective source, logged once per game
         self._hill_mode_warned = ""                # F535: a mode with no hill, logged once per game
         self._hills_seen: dict[int, dict] = {}     # F666: each control point's last heard state (hill.js `_hillsSeen`)
@@ -5305,25 +5305,44 @@ class GunStage:
                 ids.add(_cue_id(frame))
         return ids
 
-    def _hill_say(self, kind: str, why: str) -> None:
-        """Play one callout NOW. Priority rule: **the later callout wins outright -- it preempts, it never
+    def _hill_say(self, kind: str, why: str, site: int | None = None, since: float | None = None) -> None:
+        """Play one callout. Priority rule: **about ONE point the later callout wins outright -- it preempts, it never
         queues.** These are 1.9-3.0 s announcements of a state that has just changed AGAIN, so a queued
         "Hill Captured" finishing three seconds after the point was already lost would state something false;
         the newest word is always the true one. A preempt sends `$PLAYX,0,*` in the SAME write, so the stale
         line is actually stopped on the gun rather than left to mix -- and only when we are cutting off our OWN
-        in-flight hill callout, so nothing else's audio is ever clipped by this path."""
+        in-flight hill callout, so nothing else's audio is ever clipped by this path.
+        F730 (hill.js keys the announcer item per point): the lines of two points take turns, captured before lost."""
         frame, length_s = self._hill_cue(kind)
         if not frame:
             return
         now = self.now()
-        if now < self._hill_scream_until:
-            self._hill_scream_pending = {"kind": kind, "why": why}
+        self._hill_waiting = [w for w in self._hill_waiting if w["site"] != site]
+        busy = now < self._hill_busy_until
+        if now < self._hill_scream_until or (busy and self._hill_busy_site != site):
+            self._hill_waiting.append({"site": site, "kind": kind, "why": why, "at": now if since is None else since})
             return
-        preempt = now < self._hill_busy_until
         self._hill_busy_until = now + length_s
-        self._spawn_task(self.write([PLAYX, frame] if preempt else [frame],
-                                    f"hill {kind}{' (preempting the line still playing)' if preempt else ''} -- {why}",
+        self._hill_busy_site = site
+        self._hill_busy_kind = kind
+        self._spawn_task(self.write([PLAYX, frame] if busy else [frame],
+                                    f"hill {kind}{' (preempting the line still playing)' if busy else ''} -- {why}",
                                     gap_ms=0))
+
+    def _hill_say_waiting(self, now: float) -> None:
+        """The next line that waited (the scream, another point's line). In Domination one older than HILL_LINE_WAIT_S is
+        dropped, as hill.js's `waitMs` does: never a burst of old news."""
+        if self._hill_ownership_scored():
+            self._hill_waiting = [w for w in self._hill_waiting if w["site"] is None or now - w["at"] <= HILL_LINE_WAIT_S]
+        if not self._hill_waiting or now < self._hill_scream_until or now < self._hill_busy_until:
+            return
+        w = min(self._hill_waiting, key=lambda x: ("hill_captured", "hill_lost", "hill_contested").index(x["kind"]))
+        self._hill_say(w["kind"], w["why"], w["site"], w["at"])
+
+    def _hill_owner_line_busy(self, now: float) -> bool:
+        """hill.js `_ownerLineBusy`: a captured or lost line is sounding, or waits its turn."""
+        lines = ("hill_captured", "hill_lost")
+        return (now < self._hill_busy_until and self._hill_busy_kind in lines) or any(w["kind"] in lines for w in self._hill_waiting)
 
     def _on_hill_beacon(self, owner_team: int, magnitude: int | None, now: float) -> None:
         """A deduped protocol-15 beacon: update hill state and, if this frame PROVES a change of hands, announce
@@ -5389,10 +5408,7 @@ class GunStage:
         """Called from `poll()`: expire a stale point, then play the possession tick on OUR clock while we hold a
         fresh one. This is the only place the tick fires from -- a beacon arrives once per ~5 s and could never
         carry a 1 s cadence, and driving audio per beacon is exactly what F74 forbids."""
-        scream_pending = self._hill_scream_pending
-        if scream_pending and now >= self._hill_scream_until:
-            self._hill_scream_pending = None
-            self._hill_say(scream_pending["kind"], scream_pending["why"])
+        self._hill_say_waiting(now)
         h = self.hill
         if not h:
             return
@@ -5402,20 +5418,11 @@ class GunStage:
         if now - h["at"] >= window:            # out of range or off the point. NOT a "lost" -- nobody took it from us
             self.hill = None
             self._hill_tick_at = 0.0
-            if self._hill_pending_callout and self._hill_pending_callout["site"] == h.get("site"):
-                self._hill_pending_callout = None
             self._control_sig = ""; self._hill_was_contested = False   # K1: walking back into range must be able to re-announce
             self._log(f"hill presence expired ({round(now - h['at'])}s since its last beacon)", "info")
             return
-        pending = self._hill_pending_callout
-        if pending:
-            if h.get("source") != "station" or h.get("site") != pending["site"] or h["owner"] != pending["to"]:
-                self._hill_pending_callout = None
-            elif now - self._hill_said_at >= HILL_CALLOUT_MIN_S and self._hill_audio_on(even_dead=True):
-                self._hill_pending_callout = None
-                self._hill_said_at = now
-                self._hill_say(pending["kind"], f"control point {pending['site']}: team {pending['from']} -> {pending['to']} (deferred by callout floor)")
-                self._control_spoken_owner = {"site": pending["site"], "owner": pending["to"]}
+        if h.get("source") == "station":
+            self._hill_say_pending(now)
         if h.get("contested") and not self._hill_ownership_scored():
             self._hill_tick_at = now
             return                         # contested ownership earns no score tick (KOTH); Domination still scores it (hill.js `tick`)
@@ -5442,19 +5449,21 @@ class GunStage:
         self.hill = None
         self._hill_tick_at = 0.0
         self._hill_busy_until = 0.0
-        self._hill_scream_pending = None
+        self._hill_waiting = []
         self._last_beacon_key = None
-        self._control_sig = ""; self._hill_was_contested = False; self._hill_pending_callout = None
+        self._control_sig = ""; self._hill_was_contested = False
+        for r in self._sites.values():
+            r["pending"] = None
 
     def _reset_hill(self) -> None:
         """engine.js `_resetHill`: a new match (ARM here) must not inherit the last one's point or its
         once-per-game warnings (F82, the refused-source line). The injected station adverts stay -- they
         are the operator's field, not the game's state."""
         self.hill = None; self._hill_tick_at = 0.0; self._hill_busy_until = 0.0
-        self._hill_scream_pending = None
-        self._control_site = None; self._control_last_owner = None; self._control_spoken_owner = None; self._hill_pending_callout = None
-        self._control_sig = ""; self._hill_said_at = 0.0
-        self._hill_was_contested = False; self._hill_contested_at = -1e9; self._hill_contest_owed = False; self._hill_owner_when_silenced = _UNSET
+        self._hill_waiting = []
+        self._control_site = None; self._sites = {}
+        self._control_sig = ""
+        self._hill_was_contested = False; self._hill_contested_at = -1e9; self._hill_contest_owed = False
         self._hill_team2_warned = False; self._hill_source_warned = ""; self._hill_mode_warned = ""
         self._hills_seen = {}
 
@@ -5537,6 +5546,63 @@ class GunStage:
             return latched
         return (fresh if latched and latched.get("present") else present) or (live[0] if live else None)
 
+    def _advert_owner(self, e: StationEntry) -> int:
+        """hill.js `_advertOwner`: a claimable tid with the `held` bit, else nobody (tid 2)."""
+        return e["team"] if (int(e["state"]) & ADVERT_CONTROL_STATE["held"]) and claimable(e["team"]) else HILL_REFUSED_TID
+
+    def _heard_owner(self, site: int, now: float) -> int | None:
+        """hill.js `_heardOwner` (the uncertainty rule, 2026-11-02): the owner last heard at `site`, or None when it was not
+        heard inside CONTROL_STALE_S. A point that comes back into earshot is adopted silently, whoever owns it now."""
+        r = self._sites.get(site)
+        return r["owner"] if r and now - r["at"] <= CONTROL_STALE_S else None
+
+    def _site_edge(self, e: StationEntry, now: float, audio: bool) -> bool:
+        """hill.js `_siteEdge` (F730): one point's owner edge, on its own record, so a capture is said whichever point the
+        HUD follows. The stage has no scan of its own, so it has no paused entry. Returns True when it said a line."""
+        owner = self._advert_owner(e)
+        site = e["id"]
+        prev_owner = self._heard_owner(site, now)
+        if prev_owner is None:
+            self._sites[site] = {"spoken": None, "silenced": _UNSET, "pending": None, "said_at": (self._sites.get(site) or {}).get("said_at", 0.0)}
+        r = self._sites[site]
+        silenced = r["silenced"]
+        spoken_owner = r["spoken"] if r["spoken"] is not None else prev_owner
+        owner_changed = prev_owner is not None and prev_owner != owner
+        net_change = spoken_owner is not None and spoken_owner != owner
+        owed_change = audio and silenced is not _UNSET and silenced is not None and silenced != owner
+        said = False
+        if not net_change:
+            r["pending"] = None
+        elif owner_changed or owed_change:
+            kind = self._hill_callout(spoken_owner, owner) if audio else None
+            r["pending"] = None
+            if kind and now - r["said_at"] >= HILL_CALLOUT_MIN_S:
+                r["said_at"] = now
+                r["spoken"] = owner
+                said = True
+                self._hill_say(kind, f"control point {site}: team {prev_owner} -> {owner}" if spoken_owner == prev_owner
+                               else f"control point {site}: it changed hands while we were down (team {spoken_owner} -> {owner})", site)
+            elif kind:
+                r["pending"] = {"from": spoken_owner, "to": owner, "kind": kind, "since": now}
+        r["owner"] = owner
+        r["at"] = e["seen_at"]
+        r["silenced"] = _UNSET if audio else (prev_owner if silenced is _UNSET else silenced)
+        return said
+
+    def _hill_say_pending(self, now: float) -> None:
+        """hill.js `_sayPending`: say each line the floor held back, once its own point's floor has passed."""
+        for site, r in self._sites.items():
+            p = r["pending"]
+            if not p:
+                continue
+            if now - r["at"] >= CONTROL_STALE_S:
+                r["pending"] = None
+            elif now - r["said_at"] >= HILL_CALLOUT_MIN_S and self._hill_audio_on(even_dead=True):
+                r["pending"] = None
+                r["said_at"] = now
+                r["spoken"] = p["to"]
+                self._hill_say(p["kind"], f"control point {site}: team {p['from']} -> {p['to']} (deferred by callout floor)", site, p["since"])
+
     def _on_control_advert(self, now: float) -> None:
         """The SAME hill state and the SAME cues, sourced from a control point's advert. A TRANSLATOR, not a
         second audio system: it writes `self.hill` in the shape `_hill_mine` / `_hill_tick` read and announces
@@ -5556,8 +5622,8 @@ class GunStage:
         state = int(e["state"])
         held = bool(state & ADVERT_CONTROL_STATE["held"])
         # The station says 255 for "nobody"; the hill model says team 2 (what a NEUTRAL grenade broadcasts).
-        # Map once, HERE. `claimable`, not `<= 3`: the station side decides who may hold a point (control.js).
-        owner = e["team"] if (held and claimable(e["team"])) else HILL_REFUSED_TID
+        # Map once, in `_advert_owner`. `claimable`, not `<= 3`: the station side decides who may hold a point (control.js).
+        owner = self._advert_owner(e)
         contested = bool(state & ADVERT_CONTROL_STATE["contested"])
         # §5d.3: `rising && falling` is INVALID and direction falls back to UNKNOWN -- the bits are independent.
         both_ways = bool(state & ADVERT_CONTROL_STATE["rising"]) and bool(state & ADVERT_CONTROL_STATE["falling"])
@@ -5565,28 +5631,13 @@ class GunStage:
         falling = not both_ways and bool(state & ADVERT_CONTROL_STATE["falling"])
         prev = self.hill
         # A: two points are two different objectives. A point we were not reading before tells us NOTHING
-        # about a change of hands -- a different site (or the other source's state) is adopted SILENTLY.
+        # about a change of hands: each site is compared only with its own last heard owner.
         same_site = prev is not None and prev.get("source") == "station" and prev.get("site") == e["id"]
-        remembered = self._control_last_owner
-        remembered_owner: int | None = None
-        # hill.js `rememberedFresh` (the uncertainty rule, 2026-11-02): only a point we never stopped hearing keeps its
-        # remembered owner. One that went out of earshot is adopted silently when it comes back, whoever owns it now.
-        if (remembered is not None and remembered["site"] == e["id"]
-                and now - remembered["at"] <= CONTROL_STALE_S):
-            remembered_owner = remembered["owner"]
-        elif same_site:
-            if self._control_spoken_owner and self._control_spoken_owner["site"] == e["id"]:
-                self._control_spoken_owner = None
-            if self._hill_pending_callout and self._hill_pending_callout["site"] == e["id"]:
-                self._hill_pending_callout = None
-            self._hill_owner_when_silenced = _UNSET
-        prev_owner = remembered_owner
+        prev_owner = self._heard_owner(e["id"], now)
         if not same_site and prev and prev.get("site") != e["id"]:
             self._log(f"control point {e['id']} is a different point from "
-                      f"{prev.get('site') if prev.get('source') == 'station' else 'the grenade hill'} -- adopting its owner silently", "info")
-            self._hill_was_contested = False; self._hill_owner_when_silenced = _UNSET
-        if self._hill_pending_callout and self._hill_pending_callout["site"] != e["id"]:
-            self._hill_pending_callout = None
+                      f"{prev.get('site') if prev.get('source') == 'station' else 'the grenade hill'} -- the HUD follows it now", "info")
+            self._hill_was_contested = False
         self._control_site = e["id"]
         self.hill = {"owner": owner, "at": now,
                      "from_neutral": prev_owner == HILL_REFUSED_TID,   # a station capture ALWAYS passes through neutral
@@ -5596,35 +5647,12 @@ class GunStage:
                      "contested": contested, "rising": rising, "falling": falling,
                      "on_point": bool(e.get("present")),
                      "letter": self._hill_letter_of(e["id"])}   # hill.js `letterOf`
-        # C: a transition that lands while we are DOWN is owed, not swallowed: remember the owner as we last
-        # heard it WITH audio on, and on the first advert after revive say the one line for the NET change.
         audio = self._hill_audio_on(even_dead=True)
-        said = False
-        silenced = self._hill_owner_when_silenced
-        announce_from = silenced if (audio and silenced is not _UNSET and silenced != prev_owner) else prev_owner
-        spoken_owner = (self._control_spoken_owner["owner"] if self._control_spoken_owner and self._control_spoken_owner["site"] == e["id"] else prev_owner)
-        callout_from = spoken_owner if spoken_owner is not None else announce_from
-        owner_changed = prev_owner is not None and prev_owner != owner
-        net_change = spoken_owner is not None and spoken_owner != owner
-        owed_change = audio and silenced is not _UNSET and silenced is not None and silenced != owner
-        if (owner_changed or owed_change) and net_change:
-            kind = self._hill_callout(callout_from, owner) if audio else None
-            if audio and kind:
-                if now - self._hill_said_at >= HILL_CALLOUT_MIN_S:
-                    self._hill_pending_callout = None
-                    self._hill_said_at = now
-                    self._hill_say(kind, f"control point {e['id']}: team {prev_owner} -> {owner}" if callout_from == prev_owner
-                                   else f"control point {e['id']}: it changed hands while we were down (team {callout_from} -> {owner})")
-                    self._control_spoken_owner = {"site": e["id"], "owner": owner}
-                    said = True
-                else:
-                    self._hill_pending_callout = {"site": e["id"], "from": callout_from, "to": owner, "kind": kind}
-            elif self._hill_pending_callout and self._hill_pending_callout["site"] == e["id"]:
-                self._hill_pending_callout = None
-        elif not net_change and self._hill_pending_callout and self._hill_pending_callout["site"] == e["id"]:
-            self._hill_pending_callout = None
-        self._control_last_owner = {"site": e["id"], "owner": owner, "at": e["seen_at"]}
-        self._hill_owner_when_silenced = _UNSET if audio else (prev_owner if silenced is _UNSET else silenced)
+        # F730 (hill.js `_siteEdge`): the owner edge of EVERY point heard, the followed one first
+        said = self._site_edge(e, now, audio)
+        for o in self._control_stations():
+            if o["id"] != e["id"]:
+                self._site_edge(o, now, audio)
         # Tony, 2026-10-02 (engine.js `_onControlAdvert`): "Hill contested should play whenever you stop scoring
         # points because of the other team's presence." Scoring pauses while the point is HELD and contested, so it is
         # the HOLDER's line, wherever they stand, once per stall episode: on the edge into "our point held and
@@ -5634,11 +5662,13 @@ class GunStage:
         stalled = bool(contested and held and mine is not None and mine != HILL_REFUSED_TID and owner == mine)
         # Polish r1: HILL_CALLOUT_MIN_S bounds a flapping bit (two stations on one id). H-L (review 2026-10-03): an edge the
         # floor blocks is OWED, and said once the floor passes if it is still a stall (engine.js `_hillContestOwed`).
-        floor_ok = now - self._hill_contested_at >= HILL_CALLOUT_MIN_S
+        # F730: in Domination it also waits for a captured or lost line, on air or waiting.
+        floor_ok = (now - self._hill_contested_at >= HILL_CALLOUT_MIN_S
+                    and not (self._hill_ownership_scored() and self._hill_owner_line_busy(now)))
         if stalled and (not self._hill_was_contested or self._hill_contest_owed) and not said and audio and floor_ok:
             self._hill_contested_at = now
             self._hill_contest_owed = False
-            self._hill_say("hill_contested", f"control point {e['id']}: our scoring stopped, the other team is in the circle ({e['value']}%)")
+            self._hill_say("hill_contested", f"control point {e['id']}: {'ours, and' if self._hill_ownership_scored() else 'our scoring stopped,'} the other team is in the circle ({e['value']}%)", e["id"])
         elif not stalled or said or not audio:
             self._hill_contest_owed = False
         elif not self._hill_was_contested and not floor_ok:
