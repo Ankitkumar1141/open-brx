@@ -12,16 +12,16 @@ This file holds the open MVP work and nothing else, in three groups. A row moves
 The lander regenerates this block when it lands a batch. Do not edit it by hand. Run `node scripts/followups-index.mjs --check` to see the diff without writing.
 
 <!-- index:start -->
-**MVP open: 114.** Desk 15 · bench 92 · decision 7.
+**MVP open: 116.** Desk 15 · bench 94 · decision 7.
 
 **MVP DESK (15),** a keyboard is enough:
 - 🟠 **F684** · **F659** · **F709** · **F710**
 - 🟡 **F676** · **F679** · **F128** · **F691** · **F706** · **F707**
 - 🟢 **F680** · **F708** · **F721** · **F724** · **F725**
 
-**MVP BENCH (92),** needs a gun, a Stick, phones or a field (the order is the bench plan):
+**MVP BENCH (94),** needs a gun, a Stick, phones or a field (the order is the bench plan):
 - 🔴 **F643** · **F650** · **F464** · **F438** · **F434** · **F440** · **B26** · **F232** · **F264** · **F226** · **F694**
-- 🟠 **F642** · **F658** · **F663** · **F666** · **F644** · **F648** · **F660** · **F391** · **F563** · **F157** · **F525** · **F526** · **F459** · **F453** · **F452** · **F374** · **F383** · **F388** · **F389** · **F417** · **F436** · **F443** · **F444** · **F365** · **S57** · **F460** · **F399** · **B21** · **F269** · **F272** · **F277** · **F293** · **F340** · **F345** · **F311** · **F275** · **F231** · **F580** · **F649** · **F661** · **F668** · **F692** · **F696** · **F699**
+- 🟠 **F642** · **F658** · **F663** · **F666** · **F644** · **F648** · **F660** · **F391** · **F563** · **F157** · **F525** · **F526** · **F459** · **F453** · **F452** · **F374** · **F383** · **F388** · **F389** · **F417** · **F436** · **F443** · **F444** · **F365** · **S57** · **F460** · **F399** · **B21** · **F269** · **F272** · **F277** · **F293** · **F340** · **F345** · **F311** · **F275** · **F231** · **F580** · **F649** · **F661** · **F668** · **F692** · **F696** · **F699** · **F727** · **F728**
 - 🟡 **F678** · **F681** · **F671** · **F640** · **F657** · **F308** · **F515** · **F508** · **H8** · **F353** · **F392** · **F386** · **F442** · **F298** · **F21** · **F395** · **F396** · **F282** · **F270** · **F274** · **F309** · **F296** · **F461** · **F463** · **S10** · **F504** · **F519** · **F521** · **F606** · **F618** · **F637** · **F641** · **F673** · **F693**
 - 🟢 **F675** · **F592** · **F686**
 
@@ -34,7 +34,7 @@ The lander regenerates this block when it lands a batch. Do not edit it by hand.
 **Ids.** One capital letter + number, unique across this file, `post-mvp.md` and the archive. **Claim an id by
 writing its row first, before doing the work:** a stub row and the bumped "next free" below, committed, then the
 investigation. Ids collided four times on 2026-09-18, each time because two sessions read
-"next free" at the same moment. **Next free: B32 · D6 · E8 · F727 · G11 · H10 · K9 · P28 · Q26 · R6 · S61.** The id
+"next free" at the same moment. **Next free: B32 · D6 · E8 · F729 · G11 · H10 · K9 · P28 · Q26 · R6 · S61.** The id
 history (every collision, renumber and range agreement) is in
 [`archive/followups-closed.md`](archive/followups-closed.md) → *Id history*. Old aliases still in use: F15/F16 are
 **F26/F27**, the 2026-09-01 field findings G1–G7 are **F28–F32**, and main's F254 is **F275**. The old bench-sheet
@@ -99,6 +99,9 @@ cites are its history, and the NEXT step wins where they differ.
 ### Field fixes landed, the bench left
 
 - **F694 🔴 THE HUD SAYS "YOUR GUN HAS STOPPED" WHILE THE PHONE ALREADY RE-ARMS IT.** Field 2026-12-06 (0.4.49), four gun locks in two matches. After each power cycle the phone relinked in 0.5 to 2.5 s, then the F293 headset probe released the link for 15 s, and the HUD still asked for a power cycle, so each player force-closed the app. **→ 2026-12-06 (desk, brx-field-1206):** built. `_gunRecoveryPhase()` returns `rearming` while the gun is locked, the link is down and BrxLink's headset probe reads `joining`, so the HUD shows the existing YOUR GUN IS RESTARTING / KEEP POWER ON / RE-ARMING card. MC sees no `gun_locked` in that wait, as for any running recovery (its POWER-CYCLE claim clears); a `not_joined` past the cap asks for the power cycle again. The demo stage has `live-gun-locked-headset`. Gate: `gun-lock.test.mjs` (F694). The cause of the silence is still open: F695's evidence answers it. Bench: `bench-plan.md` P25. `bench`. [log 2026-12-06](experiment-log/2026-12.md). **2026-12-27:** bench failed on 0.4.52: a booting gun missed its first `$VERSION`, so the HUD said YOUR GUN HAS STOPPED for 23 of 24 s; built: a link drop since the lock plus one silent probe now reads `rearming`, a second silent probe asks for the power cycle again; needs a re-bench.
+
+- **F727 🟠 THE IPHONE LISTS A NAMED TAGGER AS "TACTIX2".** Bench 2026-12-27, iPhone, 0.4.52. The gun advertised its sticker name (a Windows scan and a Pixel both read it), but the app took the name iOS had cached for the gun first. MC then cannot match the gun to its player by name. **→ 2026-12-27 (desk, brx1):** built. The scan uses the advertised name first and remembers it for the scan. Gate: `brxlink.test.mjs` (F727). `bench`: the iPhone lists the sticker name.
+- **F728 🟠 THE IPHONE NEVER FINDS MC BY mDNS, AND NEVER ASKS FOR LOCAL NETWORK ACCESS.** Bench 2026-12-27, iPhone, 0.4.52. `capacitor-zeroconf` ships only a podspec, so `cap sync` left it out of the Swift Package Manager app with no error, and `ZeroConf.watch` rejected. **→ 2026-12-27 (desk, brx1):** built. `plugins/brx-bonjour` browses on iOS under the same JS name; Android keeps `capacitor-zeroconf`. `app/scripts/check-ios-plugins.mjs` fails `ios:setup` when an iOS plugin is not in `Package.swift`. Gate: `check-ios-plugins.test.mjs`. `bench`: the iPhone asks for Local Network access, and finds MC with no QR code.
 
 - **F696 🟠 PHONES DO NOT FIND MC ON A 192.168.8.x NETWORK.** Field 2026-12-06. The subnet sweep had no `192.168.8` (the travel router's default), the phone's own address was always null, and the sweep ran once, before the phone joined Wi-Fi. No mDNS sighting all day. **→ 2026-12-06 (desk, brx-field-1206):** built. `DEFAULT_SUBNETS` has `192.168.8`; a native `BrxNet.wifiInfo()` reads the held Wi-Fi's IPv4 (LinkProperties), and the sweep tries the phone's own /24 first; a network that comes back on Wi-Fi while unbound sweeps again after 2 s. Gates: `field-1206-discovery.test.mjs`. Not built: why no phone saw MC's mDNS advert (the router may filter multicast; F697 fixes the advert after a network change). Bench: P26. `bench`. [log 2026-12-06](experiment-log/2026-12.md).
 

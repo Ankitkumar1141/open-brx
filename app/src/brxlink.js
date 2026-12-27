@@ -393,10 +393,14 @@ export class BrxLink {
     return this._scanSerial(async () => {
       try {
         await this.ensureInit();
+        const advertised = new Map();
         await this.ble.requestLEScan({ allowDuplicates: true, scanMode }, res => {   // no service filter: Android misses taggers whose UUID rides in the scan response (bench 2026-08-25); the app filters by name instead
           if (onRaw) onRaw();
           const d = res.device || {}; if (!d.deviceId) return;
-          const name = d.name || res.localName || '';
+          // F727 (bench 2026-12-27): the advert's own name wins. On iOS `device.name` is a name the phone cached, and it said
+          // Tactix2 for a gun that advertised its sticker name. A later result may lack the name, so this scan remembers it.
+          if (res.localName) advertised.set(d.deviceId, res.localName);
+          const name = advertised.get(d.deviceId) || d.name || '';
           const uuids = Array.isArray(res.uuids) ? res.uuids : [];
           if (!name && !uuids.length) return;
           const hit = { deviceId: d.deviceId, name, rssi: res.rssi, uuids, txPower: res.txPower, manufacturerData: res.manufacturerData };   // A88: a hill's tally rides in manufacturer data
