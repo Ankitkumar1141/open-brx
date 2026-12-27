@@ -1472,6 +1472,13 @@ test('F730 (field 2026-12-27, second match): two captures 0.25 s apart are one l
   Object.assign(m.sites[1], OURS); m.step(250); m.h.eng._ann.streak = streak;
   assert.deepEqual(m.lines(), [], 'setup: hill 1 was silent'); Object.assign(m.sites[4], OURS); m.step(8000);
   assert.deepEqual(m.lines(), ['captured']);
+  // The same while that silent line still waits: it is not muted yet, but it will be.
+  const w = domField([1, 4, 5]); w.sites[1].rssi = -50; w.step(3000);
+  const real = w.h.eng._gun.outstanding, st = w.h.eng._ann.streak; w.h.eng._gun.outstanding = () => 1; w.h.eng._ann.streak = () => true;
+  Object.assign(w.sites[1], OURS); w.step(250); w.h.eng._ann.streak = st;
+  assert.ok(w.h.eng._ann.queue.some(i => i.kind === 'hill_captured' && i.streakSilent && !i.muted), 'setup: hill 1 waits, silent');
+  Object.assign(w.sites[4], OURS); w.step(250); w.h.eng._gun.outstanding = real; w.step(8000);
+  assert.deepEqual(w.lines(), ['captured'], 'hill 4 is said');
 });
 
 test('F730: the second match (e73f828179), as each phone heard it: every change of ours is said, and no tick plays', () => {

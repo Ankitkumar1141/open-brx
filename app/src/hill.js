@@ -216,7 +216,7 @@ export class HillListener {
     if (!l || !this.ownershipScored() || Math.abs(this._raw(since) - l.heard) > HILL_LINE_PAIR_MS) return false;
     const live = this._hillLines().find(i => i.lineId === l.item.lineId);   // `_cutOnAir` puts a copy back in the queue
     const it = live || l.item;
-    if (it.muted || it.sites.includes(site) || (!live && (l.item.startedAt == null || l.item.cut))) return false;   // silent (a kill streak), dropped or cut: this change needs its own line
+    if (it.muted || it.streakSilent || it.sites.includes(site) || (!live && (l.item.startedAt == null || l.item.cut))) return false;   // silent (a kill streak), dropped or cut: this change needs its own line
     const old = this.host._ann.queue.find(i => i.key === `hill:${site}`);
     if (old) this.host._ann.remove(old);   // the older news about this hill that still waits is false now
     this.host.log(`hill ${kind}: one line for two hills (control points ${it.sites.join(', ')} and ${site}): ${why}`, 'li');
