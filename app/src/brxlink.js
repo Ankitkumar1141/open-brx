@@ -255,11 +255,11 @@ export class BrxLink {
                 onFlap = () => {}, onRelink = () => {}, relinkConnectMs = RELINK_CONNECT_MS, relinkAttempts = RELINK_ATTEMPTS,
                 relinkGapMs = RELINK_GAP_MS, relinkDisconnectCapMs = RELINK_DISCONNECT_CAP_MS,
                 writeChunk = null, writeChunkResponse = null, ackCapMs = WRITE_ACK_CAP_MS, scanSettleMs = SCAN_SETTLE_MS,
-                headsetProbe = ble === BleClient, probeFrames = () => DEFAULT_PROBE, onHeadset = () => {},
+                headsetProbe = ble === BleClient, probeFrames = () => DEFAULT_PROBE, onHeadset = () => {}, onProbe = () => {},
                 headsetJoinMode = HEADSET_JOIN_MODE, headsetSettleMs = HEADSET_SETTLE_MS, headsetPollMs = HEADSET_POLL_MS,
                 headsetJoinCapMs = HEADSET_JOIN_CAP_MS, versionReplyMs = VERSION_REPLY_MS } = {}) {
     // F293: the real plugin probes every connect; an injected test double opts in (the older link tests have no gun reply).
-    this.headsetProbe = headsetProbe; this.probeFrames = probeFrames; this.onHeadset = onHeadset;
+    this.headsetProbe = headsetProbe; this.probeFrames = probeFrames; this.onHeadset = onHeadset; this.onProbe = onProbe;
     this.headsetJoinMode = headsetJoinMode; this.headsetSettleMs = headsetSettleMs; this.headsetPollMs = headsetPollMs;
     this.headsetJoinCapMs = headsetJoinCapMs; this.versionReplyMs = versionReplyMs;
     this._hs = null;       // F293: 'joining' | 'not_joined' | 'joined' | null (never probed)
@@ -633,8 +633,10 @@ export class BrxLink {
    *  cap ran out: not_joined), or false (a newer connect won). Throws when the gun drops the link before any reply
    *  in a cycle with no `?` yet, so that drop runs the ordinary connect-failure retry. */
   async _probeHeadset(id, att, gen, seq, relink = false) {
-    let r, stalled = false;
+    let r, stalled = false, up = false;
     this._atts.add(att);
+    // F694: apart from `headsetJoin`, whose `state` keeps meaning the last reading. A joined probe stays on until the engine takes the link up.
+    this._hook('onProbe', 'a headset probe start', this.onProbe, [true], undefined);
     try {
       let frames;
       try { frames = this.probeFrames(); } catch (_) { frames = DEFAULT_PROBE; }
@@ -653,7 +655,7 @@ export class BrxLink {
           // field 2026-09-24: log the joined reading too, so a loop log tells `hds.N` from a probe that never ran
           const hs = String(this._lastVersion || '').split(',')[2] || 'hds';
           this._log(`headset probe: ${hs} (joined)`, 'li');
-          this._setHeadset('joined'); return 'up';
+          this._setHeadset('joined'); up = true; return 'up';
         }
         // Round 2: the backstop fired, so the probe never left the write queue. That says nothing about the headset.
         if (r === 'stalled') { stalled = true; break; }
@@ -667,7 +669,13 @@ export class BrxLink {
         if (gen !== this._gen) break;
         r = await this._readVersion(id, att, seq, ['$VERSION,*'], 'headset poll');
       }
-    } finally { if (this._probing === seq) this._probing = 0; att.wake = null; this._atts.delete(att); }
+    } finally {
+      if (this._probing === seq) {
+        this._probing = 0;
+        if (!up) this._hook('onProbe', 'a headset probe end', this.onProbe, [false], undefined);
+      }
+      att.wake = null; this._atts.delete(att);
+    }
     // Release the link (a dropped one needs no release). Its own disconnect callback must not run. Polish (M1): when a
     // newer attempt has already dialled this same gun, the link is ITS link now: leave it alone.
     const mine = seq === this._linkSeq;

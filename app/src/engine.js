@@ -747,7 +747,7 @@ export const PERSIST_TRANSIENT = Object.freeze({
   _sirSound: 'SUSPECT: the `$SIR` hit sounds the gun holds, known only from our writes; a restart forgets them until the next head or take, so hit sounds count as 0 ms in the audio model',
   _psetSounds: 'SUSPECT: the `$PSET` death scream the gun holds; a restart forgets it until the next `$PSET`, so the "my death wins" hold misses the scream length',
   // links and sessions: the relink and the WS rebind rebuild these
-  bleUp: 'link state', wsState: 'link state', wsReason: 'link state', gunFlapping: 'BrxLink re-reports it', headsetJoin: 'BrxLink re-probes it',
+  bleUp: 'link state', wsState: 'link state', wsReason: 'link state', gunFlapping: 'BrxLink re-reports it', headsetJoin: 'BrxLink re-probes it', headsetProbing: 'BrxLink re-probes it',
   battery: 'the gun re-reports `$VOLTS`', fw: 'the relink re-probes the firmware', lastVoltsAt: 'link liveness', lastGunFrameAt: 'link watchdog clock (reset at each relink)',
   lastMcMsgAt: 'MC liveness (the next message stamps it)', _awakeAt: 'webview liveness (0 reads as a cold start, as it is)',
   stations: 'radio snapshot the app pushes at ~4 Hz', _stationSig: 'render cache',
@@ -876,6 +876,7 @@ export class Engine {
     this.bleUp = false; this.wsState = 'offline';
     this.gunFlapping = null;        // bench 2026-09-17: {count, next_retry_at} while the gun keeps dropping the link (BrxLink.flapping)
     this.headsetJoin = null;        // F293: {state: 'joining'|'not_joined'|'joined', since, answered} from BrxLink's `$VERSION` probe (BrxLink.headsetJoin)
+    this.headsetProbing = false;    // F694: BrxLink's headset probe holds a fresh link now; no reading yet
     this.player = null; this.team = null; this.roster = []; this.config = null; this.frames = null;
     this.start = null;              // {match_id, go_live_t, seq, countdown_s, session?}: `session` is the MC session it arrived under (L5)
     this.matchId = null;
@@ -2495,7 +2496,7 @@ export class Engine {
     const first = !this.bleUp && !this.gun;
     const probed = !!(probe && probe.probed);
     if (probed && probe.fw) this.fw = probe.fw;
-    this.gun = gun || this.gun; this.bleUp = true;
+    this.gun = gun || this.gun; this.bleUp = true; this.headsetProbing = false;
     { const c = this._spawnCheck; if (c && c.downAt) { c.downMs = (c.downMs || 0) + Math.max(0, this.now() - c.downAt); c.downAt = 0; } }   // F493 r4
     this.lastGunFrameAt = this.now();   // B4: the watchdog's clock restarts at the moment of (re)link, not from whatever it was before the drop
     // B4: a RELINK (not the very first connect, which `_probe()` below covers with the full ritual) may
@@ -2556,6 +2557,12 @@ export class Engine {
     if (same && !(next && next.state === 'joined' && this.gunFlapping)) return;
     this.headsetJoin = next;
     if (next && next.state === 'joined') this.gunFlapping = null;
+    this._changed();
+  }
+  /** F694: BrxLink's headset probe started (true) or ended without bringing the link up (false). */
+  setHeadsetProbing(on) {
+    if (this.headsetProbing === !!on) return;
+    this.headsetProbing = !!on;
     this._changed();
   }
   onBleDropped() {
@@ -8464,17 +8471,19 @@ export class Engine {
   /** Locked-gun recovery (F272), derived once for statusBody().gun_locked and state().gunRecovery:
    *  null (no lock, no recovery) | 'rearming' (a head write is out or a retry is due) | 'retry_exhausted' (budget spent)
    *  | 'power_cycle' (locked, no recovery running: the player must power-cycle).
-   *  F694 (field 2026-12-06): while BrxLink's headset probe holds a locked gun's link and reads `joining`, a restart
-   *  reads 'rearming' (KEEP POWER ON): four players force-closed the app on the power-cycle text in that wait. MC sees
-   *  no `gun_locked` then, as for any recovery that runs (statusBody). The evidence of a restart is a `?` answer, or
-   *  (bench 2026-12-27: a booting gun misses its first `$VERSION`) a link drop since the lock and at most one silent
-   *  probe. A real lock keeps its link, and a wedged gun is silent again on the second probe. */
+   *  F694 (field 2026-12-06): while BrxLink's headset probe holds a locked gun's link, a restart reads 'rearming'
+   *  (KEEP POWER ON): four players force-closed the app on the power-cycle text in that wait. MC sees no `gun_locked`
+   *  then, as for any recovery that runs (statusBody). The evidence of a restart is a `?` answer, or (bench
+   *  2026-12-27: a booting gun misses its first `$VERSION`) a link drop since the lock while the first probe runs or
+   *  has had no reply. A real lock keeps its link, and a wedged gun is silent again on the second probe. */
   _gunRecoveryPhase() {
     const r = this._gunRecovery;
     if (r) return r.nextAt == null && !r.writing ? 'retry_exhausted' : 'rearming';
     if (!this.gunLocked) return null;
     const hj = this.headsetJoin;
-    const restarted = hj && hj.state === 'joining' && (hj.answered || (this.gunLocked.dropped && hj.silent === 1));
+    const joining = !!hj && hj.state === 'joining', silent = hj?.silent || 0;
+    const firstSilent = silent === 1 ? joining : silent === 0 && this.headsetProbing && hj?.state !== 'not_joined';
+    const restarted = (joining && hj.answered) || (!!this.gunLocked.dropped && firstSilent);
     return !this.bleUp && restarted ? 'rearming' : 'power_cycle';
   }
   /** Ms to go-live while armed, clamped at zero; null outside the armed phase or without a go-live time. */
