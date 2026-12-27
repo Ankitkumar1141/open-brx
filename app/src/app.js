@@ -129,6 +129,7 @@ const link = new BrxLink({
   // F293: every connect probes `$VERSION` before the link counts as up; the engine picks the probe frames (no `$STOP`
   // on a relink) and shows HEADSET JOINING / HEADSET NOT JOINED from the link's headset state.
   probeFrames: () => engine.linkProbeFrames(),
+  onProbe: on => engine.setHeadsetProbing(on),   // F694
   onHeadset: h => {
     engine.setHeadsetJoin(h);
     // F293 polish (M3): the picker's "Connecting to <gun>" block says the headset is joining, not "keep the gun close"

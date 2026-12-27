@@ -255,18 +255,19 @@ export class BrxLink {
                 onFlap = () => {}, onRelink = () => {}, relinkConnectMs = RELINK_CONNECT_MS, relinkAttempts = RELINK_ATTEMPTS,
                 relinkGapMs = RELINK_GAP_MS, relinkDisconnectCapMs = RELINK_DISCONNECT_CAP_MS,
                 writeChunk = null, writeChunkResponse = null, ackCapMs = WRITE_ACK_CAP_MS, scanSettleMs = SCAN_SETTLE_MS,
-                headsetProbe = ble === BleClient, probeFrames = () => DEFAULT_PROBE, onHeadset = () => {},
+                headsetProbe = ble === BleClient, probeFrames = () => DEFAULT_PROBE, onHeadset = () => {}, onProbe = () => {},
                 headsetJoinMode = HEADSET_JOIN_MODE, headsetSettleMs = HEADSET_SETTLE_MS, headsetPollMs = HEADSET_POLL_MS,
                 headsetJoinCapMs = HEADSET_JOIN_CAP_MS, versionReplyMs = VERSION_REPLY_MS } = {}) {
     // F293: the real plugin probes every connect; an injected test double opts in (the older link tests have no gun reply).
-    this.headsetProbe = headsetProbe; this.probeFrames = probeFrames; this.onHeadset = onHeadset;
+    this.headsetProbe = headsetProbe; this.probeFrames = probeFrames; this.onHeadset = onHeadset; this.onProbe = onProbe;
     this.headsetJoinMode = headsetJoinMode; this.headsetSettleMs = headsetSettleMs; this.headsetPollMs = headsetPollMs;
     this.headsetJoinCapMs = headsetJoinCapMs; this.versionReplyMs = versionReplyMs;
     this._hs = null;       // F293: 'joining' | 'not_joined' | 'joined' | null (never probed)
     this._hsAt = 0;        // when `_hs` last changed
     this._hsSince = 0;     // the cap clock: the first `?` of this cycle (0 when none)
-    this._hsAnsweredSent = false;   // the `answered` value the app last heard
+    this._hsSent = '';   // the `answered` and `silent` values the app last heard
     this._hsAnswered = false;   // F694: the gun itself answered `?` this cycle (a timeout proves nothing: a wedged MCU times out too)
+    this._hsSilent = 0;   // F694: `$VERSION` timeouts this cycle, up to 2 (a booting gun misses one; a wedged gun misses all)
     // Polish 2026-09-24 (M1): both are tagged with the attempt's link `seq`, so a stale probe from an older `_gen`
     // can never clear them under a newer probe.
     this._probing = 0;     // the `seq` of the attempt whose probe owns the link (0: none). Frames are noted, not given to the engine
@@ -327,17 +328,18 @@ export class BrxLink {
   }
   /** F293: `{state, since}` for the headset's join to the gun, from the last `$VERSION` probe, or null. `since` is the
    *  first `?` of this cycle while 'joining' (the cap clock), else when the state was reached. */
-  get headsetJoin() { return this._hs ? { state: this._hs, since: this._hs === 'joining' ? this._hsSince : this._hsAt, answered: this._hsAnswered } : null; }
+  get headsetJoin() { return this._hs ? { state: this._hs, since: this._hs === 'joining' ? this._hsSince : this._hsAt, answered: this._hsAnswered, silent: this._hsSilent } : null; }
   _setHeadset(state) {
-    if (state === 'joined' || state === null) { this._hsSince = 0; this._hsAnswered = false; }
-    // every hds.N reading is news: the app clears its warnings on it; so is a first `?` after timeouts (F694 `answered`)
-    if (this._hs === state && state !== 'joined' && this._hsAnsweredSent === this._hsAnswered) return;
+    if (state === 'joined' || state === null) { this._hsSince = 0; this._hsAnswered = false; this._hsSilent = 0; }
+    // every hds.N reading is news: the app clears its warnings on it; so is a change of `answered` or `silent` (F694)
+    const sent = `${this._hsAnswered}:${this._hsSilent}`;
+    if (this._hs === state && state !== 'joined' && this._hsSent === sent) return;
     if (this._hs !== state) this._hsAt = this.now();
-    this._hs = state; this._hsAnsweredSent = this._hsAnswered;
+    this._hs = state; this._hsSent = sent;
     this._hook('onHeadset', 'a headset state change', this.onHeadset, [this.headsetJoin], undefined);
   }
   /** A manual action (RECONNECT NOW, RELINK, a pick) ends a `not_joined` stop and starts the 60 s cap again. */
-  resetHeadset() { if (this._hs !== 'joined') this._setHeadset(null); this._hsSince = 0; this._hsAnswered = false; }
+  resetHeadset() { if (this._hs !== 'joined') this._setHeadset(null); this._hsSince = 0; this._hsAnswered = false; this._hsSilent = 0; }
   /** True while the quiet period runs. */
   get quiet() { return !!(this.flapping && this.flapping.quiet); }
   _setFlap(streak, nextAt = 0) {
@@ -589,7 +591,10 @@ export class BrxLink {
         const out = await this._probeHeadset(id, att, gen, seq, relink);
         if (out === 'retry') { i--; continue; }         // a headset wait is not a failed connect attempt
         // polish (low): the gun dropped the link as the hds.N reply landed. Never claim a link that is already gone.
-        if (out === 'up' && att.dropped) throw new Error('the gun dropped the link as the headset probe answered');
+        if (out === 'up' && att.dropped) {
+          this._hook('onProbe', 'a headset probe end', this.onProbe, [false], undefined);
+          throw new Error('the gun dropped the link as the headset probe answered');
+        }
         return out === 'up' ? true : out;             // 'parked' at the cap, false when a newer connect won
       } catch (e) {
         if (this._probing === seq) this._probing = 0;
@@ -631,8 +636,10 @@ export class BrxLink {
    *  cap ran out: not_joined), or false (a newer connect won). Throws when the gun drops the link before any reply
    *  in a cycle with no `?` yet, so that drop runs the ordinary connect-failure retry. */
   async _probeHeadset(id, att, gen, seq, relink = false) {
-    let r, stalled = false;
+    let r, stalled = false, up = false;
     this._atts.add(att);
+    // F694: apart from `headsetJoin`, whose `state` keeps meaning the last reading. A joined probe stays on until the engine takes the link up.
+    if (this._probing === seq) this._hook('onProbe', 'a headset probe start', this.onProbe, [true], undefined);   // a superseded attempt reports nothing
     try {
       let frames;
       try { frames = this.probeFrames(); } catch (_) { frames = DEFAULT_PROBE; }
@@ -651,7 +658,7 @@ export class BrxLink {
           // field 2026-09-24: log the joined reading too, so a loop log tells `hds.N` from a probe that never ran
           const hs = String(this._lastVersion || '').split(',')[2] || 'hds';
           this._log(`headset probe: ${hs} (joined)`, 'li');
-          this._setHeadset('joined'); return 'up';
+          this._setHeadset('joined'); up = true; return 'up';
         }
         // Round 2: the backstop fired, so the probe never left the write queue. That says nothing about the headset.
         if (r === 'stalled') { stalled = true; break; }
@@ -665,7 +672,13 @@ export class BrxLink {
         if (gen !== this._gen) break;
         r = await this._readVersion(id, att, seq, ['$VERSION,*'], 'headset poll');
       }
-    } finally { if (this._probing === seq) this._probing = 0; att.wake = null; this._atts.delete(att); }
+    } finally {
+      if (this._probing === seq) {
+        this._probing = 0;
+        if (!up) this._hook('onProbe', 'a headset probe end', this.onProbe, [false], undefined);
+      }
+      att.wake = null; this._atts.delete(att);
+    }
     // Release the link (a dropped one needs no release). Its own disconnect callback must not run. Polish (M1): when a
     // newer attempt has already dialled this same gun, the link is ITS link now: leave it alone.
     const mine = seq === this._linkSeq;
@@ -726,7 +739,8 @@ export class BrxLink {
    *  headset explains the drops, so they are not flaps. Past the cap (a match keeps trying) it stays `not_joined`. */
   _noteUnjoined(timeout) {
     if (!this._hsSince) this._hsSince = this.now();
-    if (!timeout) this._hsAnswered = true;
+    if (timeout) this._hsSilent = Math.min(2, this._hsSilent + 1);
+    else this._hsAnswered = true;
     this._setHeadset(this.now() >= this._hsSince + this.headsetJoinCapMs ? 'not_joined' : 'joining');
     if (this._flapStreak || this._flapNextAt) this._setFlap(0);
     this._log(timeout ? `headset probe: no $VERSION reply in ${this.versionReplyMs} ms, counted as not joined` : 'headset probe: $VERSION reads ? (headset not joined)', 'li');

@@ -302,8 +302,12 @@ test('F694: a locked gun whose relink waits for the headset reads rearming, and 
   h.eng.onBleDropped();
   assert.equal(h.eng._gunRecoveryPhase(), 'power_cycle', 'control: locked and no link is the power-cycle ask');
   assert.equal(h.eng.statusBody().gun_locked, true);
-  h.eng.setHeadsetJoin({ state: 'joining', since: h.clock(), answered: false });   // a `$VERSION` timeout: a wedged gun times out too
-  assert.equal(h.eng._gunRecoveryPhase(), 'power_cycle', 'a timeout proves no restart: still the power-cycle ask');
+  // bench 2026-12-27: a freshly booted gun is silent on its first `$VERSION`; a second silent probe is a wedged gun
+  h.eng.setHeadsetJoin({ state: 'joining', since: h.clock(), answered: false, silent: 1 });
+  assert.equal(h.eng._gunRecoveryPhase(), 'rearming', 'dropped, relinked, one silent probe: still a restart');
+  assert.equal(h.eng.statusBody().gun_locked, undefined);
+  h.eng.setHeadsetJoin({ state: 'joining', since: h.clock(), answered: false, silent: 2 });
+  assert.equal(h.eng._gunRecoveryPhase(), 'power_cycle', 'two silent probes: the player must power-cycle');
   assert.equal(h.eng.statusBody().gun_locked, true);
   h.eng.setHeadsetJoin({ state: 'joining', since: h.clock(), answered: true });   // the power-cycled gun answered `$VERSION ?`: the link waits
   assert.equal(h.eng.state().gunLocked, true, 'the verdict stays until the recovery head lands');
@@ -314,6 +318,20 @@ test('F694: a locked gun whose relink waits for the headset reads rearming, and 
   h.eng.setHeadsetJoin({ state: 'joined', since: h.clock() });
   h.eng.onBleConnected({ name: 'GUN-A-3D4F', basename: 'GUN-A', tail: '3D4F' });
   assert.equal(h.eng.state().gunLocked, false, 'the relink still runs the recovery head');
+});
+
+test('F694: the drop outlives an app restart, and a new match or lock starts with no drop', () => {
+  const store = storage();
+  const h = rig(null, store);
+  h.advance(GUN_SILENT_MS); h.advance(GUN_PROBE_GAP_MS); h.advance(GUN_PROBE_REPLY_MS);
+  const restart = () => new Engine({ writer: () => true, emit: () => {}, report: () => {}, now: h.clock,
+    synced: () => true, storage: store, log: () => {}, delay: (_ms, fn) => fn() });
+  const silent = eng => { eng.setHeadsetJoin({ state: 'joining', since: h.clock(), silent: 1 }); return eng._gunRecoveryPhase(); };
+  assert.equal(silent(restart()), 'power_cycle', 'control: no drop seen since the lock');
+  h.eng.onBleDropped();
+  assert.equal(silent(restart()), 'rearming', 'the restored lock remembers the drop');
+  h.eng.setHeadsetJoin({ state: 'joining', since: h.clock(), silent: 2 });
+  assert.equal(silent(restart()), 'power_cycle', 'and that two probes were already silent');
 });
 
 test('F694: a joining reading with the link up, or with no lock, changes nothing', () => {

@@ -747,7 +747,7 @@ export const PERSIST_TRANSIENT = Object.freeze({
   _sirSound: 'SUSPECT: the `$SIR` hit sounds the gun holds, known only from our writes; a restart forgets them until the next head or take, so hit sounds count as 0 ms in the audio model',
   _psetSounds: 'SUSPECT: the `$PSET` death scream the gun holds; a restart forgets it until the next `$PSET`, so the "my death wins" hold misses the scream length',
   // links and sessions: the relink and the WS rebind rebuild these
-  bleUp: 'link state', wsState: 'link state', wsReason: 'link state', gunFlapping: 'BrxLink re-reports it', headsetJoin: 'BrxLink re-probes it',
+  bleUp: 'link state', wsState: 'link state', wsReason: 'link state', gunFlapping: 'BrxLink re-reports it', headsetJoin: 'BrxLink re-probes it', headsetProbing: 'BrxLink re-probes it',
   battery: 'the gun re-reports `$VOLTS`', fw: 'the relink re-probes the firmware', lastVoltsAt: 'link liveness', lastGunFrameAt: 'link watchdog clock (reset at each relink)',
   lastMcMsgAt: 'MC liveness (the next message stamps it)', _awakeAt: 'webview liveness (0 reads as a cold start, as it is)',
   stations: 'radio snapshot the app pushes at ~4 Hz', _stationSig: 'render cache',
@@ -876,6 +876,7 @@ export class Engine {
     this.bleUp = false; this.wsState = 'offline';
     this.gunFlapping = null;        // bench 2026-09-17: {count, next_retry_at} while the gun keeps dropping the link (BrxLink.flapping)
     this.headsetJoin = null;        // F293: {state: 'joining'|'not_joined'|'joined', since, answered} from BrxLink's `$VERSION` probe (BrxLink.headsetJoin)
+    this.headsetProbing = false;    // F694: BrxLink's headset probe holds a fresh link now; no reading yet
     this.player = null; this.team = null; this.roster = []; this.config = null; this.frames = null;
     this.start = null;              // {match_id, go_live_t, seq, countdown_s, session?}: `session` is the MC session it arrived under (L5)
     this.matchId = null;
@@ -2495,7 +2496,7 @@ export class Engine {
     const first = !this.bleUp && !this.gun;
     const probed = !!(probe && probe.probed);
     if (probed && probe.fw) this.fw = probe.fw;
-    this.gun = gun || this.gun; this.bleUp = true;
+    this.gun = gun || this.gun; this.bleUp = true; this.headsetProbing = false;
     { const c = this._spawnCheck; if (c && c.downAt) { c.downMs = (c.downMs || 0) + Math.max(0, this.now() - c.downAt); c.downAt = 0; } }   // F493 r4
     this.lastGunFrameAt = this.now();   // B4: the watchdog's clock restarts at the moment of (re)link, not from whatever it was before the drop
     // B4: a RELINK (not the very first connect, which `_probe()` below covers with the full ritual) may
@@ -2551,11 +2552,19 @@ export class Engine {
   /** F293: BrxLink's headset state. The first `joined` reading clears the flap warnings at once: the headset
    *  answered, so HEADSET OFF? is no longer true (it used to wait out the link's 30 s hold timer). */
   setHeadsetJoin(h) {
-    const next = h && h.state ? { state: h.state, since: h.since ?? null, answered: !!h.answered } : null;   // F694: `answered`
+    const next = h && h.state ? { state: h.state, since: h.since ?? null, answered: !!h.answered, silent: h.silent || 0 } : null;   // F694: `answered`, `silent`
     const same = JSON.stringify(next) === JSON.stringify(this.headsetJoin);
     if (same && !(next && next.state === 'joined' && this.gunFlapping)) return;
     this.headsetJoin = next;
+    // F694: saved with the lock; BrxLink's count restarts with the app and with RECONNECT NOW
+    if (this.gunLocked && next && next.silent >= 2 && !this.gunLocked.silentOut) this.gunLocked = { ...this.gunLocked, silentOut: true };
     if (next && next.state === 'joined') this.gunFlapping = null;
+    this._changed();
+  }
+  /** F694: BrxLink's headset probe started (true) or ended without bringing the link up (false). */
+  setHeadsetProbing(on) {
+    if (this.headsetProbing === !!on) return;
+    this.headsetProbing = !!on;
     this._changed();
   }
   onBleDropped() {
@@ -2565,7 +2574,8 @@ export class Engine {
     // F532 reviews: a drop during the reboot check ends that reconcile too, so the next relink reads the gun afresh
     // (its `_rcPools` stay: the phone has learnt nothing new about the life).
     if (this._rebootQ) { if (this._rebootQ.down) this._rebootDownProven(this._rebootQ); this._rebootQ = null; this.rc.clear(); this._rcAgain = true; }   // F532 down review: the next relink's check decides again
-    this.bleUp = false; this.lastGunFrameAt = 0; this._gunProbe = null; this._gunProbeRetryAt = 0; this._gunRecovery = null; this._cure = null; this._queryAt = 0; this._magQuery = null; this._operatorResyncPending = null; this.configQuery = null; this._configReadback = null;   // F264/F287: no link, no answer -- an ask in flight can never resolve, and it must not act on the relink
+    if (this.gunLocked && !this.gunLocked.dropped) this.gunLocked = { ...this.gunLocked, dropped: true };   // F694: saved with the lock, so an app restart keeps it
+    this.bleUp = false; this.headsetProbing = false; this.lastGunFrameAt = 0; this._gunProbe = null; this._gunProbeRetryAt = 0; this._gunRecovery = null; this._cure = null; this._queryAt = 0; this._magQuery = null; this._operatorResyncPending = null; this.configQuery = null; this._configReadback = null;   // F264/F287: no link, no answer -- an ask in flight can never resolve, and it must not act on the relink
     if (pendingResync) this._operatorResult('resync', 'gun link down (RELINK first)', pendingResync);
     const am = /** @type {import('./ammo.js').Ammo} */ (this.am); am.endReload('dropped'); am.gunLever = null; am.cancelSwap(); this._bmapSent = null; this._equipSent = null; this.held = {}; this._buttonUp = {}; this.lastButton = null; this._lightGen = (this._lightGen || 0) + 1; this._ann.clear(); this._gun.clear(); this.log('gun link lost', 'le'); this._changed();
   }   // no link, no reload echo: the takeover would be fiction (pass-2 UX review 2026-09-03); the gen bump means a stray delayed write can't reach a gun that relinks mid-flight either. `held` goes with it: `_onButton` keeps the FIRST edge, so a press whose release never arrived before the drop would read as held forever — and `lastButton` with it, for the same reason: the last thing the gun said would otherwise sit on the diag panel as a live edge the link can no longer complete (review 2026-09-12). `lastGunFrameAt` resets too (B4): a dead watchdog clock must not immediately re-fire the instant the next relink's first frame is still pending
@@ -8463,17 +8473,20 @@ export class Engine {
   /** Locked-gun recovery (F272), derived once for statusBody().gun_locked and state().gunRecovery:
    *  null (no lock, no recovery) | 'rearming' (a head write is out or a retry is due) | 'retry_exhausted' (budget spent)
    *  | 'power_cycle' (locked, no recovery running: the player must power-cycle).
-   *  F694 (field 2026-12-06): a locked gun whose link is down while BrxLink's headset probe reads `joining` has been
-   *  power-cycled already: the gun answered the probe, and the phone waits for the headset before it re-arms. That
-   *  is 'rearming' (KEEP POWER ON), not 'power_cycle': four players force-closed the app on the power-cycle text in
-   *  that wait. MC sees no `gun_locked` in this phase, as for any recovery that runs (statusBody). */
+   *  F694 (field 2026-12-06): while BrxLink's headset probe holds a locked gun's link, a restart reads 'rearming'
+   *  (KEEP POWER ON): four players force-closed the app on the power-cycle text in that wait. MC sees no `gun_locked`
+   *  then, as for any recovery that runs (statusBody). The evidence of a restart is a `?` answer, or (bench
+   *  2026-12-27: a booting gun misses its first `$VERSION`) a link drop since the lock while the first probe runs or
+   *  has had no reply. A real lock keeps its link, and a wedged gun is silent again on the second probe. */
   _gunRecoveryPhase() {
     const r = this._gunRecovery;
     if (r) return r.nextAt == null && !r.writing ? 'retry_exhausted' : 'rearming';
     if (!this.gunLocked) return null;
-    // F694: only a gun that ANSWERED `?` has restarted; a `$VERSION` timeout also reads `joining`, and a wedged gun times out
     const hj = this.headsetJoin;
-    return !this.bleUp && hj && hj.state === 'joining' && hj.answered ? 'rearming' : 'power_cycle';
+    const joining = !!hj && hj.state === 'joining', silent = hj?.silent || 0;
+    const firstSilent = silent === 1 ? joining : silent === 0 && this.headsetProbing && hj?.state !== 'not_joined';
+    const restarted = (joining && hj.answered) || (!!this.gunLocked.dropped && !this.gunLocked.silentOut && firstSilent);
+    return !this.bleUp && restarted ? 'rearming' : 'power_cycle';
   }
   /** Ms to go-live while armed, clamped at zero; null outside the armed phase or without a go-live time. */
   _tMinusMs(now) { return this.phase === 'armed' && this.goLiveT ? Math.max(0, this.goLiveT - now) : null; }

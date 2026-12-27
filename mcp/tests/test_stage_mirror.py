@@ -2463,6 +2463,7 @@ KNOWN_UNMIRRORED = {
     "_rebootCheck", "_rebootHeal", "_rebootDeath", "_rebootRetry", "_rebootSend", "_rebootDownProven",
     # DRY #4: private derivations behind statusBody()/state(); the stage keeps its own arithmetic
     "_gunRecoveryPhase", "_tMinusMs", "_respawnLeftMs",
+    "setHeadsetProbing",   # F694: BrxLink reports its headset probe, for the recovery screen; the stage holds no BrxLink
     # asymmetric scanner fallback is a phone-side policy accessor; GunStage models one configured respawn path
     "respawnAutoTeams", "timedRespawn",
     # transport / MC session: the stage talks to a gun, never to Mission Control
