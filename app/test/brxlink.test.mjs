@@ -135,6 +135,16 @@ test('scan flag: a refused start leaves no phantom open scan', async () => {
   assert.equal(link.scanning, false);
 });
 
+test('F727: the advertised name beats the name iOS cached, also when a later result lacks it', async () => {
+  let cb; const ble = { initialize: async () => {}, requestLEScan: async (o, f) => { cb = f; }, stopLEScan: async () => {} };
+  const link = new BrxLink({ ble, log: () => {} });
+  const names = []; await link.scan(h => names.push(h.name));
+  cb({ device: { deviceId: 'X1', name: 'Tactix2' }, localName: 'GUN-A-1111' });
+  cb({ device: { deviceId: 'X1', name: 'Tactix2' } });
+  cb({ device: { deviceId: 'X2', name: 'Tactix2' } });
+  assert.deepEqual(names, ['GUN-A-1111', 'GUN-A-1111', 'Tactix2']);
+});
+
 test('scan: onRaw counts every result the bridge carried; the picker call is unchanged', async () => {
   let opts, cb;
   const ble = { initialize: async () => {}, requestLEScan: async (o, f) => { opts = o; cb = f; }, stopLEScan: async () => {} };
