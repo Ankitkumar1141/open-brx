@@ -17,7 +17,7 @@ import { parseMcJoin, mcDialTarget, MC_URL_KEY } from './mcurl.js';
 import { TEAM_NAMES, TEAM_ABBRS, TEAM_KEYS, PRESENCE_ALPHA, PRESENCE_DWELL_MS, STATION_TICK_MS, STATION_TEAM_ANY, ADVERT_CONTROL_STATE, HILL_CAPTURE_S, HILL_NET_CAP,
   HILL_CAPTURE_S_MIN, HILL_CAPTURE_S_MAX, HILL_NET_CAP_MIN, HILL_NET_CAP_MAX, ADVERT_TALLY_COMPANY } from './transport/contract.gen.js';
 import { resolveTypedMc } from './transport/utility-join.js';
-import { McLink, STATION_POLICY } from './transport/mclink.js';
+import { McLink, STATION_POLICY, AUTOJOIN_LOCK_MS } from './transport/mclink.js';
 import { makeWsFactory } from './transport/netsocket.js';   // the sweep probes the way app.js does (F311: the Wi-Fi network on Android)
 import { RangeEdits, RANGE_KEY, TX_TO_WIRE, txFromWire, rangeHoldMs, RANGE_IDLE_MS } from './rangeedit.js';   // F365 / A67: the on-station range edit, synced to MC
 import { createTapHoldGate } from './tapgate.js';   // F365: the RANGE hold reuses the hidden door's knock-safe hold
@@ -361,6 +361,8 @@ function applyHillClock(cfg, now, sameStation = true) {
   if (cfg.ends_in_ms === 0) follower.endByMc(settings.game, settings.hillEndsAt);
 }
 function utilityStatusBody() {
+  // F729: the stamp says "bound lately", so a long bind renews it (a restart mid-match keeps the link lock)
+  if (mcState === 'bound' && Date.now() - settings.mcLastBoundAt > 60000) { settings.mcLastBoundAt = Date.now(); save(); }
   // F365 / A67: the applied radius and strength, who set each and how long ago, and the last on-station edits,
   // restated on every beat. The transport only asks while bound, so this beat carries any edit made offline.
   const edits = range.status();
@@ -398,6 +400,30 @@ const mcLink = new McLink({ policy: STATION_POLICY, current: () => transport, se
     return new Transport({ node: { node_type: 'utility', app_ver: UTIL_VER }, gun: null,
       keyPrefix: KEY_PREFIX, ...(ws ? { wsFactory: ws } : {}) });
   } });
+/** F729: an operator-named address keeps priority, but not for ever. With no welcome from it for this long, and the
+ *  station out of play, discovery runs beside its redial and may join another MC. */
+const NAMED_SEARCH_AFTER_MS = 20000;
+let _namedTimer = null, _namedSearch = false;
+const namedWins = () => !!(mcUrl() && !settings.mc_auto) && !_namedSearch;
+/** (Re)start the wait for the named address: at boot, on a typed or scanned address, and when its link drops. */
+function waitForNamed() {
+  _namedSearch = false;
+  clearTimeout(_namedTimer); _namedTimer = null;
+  if (DEMO || !mcUrl() || settings.mc_auto) return;
+  _namedTimer = setTimeout(() => {
+    if (mcState === 'bound' || mcState === 'rejected' || !isNative()) return;
+    if (mcLinkInPlay()) { waitForNamed(); return; }
+    _namedSearch = true;
+    log(`no welcome from ${mcUrl()} in ${NAMED_SEARCH_AFTER_MS / 1000} s: searching this Wi-Fi for Mission Control too`, 'li');
+    startUtilityDiscovery();
+  }, NAMED_SEARCH_AFTER_MS);
+}
+/** F729: the F443 MC-link lock holds only for a station really in play. `mcArmed` and `live` persist across sessions, so
+ *  a finished match, or no bind within AUTOJOIN_LOCK_MS and no MC tamper lock, frees the link (not the range lock). */
+function mcLinkInPlay() {
+  return rangeLocked() && !hillEnded(stationNow())
+    && (a58Locked() || mcState === 'bound' || Date.now() - (Number(settings.mcLastBoundAt) || 0) < AUTOJOIN_LOCK_MS);
+}
 function connectMc(rawUrl, { wsFactory, trusted = true, pub, secret } = {}) {
   if (!rawUrl) return;
   // F659: the one normaliser (stored `settings.mc`, `?mc=`, a scanned QR). The stage's own stage:// url is not an address.
@@ -426,6 +452,8 @@ function connectMc(rawUrl, { wsFactory, trusted = true, pub, secret } = {}) {
     }
   });
   candidate.onState(s => { const was = mcState; mcState = s; if (s === 'bound') _wasLinked = true;
+    if (s === 'bound') { clearTimeout(_namedTimer); _namedTimer = null; _namedSearch = false; }   // F729
+    else if (was === 'bound') waitForNamed();
     if (s === 'bound' || was === 'bound') { settings.mcLastBoundAt = Date.now(); save(); }   // round 2: the auto-join guard's clock if (s === 'bound' && flushTaken()) savePowerup();
     // a discovered MC that drops (a restart on a new IP) is searched for again, not left to mDNS alone
     if (was === 'bound' && s !== 'bound' && settings.mc_auto && isNative()) setTimeout(startUtilityLanSweep, 0); log(`MC ${s}${transport.rejected ? ' — ' + transport.rejected.reason : ''}`, s === 'bound' ? 'lk' : 'li'); render(); });
@@ -440,8 +468,8 @@ function connectMc(rawUrl, { wsFactory, trusted = true, pub, secret } = {}) {
     log('MC connect: ' + message, 'le');
     // F729: a discovered host that never welcomes us must not keep the dial for good. Go back to the remembered
     // address; the sweep and mDNS stay on, so a live MC still takes over.
-    if (!trusted && transport === candidate && settings.mc_auto && settings.mc && settings.mc !== url
-        && /no welcome within/.test(String(message))) connectMc(settings.mc, { trusted: false });
+    if (!trusted && transport === candidate && settings.mc && settings.mc !== url
+        && /no welcome within/.test(String(message))) connectMc(settings.mc, { trusted: !settings.mc_auto });
   });
 }
 // Utility mode is an explicit operator choice, so it may auto-join the MC service on this LAN. A utility
@@ -463,18 +491,20 @@ const SWEEP_REPLACE_SILENT_MS = 3000;
 function autoJoinAllowed(url) {
   let held = [settings.mc];
   try { held.push(localStorage.getItem(pubUrlKey(KEY_PREFIX))); } catch (_) { /* ignore */ }
-  return mcLink.allowAutoJoin(url, { inPlay: rangeLocked(), lastBoundAt: settings.mcLastBoundAt,
+  return mcLink.allowAutoJoin(url, { inPlay: rangeLocked() && !hillEnded(stationNow()), lastBoundAt: settings.mcLastBoundAt,
     heldUrls: held, remembered: settings.mc, log });
 }
+let _watching = false;
 function startUtilityDiscovery() {
-  if (!isNative() || (mcUrl() && !settings.mc_auto)) return;
+  if (!isNative() || namedWins()) return;
   startUtilityLanSweep();
-  if (!plugins.zeroconf) return;
+  if (!plugins.zeroconf || _watching) return;
+  _watching = true;
   mcLink.watch(plugins.zeroconf, joinFromMdns, e => log('MC discovery: ' + (e && e.message || e)));
 }
 function joinFromMdns(url) {
   if (mcState === 'bound') return;
-  if (mcUrl() && !settings.mc_auto) return;   // F729: the watch outlives a typed address, which still wins
+  if (namedWins()) return;   // F729: the watch outlives a typed address, which still wins
   if (!autoJoinAllowed(url)) return;   // U-M2: in play, only the same MC
   log(`MISSION CONTROL FOUND — CONNECTING ${url}`, 'lk');
   if (!transport || transport.url !== url) connectMc(url, { trusted: false });
@@ -487,7 +517,7 @@ function startUtilityLanSweep(over = {}) {   // `over`: the node test's sweep/ti
   let wsFactory; try { wsFactory = makeWsFactory(); } catch (e) { log('MC sweep: ' + (e && e.message || e)); return; }
   _sweeper = mcLink.runSweep({
     isBound: () => mcState === 'bound',
-    operatorUrl: () => !!(mcUrl() && !settings.mc_auto),
+    operatorUrl: namedWins,
     // the mDNS path's own rule. F729: a connect in flight is left alone while it can still answer; a redial of a dead
     // remembered address is not one (it sits in 'connecting' for 8 s of each pass, and the hits were dropped)
     connect: (url, opts) => { if (mcState === 'open') return; if (mcState === 'connecting' && !(transport.silentMs >= SWEEP_REPLACE_SILENT_MS)) return; if (!autoJoinAllowed(url)) return; if (!transport || transport.url !== url) connectMc(url, opts); },
@@ -506,12 +536,13 @@ function connectTypedMc(text) {
   if (playLocked()) log(`MC link changed on the station in play: ${settings.mc || '(none)'} -> ${r.url}${a58Locked() ? ' (MC lock overridden)' : ''}`, 'lk');
   if (r.note) log(r.note, 'li');
   connectMc(r.url, r.join ? { trusted: true, pub: r.pub, secret: r.secret } : { trusted: true });   // a bare address keeps the held pub/secret, as before
+  waitForNamed();
 }
 /** F443, bench 11.4 (2026-10-02): on the field (MC-armed or advertising) the MC link is a tamper target like the range, so it
  *  changes only once the same knock-safe hold has opened editing (1.5 s, or the 5 s override under an A58 lock).
  *  Setting up, it stays free. Refused, it says why; the station's own log keeps every change made in play. */
 function mcLinkEditable() {
-  if (!rangeLocked()) return true;
+  if (!mcLinkInPlay()) return true;
   log(`MC LINK IS LOCKED IN PLAY: HOLD RANGE ${a58Locked() ? '5 S (MC LOCK)' : '1.5 S'} TO CHANGE IT`, 'le');
   render();
   return false;
@@ -531,7 +562,7 @@ async function scanUtilityQr() {
   catch (e) { stop(); log('QR camera unavailable: ' + e.message, 'le'); return; }
   const tick = () => {
     if (done) return;
-    if (video.videoWidth) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; ctx.drawImage(video, 0, 0); const img = ctx.getImageData(0, 0, canvas.width, canvas.height); const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' }); const join = code && parseMcJoin(code.data); if (join) { stop(); if (!mcLinkEditable()) return; if (playLocked()) log(`MC link changed on the station in play (QR): ${settings.mc || '(none)'} -> ${join.url}`, 'lk'); connectMc(join.url, { trusted: true, pub: join.pub, secret: join.secret }); return; } }
+    if (video.videoWidth) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; ctx.drawImage(video, 0, 0); const img = ctx.getImageData(0, 0, canvas.width, canvas.height); const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' }); const join = code && parseMcJoin(code.data); if (join) { stop(); if (!mcLinkEditable()) return; if (playLocked()) log(`MC link changed on the station in play (QR): ${settings.mc || '(none)'} -> ${join.url}`, 'lk'); connectMc(join.url, { trusted: true, pub: join.pub, secret: join.secret }); waitForNamed(); return; } }
     requestAnimationFrame(tick);
   };
   tick();
@@ -1390,7 +1421,7 @@ function wireExit() {
   // wire (`stageMcMessage`, above), not a bare `applyStationConfig()` call -- so the harness gets a fake but
   // otherwise real transport instead of none at all.
   if (DEMO) connectMc(url || 'stage://mc', { wsFactory: stageWsFactory });
-  else if (url) { connectMc(url, { trusted: !settings.mc_auto }); if (settings.mc_auto) startUtilityDiscovery(); }   // setup needs WiFi (A13.5); once armed, play does not
+  else if (url) { connectMc(url, { trusted: !settings.mc_auto }); if (settings.mc_auto) startUtilityDiscovery(); else waitForNamed(); }   // setup needs WiFi (A13.5); once armed, play does not
   else startUtilityDiscovery();   // utility mode is an explicit choice: auto-join MC when it advertises on this LAN
   if (!plugins.beacon || !support.advertising) log('this phone cannot advertise; check Bluetooth is on', 'le');
   await startScan();

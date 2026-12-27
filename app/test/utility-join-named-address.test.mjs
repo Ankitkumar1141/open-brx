@@ -1,0 +1,120 @@
+// F729: an operator-named address (typed or scanned, `mc_auto` false) keeps priority for 20 s, then discovery runs
+// beside it. And the F443 MC-link lock holds only for a station really in play: `mcArmed` persists across sessions.
+// The stored state is a station that ended a match in an earlier session, booted through the real utility.js, with the
+// real sweep over a fake WebSocket and a mocked clock. A socket to DEAD never opens (as with a proxy that takes the
+// TCP connection and answers nothing); one to LIVE opens at once.
+import { test, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeEl, flush } from './_helpers.mjs';
+import { makeEnvelope, encode } from '../src/transport/envelope.js';
+
+const elements = new Map();
+function elFor(id) { if (!elements.has(id)) elements.set(id, makeEl(id)); return elements.get(id); }
+
+global.document = { getElementById: elFor, querySelectorAll: () => [], documentElement: { dataset: {} }, activeElement: null };
+global.window = {};
+Object.defineProperty(global, 'navigator', { value: {}, configurable: true });
+const DEAD = 'ws://10.0.0.9:8766/ws', LIVE = 'ws://192.168.0.3:8766/ws';
+const store = new Map([['brx.utility', JSON.stringify({ kind: 'control', team: 1, id: 1, thrV: 2, mc: DEAD, mc_auto: false,
+  mcArmed: { game: 4, at: 1 }, hillEndsAt: 1000, mcLastBoundAt: Date.now() - 3 * 3600 * 1000 })]]);
+global.localStorage = {
+  getItem: k => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => { store.set(k, String(v)); },
+  removeItem: k => { store.delete(k); },
+};
+global.location = { search: '', href: 'http://localhost/utility.html', replace() {} };
+
+const up = new Set([LIVE]);
+const sockets = [];
+class FakeWebSocket {
+  constructor(url) {
+    this.url = url; this.readyState = 0; this.onopen = this.onmessage = this.onerror = this.onclose = null; sockets.push(this);
+    if (up.has(url)) setTimeout(() => { if (this.readyState === 0) { this.readyState = 1; if (this.onopen) this.onopen(); } }, 20);
+  }
+  send() {}
+  close() { this.readyState = 3; }
+}
+Object.defineProperty(global, 'WebSocket', { value: FakeWebSocket, configurable: true, writable: true });
+
+const realSetInterval = global.setInterval, realSetTimeout = global.setTimeout;
+global.setInterval = (...a) => { const h = realSetInterval(...a); h.unref?.(); return h; };
+mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+
+await import('../src/utility.js');
+for (let i = 0; i < 1000 && !global.window?.brxUtility?.transport; i++) await new Promise(r => realSetTimeout(r, 5));
+const api = global.window.brxUtility;
+assert.ok(api && api.transport, 'utility.js did not boot and dial the stored address');
+global.window.Capacitor = { isNativePlatform: () => true };   // set after boot: discovery is native only
+
+async function advance(ms) {
+  for (let t = 0; t < ms; t += 100) { mock.timers.tick(100); await flush(); }
+}
+const searched = () => api.log.filter(l => /searching this Wi-Fi/.test(l)).length;
+function type(url) { elFor('mcUrl').value = url; elFor('btnMc').onclick(); }
+function stop() { if (api.sweeper) api.sweeper.stop(); }
+
+test('boot: a named address with no welcome for 20 s lets discovery join another MC, despite a match ended last session', async () => {
+  assert.equal(api.transport.url, DEAD);
+  await advance(19000);
+  assert.equal(api.transport.url, DEAD, 'the named address has 20 s to itself');
+  assert.equal(searched(), 0);
+  assert.ok(!sockets.some(s => s.url === LIVE), 'no probe either');
+  await advance(9000);
+  assert.equal(searched(), 1, 'one line says why');
+  assert.equal(api.transport.url, LIVE);
+  stop();
+});
+
+test('a typed address is dialled on a station whose match is over', async () => {
+  const typed = 'ws://10.0.0.55:8766/ws';
+  api.settings.mcArmed = { game: 4 }; api.settings.mcLastBoundAt = Date.now() - 1000;   // recent, but the hill ended
+  api.settings.hillEndsAt = 1000;
+  type(typed);
+  assert.equal(api.transport.url, typed);
+  assert.equal(api.settings.mc, typed);
+  stop();
+});
+
+test('a typed address is dialled on a station whose arming is stale', async () => {
+  const typed = 'ws://10.0.0.56:8766/ws';
+  api.settings.hillEndsAt = null; api.settings.mcLastBoundAt = Date.now() - 3 * 3600 * 1000;
+  type(typed);
+  assert.equal(api.transport.url, typed);
+  stop();
+});
+
+test('in a live match with a recent bind, a typed address is refused and no search starts', async () => {
+  const held = api.transport.url;
+  api.settings.hillEndsAt = null; api.settings.mcLastBoundAt = Date.now();
+  type('ws://10.0.0.57:8766/ws');
+  assert.equal(api.transport.url, held);
+  assert.equal(api.settings.mc, held);
+  const before = searched(), probes = sockets.filter(s => s.url === LIVE).length;
+  await advance(60000);
+  assert.equal(searched(), before);
+  assert.equal(sockets.filter(s => s.url === LIVE).length, probes);
+  stop();
+});
+
+test('a named MC that answers within the 20 s wins: no search', async () => {
+  const late = 'ws://10.0.0.58:8766/ws';
+  api.settings.mcArmed = null; api.settings.mcLastBoundAt = 0;
+  const before = searched();
+  type(late);
+  await advance(12000);
+  up.add(late);                        // MC comes up, and its next redial opens and is welcomed
+  const sock = async () => {
+    for (let i = 0; i < 200; i++) {
+      const s = sockets.findLast(x => x.url === late && x.readyState === 1);
+      if (s) return s;
+      await advance(100);
+    }
+    assert.fail('the named address was not redialled');
+  };
+  const s = await sock();
+  s.onmessage({ data: encode(makeEnvelope('welcome', { session_id: 's1', server_t: Date.now(), seq_hi: 0 })) });
+  await advance(20000);
+  assert.equal(searched(), before);
+  assert.equal(api.transport.url, late);
+  stop();
+});
