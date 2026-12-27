@@ -51,6 +51,10 @@ async function advance(ms) {
 }
 const searched = () => api.log.filter(l => /searching this Wi-Fi/.test(l)).length;
 function type(url) { elFor('mcUrl').value = url; elFor('btnMc').onclick(); }
+function welcome(url) {
+  const s = sockets.findLast(x => x.url === url && x.readyState === 1);
+  s.onmessage({ data: encode(makeEnvelope('welcome', { session_id: 's1', server_t: Date.now(), seq_hi: 0 })) });
+}
 function stop() { if (api.sweeper) api.sweeper.stop(); }
 
 test('boot: a named address with no welcome for 20 s lets discovery join another MC, despite a match ended last session', async () => {
@@ -62,6 +66,10 @@ test('boot: a named address with no welcome for 20 s lets discovery join another
   await advance(9000);
   assert.equal(searched(), 1, 'one line says why');
   assert.equal(api.transport.url, LIVE);
+  welcome(LIVE);
+  await flush();
+  assert.equal(api.transport.state, 'bound', 'the station joins it');
+  assert.equal(api.settings.mc, LIVE);
   stop();
 });
 
@@ -112,9 +120,32 @@ test('a named MC that answers within the 20 s wins: no search', async () => {
     assert.fail('the named address was not redialled');
   };
   const s = await sock();
-  s.onmessage({ data: encode(makeEnvelope('welcome', { session_id: 's1', server_t: Date.now(), seq_hi: 0 })) });
+  assert.ok(s);
+  welcome(late);
   await advance(20000);
   assert.equal(searched(), before);
   assert.equal(api.transport.url, late);
+  stop();
+});
+
+test('a tamper lock keeps discovery off another MC, and a refusal by the named MC does not', async () => {
+  const named = 'ws://10.0.0.59:8766/ws';
+  api.settings.mcLastBoundAt = 0;
+  type(named);
+  api.settings.mcLastBoundAt = 0;   // the drop from the last MC stamped it
+  api.settings.mcArmed = { game: 5 }; api.settings.lockUntil = Date.now() + 10 * 60000;
+  const before = searched();
+  await advance(30000);
+  assert.equal(searched(), before, 'the lock holds: no search');
+  api.settings.lockUntil = 0;
+  up.add(named);
+  let s = null;
+  for (let i = 0; i < 400 && !s; i++) { await advance(100); s = sockets.findLast(x => x.url === named && x.readyState === 1); }
+  s.onclose({ code: 4003, reason: 'gun or node in use' });
+  assert.equal(api.transport.state, 'rejected', 'control: the named MC refused us');
+  up.delete(named);
+  const joins = () => api.log.filter(l => l.includes('CONNECTING ' + LIVE)).length, was = joins();
+  await advance(40000);
+  assert.ok(joins() > was, 'the other MC is dialled');
   stop();
 });

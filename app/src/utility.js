@@ -411,7 +411,7 @@ function waitForNamed() {
   clearTimeout(_namedTimer); _namedTimer = null;
   if (DEMO || !mcUrl() || settings.mc_auto) return;
   _namedTimer = setTimeout(() => {
-    if (mcState === 'bound' || mcState === 'rejected' || !isNative()) return;
+    if (mcState === 'bound' || !isNative()) return;
     if (mcLinkInPlay()) { waitForNamed(); return; }
     _namedSearch = true;
     log(`no welcome from ${mcUrl()} in ${NAMED_SEARCH_AFTER_MS / 1000} s: searching this Wi-Fi for Mission Control too`, 'li');
@@ -478,6 +478,9 @@ function connectMc(rawUrl, { wsFactory, trusted = true, pub, secret } = {}) {
 let _sweeper = null;
 /** F729: a dial with no open socket for this long gives way to a sweep hit. A live LAN host opens well inside it. */
 const SWEEP_REPLACE_SILENT_MS = 3000;
+/** F729: a discovery hit (sweep or mDNS) must not cut a dial that may still answer: welcomed, waiting for its welcome on
+ *  an open socket, or only just started. */
+const dialMayAnswer = () => mcState === 'open' || (mcState === 'connecting' && !(transport.silentMs >= SWEEP_REPLACE_SILENT_MS));
 /** U-M2 (review 2026-10-03): F443 locks the MC link in play, and discovery must not get round it. Armed or live and
  *  not editing, an auto-join goes only to the SAME Mission Control: the host of `settings.mc`, or of the LAN url
  *  the held tunnel pub belongs to (`brxu.pub_url`). Another MC's welcome would become `settings.mc` and its
@@ -491,7 +494,7 @@ const SWEEP_REPLACE_SILENT_MS = 3000;
 function autoJoinAllowed(url) {
   let held = [settings.mc];
   try { held.push(localStorage.getItem(pubUrlKey(KEY_PREFIX))); } catch (_) { /* ignore */ }
-  return mcLink.allowAutoJoin(url, { inPlay: rangeLocked() && !hillEnded(stationNow()), lastBoundAt: settings.mcLastBoundAt,
+  return mcLink.allowAutoJoin(url, { inPlay: rangeLocked() && !hillEnded(stationNow()), lastBoundAt: a58Locked() ? Date.now() : settings.mcLastBoundAt,
     heldUrls: held, remembered: settings.mc, log });
 }
 let _watching = false;
@@ -504,7 +507,7 @@ function startUtilityDiscovery() {
 }
 function joinFromMdns(url) {
   if (mcState === 'bound') return;
-  if (namedWins()) return;   // F729: the watch outlives a typed address, which still wins
+  if (namedWins() || dialMayAnswer()) return;   // F729: the watch outlives a typed address, which still wins
   if (!autoJoinAllowed(url)) return;   // U-M2: in play, only the same MC
   log(`MISSION CONTROL FOUND — CONNECTING ${url}`, 'lk');
   if (!transport || transport.url !== url) connectMc(url, { trusted: false });
@@ -518,9 +521,9 @@ function startUtilityLanSweep(over = {}) {   // `over`: the node test's sweep/ti
   _sweeper = mcLink.runSweep({
     isBound: () => mcState === 'bound',
     operatorUrl: namedWins,
-    // the mDNS path's own rule. F729: a connect in flight is left alone while it can still answer; a redial of a dead
+    // F729: a connect in flight is left alone while it can still answer; a redial of a dead
     // remembered address is not one (it sits in 'connecting' for 8 s of each pass, and the hits were dropped)
-    connect: (url, opts) => { if (mcState === 'open') return; if (mcState === 'connecting' && !(transport.silentMs >= SWEEP_REPLACE_SILENT_MS)) return; if (!autoJoinAllowed(url)) return; if (!transport || transport.url !== url) connectMc(url, opts); },
+    connect: (url, opts) => { if (dialMayAnswer()) return; if (!autoJoinAllowed(url)) return; if (!transport || transport.url !== url) connectMc(url, opts); },
     log, wsFactory,
     isOnline: () => !(typeof navigator !== 'undefined' && navigator.onLine === false),
     ...over,

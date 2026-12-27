@@ -128,11 +128,22 @@ test('mDNS does not replace an address the operator typed', async () => {
   bootOnDeadAddress();
   try {
     api.settings.mc_auto = false;
+    await advance(3500);
     api.joinFromMdns(LIVE);
     assert.equal(api.transport.url, DEAD);
     api.settings.mc_auto = true;
     api.joinFromMdns(LIVE);
     assert.equal(api.transport.url, LIVE, 'control: an automatic address gives way');
+  } finally { end(); }
+});
+
+test('mDNS does not cut a socket that is open and waiting for the welcome', async () => {
+  bootOnDeadAddress();
+  try {
+    sockets.at(-1).open();
+    await advance(3500);
+    api.joinFromMdns(LIVE);
+    assert.equal(api.transport.url, DEAD);
   } finally { end(); }
 });
 
