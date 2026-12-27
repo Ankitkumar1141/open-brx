@@ -559,8 +559,8 @@ function hillHost(e) {
     clockOffset: () => e.clockOffset(),
     get goLiveT() { return e.goLiveT; },   // F556 review: no anchor before go-live
     get _lanes() { return e._lanes; },
-    _ann: { push: item => e._ann.push(item), dead: () => e._ann.dead(),
-      get queue() { return e._ann.queue; }, audioBusy: now => e._ann.audioBusy(now) },
+    _ann: { push: item => e._ann.push(item), remove: item => e._ann.remove(item), dead: () => e._ann.dead(),
+      get queue() { return e._ann.queue; }, get current() { return e._ann.current; }, audioBusy: now => e._ann.audioBusy(now) },
     _gun: { outstanding: now => e._gun.outstanding(now), tagLast: (frame, item) => e._gun.tagLast(frame, item) },
     get _controlSite() { return e._controlSite; }, set _controlSite(value) { e._controlSite = value; },
     get hillCallout() { return e.hillCallout; }, set hillCallout(value) { e.hillCallout = value; },

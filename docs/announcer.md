@@ -287,6 +287,15 @@ replaced: "takes the lead" then "lost the lead" says only the second, and a newe
 When the state on air comes true again (on air "takes the lead", waiting "lost the lead", then "takes the lead" again),
 the new item is a duplicate and the waiting item is false: both are dropped.
 
+**Several hills (F730, field 2026-12-27).** A Bluetooth hill's lines have one key per hill (`hill:<id>`), so a newer line
+cuts only a line about the same hill, and the lines of two hills take turns. In Domination a hill line carries
+`waitMs` (`HILL_LINE_WAIT_MS`, 5 s, counted from the advert). It replaces the 3 s TTL, the late limit and the dead
+queue's 10 s, so a hill line that is older is dropped, dead or alive. "Hill Contested" in Domination waits until no "Hill Captured" or
+"Hill Lost" sounds or waits, then plays if the hill is still contested, also for a contest in the same advert as the capture. In KOTH it still cuts in, because there the contest stops the score.
+In Domination, two hills captured (or lost) within 1 s of each other (`HILL_LINE_PAIR_MS`) share one line: the line names no hill, so twice in
+a row sounds like a fault. News about one of the two leaves the shared line to the other. When both change again before it plays, it
+is not said. Domination plays no possession tick (Tony, 2026-12-27); King of the Hill keeps it.
+
 ## My death wins (the trade)
 
 **Tony**, 2026-09-25 (F149, F351, X4): "your death wins. delaying the death scream would be bad. while you are dead you

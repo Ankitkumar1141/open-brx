@@ -15,7 +15,7 @@ things on the field told them it did:
    stands on it (`app/src/utility.js:736-745`). Red on the screen reads as "red is scoring".
 2. **The possession tick.** The phone plays the `U100` tick while its own team owns a fresh, uncontested point
    (`spec/utility.md` §5d.5). Nothing gates the tick on a living owner being on the point. A teammate 20 m away
-   who hears the advert hears the tick, but the hill banks nothing.
+   who hears the advert hears the tick, but the hill banks nothing. (KOTH only since 2026-12-27: Domination has no tick.)
 3. **The scoring rule is presence-gated, and nothing says so.** A station banks hold time only while a living
    owner is counted alone on the point (F554, `app/src/control.js:200-207`; the Stick has the same rule in
    `hardware/m5sticks3/presence.h`). The mode brief says this in one sentence (`mcp/brx_mcp/mc/state.py:279`),
@@ -37,7 +37,7 @@ The rule: **a word or a colour that suggests scoring appears only when the hill 
 | Station screen, owned, owner on it, alone | owner colour, `RED` | owner colour, `RED · SCORING` | owner colour, `RED OWNS · SCORING` |
 | Station screen, owned, nobody on it | owner colour, `RED` | owner colour dimmed, `RED · NOT SCORING · STAND ON IT` | owner colour, `RED OWNS · SCORING` |
 | Station screen, contested | `CONTESTED` state | `CONTESTED · NOBODY SCORES` | `CONTESTED · RED STILL SCORING` |
-| Phone tick (`U100`) | owner, fresh, uncontested | only while the hill scores (needs advert byte 15, §3.3) | while my team owns any hill I hear |
+| Phone tick (`U100`) | owner, fresh, uncontested | only while the hill scores (needs advert byte 15, §3.3) | none: the phone plays no tick (Tony, 2026-12-27) |
 | HUD hill badge after a capture | `HILL CAPTURED` | `HILL CAPTURED` + `STAY ON IT TO SCORE` | `HILL A CAPTURED` + `SCORES UNTIL THEY TAKE IT` |
 | BRIEFING rule line | the mode brief | `STAND ON THE HILL TO SCORE` | `CAPTURE A HILL. IT SCORES FOR YOU UNTIL THEY TAKE IT.` |
 | Phone result, TEAMS tab chip | kills, large | hill time, large; `KILLS 14` small under it | points, large; `KILLS 14` small under it |
