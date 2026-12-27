@@ -36,7 +36,7 @@ test('F728: an Android-only plugin and a plain library need no entry', t => {
 test('F728: a replaced plugin passes only with its stand-in declared and listed', t => {
   const replaced = { old: 'stand-in' };
   assert.deepEqual(check(t, { old: ios, 'stand-in': ios }, ['stand-in'], replaced), []);
-  assert.equal(check(t, { old: ios, 'stand-in': ios }, [], replaced).length, 1);
+  assert.equal(check(t, { old: ios, 'stand-in': ios }, [], replaced).length, 2);   // its own line, and the replacement's
   assert.equal(check(t, { old: ios }, [], replaced).length, 1);
   assert.equal(check(t, { old: ios, 'stand-in': { android: {} } }, [], replaced).length, 1, 'a stand-in that lost capacitor.ios');
 });
