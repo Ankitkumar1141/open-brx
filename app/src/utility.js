@@ -435,7 +435,14 @@ function connectMc(rawUrl, { wsFactory, trusted = true, pub, secret } = {}) {
     // An automatically discovered endpoint becomes the remembered fallback only after MC proves itself
     // with a welcome. Until then another mDNS result may replace a stale or non-MC websocket.
     if (!trusted && transport && transport.state === 'bound') mcLink.bound(candidate, url, { trusted });
-  }).catch(e => log('MC connect: ' + (e && e.message || e), 'le'));
+  }).catch(e => {
+    const message = e && e.message || e;
+    log('MC connect: ' + message, 'le');
+    // F729: a discovered host that never welcomes us must not keep the dial for good. Go back to the remembered
+    // address; the sweep and mDNS stay on, so a live MC still takes over.
+    if (!trusted && transport === candidate && settings.mc_auto && settings.mc && settings.mc !== url
+        && /no welcome within/.test(String(message))) connectMc(settings.mc, { trusted: false });
+  });
 }
 // Utility mode is an explicit operator choice, so it may auto-join the MC service on this LAN. A utility
 // phone has no player takeover key and cannot silently change a player's binding; discovery therefore skips
@@ -463,12 +470,14 @@ function startUtilityDiscovery() {
   if (!isNative() || (mcUrl() && !settings.mc_auto)) return;
   startUtilityLanSweep();
   if (!plugins.zeroconf) return;
-  mcLink.watch(plugins.zeroconf, url => {
-      if (mcState === 'bound') return;
-      if (!autoJoinAllowed(url)) return;   // U-M2: in play, only the same MC
-      log(`MISSION CONTROL FOUND — CONNECTING ${url}`, 'lk');
-      if (!transport || transport.url !== url) connectMc(url, { trusted: false });
-    }, e => log('MC discovery: ' + (e && e.message || e)));
+  mcLink.watch(plugins.zeroconf, joinFromMdns, e => log('MC discovery: ' + (e && e.message || e)));
+}
+function joinFromMdns(url) {
+  if (mcState === 'bound') return;
+  if (mcUrl() && !settings.mc_auto) return;   // F729: the watch outlives a typed address, which still wins
+  if (!autoJoinAllowed(url)) return;   // U-M2: in play, only the same MC
+  log(`MISSION CONTROL FOUND — CONNECTING ${url}`, 'lk');
+  if (!transport || transport.url !== url) connectMc(url, { trusted: false });
 }
 // Bench 2026-09-24: mDNS alone never found an MC in WSL behind a Windows portproxy (its mDNS never reaches
 // the LAN); the player screen's sweep did. Same sweep here (transport/utility-join.js), same guard as above:
@@ -1389,7 +1398,7 @@ function wireExit() {
   if (DEMO) seedDemo();
   window.brxUtility = { diag: utilityDiag, settings, presence, point, pu, advert, startAdvert, stopAdvert, render, log: logLines, stationUuid, advertFields, encodeUuid, applyStationConfig, clearedByMc, connectMc, mcMessage: stageMcMessage, exitToHud, get transport() { return transport; },
     // test seam (app/test/utility-join-wiring): `startLanSweep(over)` spreads `over` into the sweep options unchecked
-    startLanSweep: startUtilityLanSweep, get sweeper() { return _sweeper; },
+    startLanSweep: startUtilityLanSweep, joinFromMdns, get sweeper() { return _sweeper; },
     // F365 / A67 test seams: the edit model, one on-station edit, the status body a heartbeat sends, the hold's need
     range, stationEdit, statusBody: utilityStatusBody, a58Locked, holdMs: () => rangeHoldMs(a58Locked()),
     // bench 11.4 test seams: the typed-address path, and what the RANGE hold does once held long enough

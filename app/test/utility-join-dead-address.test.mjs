@@ -102,6 +102,40 @@ test('two MCs: the hit just dialled is not swapped out before it can answer', as
   } finally { end(); }
 });
 
+test('a hit that never welcomes gives the dial back to the remembered address', async () => {
+  bootOnDeadAddress();
+  try {
+    sweepFinds(LIVE);
+    await advance(4500);
+    assert.equal(api.transport.url, LIVE, 'control: the hit took over');
+    api.sweeper.stop();
+    await advance(10500);                         // the welcome window of that dial runs out
+    assert.equal(api.transport.url, DEAD);
+  } finally { end(); }
+});
+
+test('a clock that steps back does not freeze the age of the dial', async () => {
+  bootOnDeadAddress();
+  try {
+    mock.timers.setTime(1000);
+    assert.equal(api.transport.silentMs, 0);
+    await advance(3500);
+    assert.ok(api.transport.silentMs >= 3000);
+  } finally { end(); }
+});
+
+test('mDNS does not replace an address the operator typed', async () => {
+  bootOnDeadAddress();
+  try {
+    api.settings.mc_auto = false;
+    api.joinFromMdns(LIVE);
+    assert.equal(api.transport.url, DEAD);
+    api.settings.mc_auto = true;
+    api.joinFromMdns(LIVE);
+    assert.equal(api.transport.url, LIVE, 'control: an automatic address gives way');
+  } finally { end(); }
+});
+
 test('an address the operator typed still wins', async () => {
   bootOnDeadAddress();
   try {
