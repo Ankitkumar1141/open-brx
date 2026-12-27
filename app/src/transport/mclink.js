@@ -114,7 +114,8 @@ export class McLink {
   watch(zeroconf, onFound, onError) {
     if (!zeroconf) return;
     try {
-      zeroconf.watch({ type: MC_MDNS_SERVICE, domain: 'local.' }, (/** @type {any} */ res) => {
+      zeroconf.watch({ type: MC_MDNS_SERVICE, domain: 'local.' }, (/** @type {any} */ res, /** @type {unknown} */ err) => {
+        if (err) { onError(err, 'watch'); return; }   // a native reject on a callback method arrives here, not below
         try { const url = discoveredUrl(res); if (url) onFound(url, discoveredStartedAt(res)); }
         catch (e) { onError(e, 'discovery'); }
       }).catch((/** @type {unknown} */ e) => onError(e, 'watch'));

@@ -231,7 +231,7 @@ test('F293 engine: headsetJoin is on the state, and joined clears the flap warni
   assert.equal(eng.state().headsetJoin, null);
   eng.setGunFlapping({ count: 3, next_retry_at: 5, quiet: true });
   eng.setHeadsetJoin({ state: 'joining', since: 10 });
-  assert.deepEqual(eng.state().headsetJoin, { state: 'joining', since: 10, answered: false });
+  assert.deepEqual(eng.state().headsetJoin, { state: 'joining', since: 10, answered: false, silent: 0 });
   eng.setHeadsetJoin({ state: 'joined', since: 20 });
   assert.equal(eng.state().gunFlapping, null);
 });
@@ -431,15 +431,108 @@ test('F694: a ? reply marks the joining reading as answered by the gun; a $VERSI
   }
 });
 
-test('F694: a timeout, then a ? reply in the same join cycle, tells the app the gun has now answered', async ctx => {
+// Bench 2026-12-27 (0.4.52): a freshly booted gun did not answer its first `$VERSION` either, so a silent reading is
+// not proof of a wedged gun. The count of silent readings tells the engine which of the two it may still be.
+test('F694: a timeout, then a ? reply in the same join cycle, tells the app each silent reading and then the answer', async ctx => {
   const settle = useSteppedClock(ctx);
   const r = hsRig(ctx);
   const up = r.link.connect('A', 'GUN-A-3D4F'); await settle(300); await up;
   r.reply = false;
-  r.cb(); await settle(8000);                        // the relink reaches the wedged gun: timeouts, joining, not answered
+  r.cb(); await settle(8000);                        // the relink: one silent reading, joining, not answered
   assert.equal(r.heads.at(-1).answered, false, 'control');
+  assert.equal(r.heads.at(-1).silent, 1);
+  await settle(17000);                               // the next try is silent too
+  assert.equal(r.heads.at(-1).silent, 2, 'the app heard the second silent reading although the state stayed joining');
   r.reply = true; r.headset = '?';                   // the player power-cycles within the cap: the gun now answers `?`
   await settle(20000);
   assert.equal(r.link.headsetJoin.state, 'joining');
   assert.equal(r.heads.at(-1).answered, true, 'the app heard the answer although the state stayed joining');
+});
+
+/** A live, locked engine wired to the link as app.js wires it; the recovery phase is what the HUD reads. */
+function lockedPhone(ctx) {
+  const settle = useSteppedClock(ctx);
+  const eng = new Engine({ writer: () => true, emit: () => {}, report: () => {}, now: () => Date.now(), synced: () => true, storage: null, log: () => {} });
+  const r = hsRig(ctx, { onHeadset: h => eng.setHeadsetJoin(h), onDrop: () => eng.onBleDropped(), unbounded: () => true,   // live, as app.js wires it
+    onUp: (advert, probe) => eng.onBleConnected(advert, probe),
+    onProbe: on => eng.setHeadsetProbing(on) });
+  const lock = async () => {
+    const up = r.link.connect('A', 'GUN-A-3D4F'); await settle(300); await up;
+    eng.phase = 'live'; eng.matchId = 'm1'; eng.bleUp = true; eng.gunLocked = { at: Date.now(), match_id: 'm1' };
+  };
+  return { r, eng, settle, lock, phase: () => eng._gunRecoveryPhase() };
+}
+
+test('F694 bench 2026-12-27: drop, silent first probe, 15 s wait, then joined reads rearming from the probe on', async ctx => {
+  const { r, eng, settle, lock, phase } = lockedPhone(ctx);
+  await lock();
+  assert.equal(phase(), 'power_cycle', 'control: a locked gun on a live link needs the power cycle');
+  r.reply = false;                                   // the gun is off, then boots
+  r.cb();                                            // gun link lost
+  assert.equal(phase(), 'power_cycle', 'not yet relinked and probed: YOUR GUN HAS STOPPED');
+  await settle(7000);                                // the first probe got no $VERSION reply
+  assert.equal(r.link.headsetJoin.answered, false, 'control: the gun has not answered');
+  assert.equal(phase(), 'rearming', 'YOUR GUN IS RESTARTING through the silent probe and its wait');
+  r.reply = true; await settle(5000);                // still inside the 15 s wait
+  assert.equal(phase(), 'rearming');
+  await settle(12000);                               // the second probe reads hds.59
+  assert.equal(eng.headsetJoin.state, 'joined');
+  assert.equal(eng.bleUp, true);
+  assert.equal(phase(), 'rearming', 'the link is up: the recovery head is owed');
+});
+
+test('F694: a wedged gun that stays silent on the second probe after the relink goes back to power_cycle', async ctx => {
+  const { r, settle, lock, phase } = lockedPhone(ctx);
+  await lock();
+  r.reply = false;
+  r.cb(); await settle(8000);
+  assert.equal(phase(), 'rearming', 'control: one silent probe may be a booting gun');
+  await settle(17000);                               // the second probe is silent too
+  assert.equal(phase(), 'power_cycle', 'KEEP POWER ON must not stay for a wedged gun');
+  const writes = r.writes.length;
+  for (let ms = 0; ms < 40000; ms += 500) {          // later probes run and must not flicker back
+    await settle(500, 10);
+    assert.equal(phase(), 'power_cycle', `${ms} ms into the later probes`);
+  }
+  assert.ok(r.writes.length > writes, 'control: more probes ran');
+});
+
+// Bench 2026-12-27: about 4 s pass from the relink to the first probe's verdict; on 2026-12-06 players force-closed the app there.
+test('F694: the card says restarting while the first probe after the relink still runs', async ctx => {
+  const { r, eng, settle, lock, phase } = lockedPhone(ctx);
+  await lock();
+  r.reply = false;
+  const writes = r.writes.filter(f => f === '$VERSION,*').length;
+  r.cb(); await settle(1000);
+  assert.ok(r.writes.filter(f => f === '$VERSION,*').length > writes, 'control: the probe is on the wire');
+  assert.equal(r.link.headsetJoin.silent, 0, 'control: no verdict yet');
+  assert.equal(eng.headsetJoin.state, 'joined', 'the headset state keeps its meaning');
+  assert.equal(phase(), 'rearming', 'while the probe runs');
+  r.link.disconnect(); await settle(5000, 10);
+  assert.equal(phase(), 'power_cycle', 'an abandoned probe is no evidence');
+});
+
+// Codex review 2026-12-27: the link's silent count restarts with the app and with RECONNECT NOW; the lock must remember.
+test('F694: two silent probes stay power_cycle after RECONNECT NOW', async ctx => {
+  const { r, eng, settle, lock, phase } = lockedPhone(ctx);
+  await lock();
+  r.reply = false;
+  r.cb(); await settle(25000);
+  assert.equal(phase(), 'power_cycle', 'control');
+  r.link.resetHeadset(); eng.setHeadsetJoin(r.link.headsetJoin);
+  for (let ms = 0; ms < 25000; ms += 500) { await settle(500, 10); assert.equal(phase(), 'power_cycle', `${ms} ms after the reset`); }
+});
+
+test('F694: a superseded connect attempt starts no probe report', async ctx => {
+  const settle = useSteppedClock(ctx);
+  const reports = [];
+  const r = hsRig(ctx, { onProbe: on => reports.push(on) });
+  let release;
+  const notify = r.link.ble.startNotifications;
+  r.link.ble.startNotifications = async (...a) => { await notify(...a); if (!release) await new Promise(res => { release = res; }); };
+  const old = r.link.connect('A', 'GUN-A-3D4F'); await settle(300);
+  const next = r.link.connect('A', 'GUN-A-3D4F'); await settle(400); await next;
+  const before = reports.length;
+  release(); await settle(400); await old;
+  assert.deepEqual(reports.slice(before), [], 'the old attempt must not leave the probe flag on');
 });
