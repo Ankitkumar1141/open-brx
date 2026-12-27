@@ -40,7 +40,7 @@ export const VIDEOS = {
       ['m2', 'One day you pull the trigger, and nothing happens.|^So where do you look?'],
       ['m3', "The answers are out there. They're just all over the place.|A PDF here, a video there, somebody's old post."],
       ['m4', 'So we put them in one manual.|How the gun works, how to play, and how to fix it.'],
-      ['m5', "And it has one rule: a fact has to be confirmed first.|We test it on a real gun, or find it in an official document,|or it's something owners already agree on."],
+      ['m5', "And it has one rule: a fact has to be confirmed first.|We test it on a real gun, or find it in an official BRX manual,|or it's something owners already agree on."],
       ['m6', "If we're not sure,|we leave it out.", { big: true }],
       ['m7', "So, back to that gun that won't fire.|You search for it, you work down the list,|and you get back to your game."],
       ['m8', "It's free, and anyone can read it.|And if you spot a mistake, you can help us fix it."],

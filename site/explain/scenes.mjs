@@ -125,7 +125,7 @@ export const SCENES = {
 
     // the rule: three facts, each with how it was confirmed
     const facts = [
-      ['Tested on a real gun', 0.42, 250], ['In an official document', 0.62, 430], ['Owners already agree on it', 0.85, 610],
+      ['Tested on a real gun', 0.42, 250], ['In an official BRX manual', 0.62, 430], ['Owners already agree on it', 0.85, 610],
     ];
     for (const [text, part, y] of facts) {
       add(text, { cls: 'card', w: 860, x: 1010, y, style: 'font-size:46px' }).show(at('m5', part), 0.2).hide(at('m6') - 0.2);
