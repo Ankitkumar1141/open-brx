@@ -43,6 +43,10 @@ test('every reachable app production package is in the generated notice', () => 
     assert.ok(output.includes(`${pkg.name} ${version}\nLicence:`), key);
   }
   assert.doesNotMatch(output, /@capacitor\/cli 8/);
+  // OFL: each font the app ships carries its own copyright line.
+  assert.match(output, /chakra-petch-700-latin\.woff2/);
+  assert.match(output, /Copyright 2018 The Chakra Petch Project Authors/);
+  assert.match(output, /Copyright 2016 The Saira Project Authors/);
   assert.match(output, /org\.jmdns:jmdns:[\d.]+\nLicence: Apache-2\.0/);
   assert.throws(() => nativeNotice('com.example:new-library:1.0'), /has no row in NATIVE/);
 });

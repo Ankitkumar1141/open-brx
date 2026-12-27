@@ -10,6 +10,7 @@ import { BrxLink, framesAfter } from './brxlink.js';
 import { GunPicker, ScanPacer, PAINT_MS, COALESCE_MS, PICKER_SCAN_MS, isHeadset } from './gunpicker.js';   // F258: the gun picker's ranked, stable, coalesced list
 import { Transport, PRIOR_UTILITY_KEY, ROLE_KEY, clearConsumedPriorUtilityHandoff, holdsTrustKey, priorUtilityReconnectUrl, debounceBound } from './transport/transport.js';
 import { offerText, hostOf, urlKey } from './transport/autojoin.js';   // A60: join with no tap where it is safe
+import { bootSplash } from './hud/splash.js';
 import { Hud } from './hud/hud.js';
 import { syncUrgent, syncTrack } from './hud/synctrack.js';                   // F595: the transport is urgent from the end until the result, bounded
 import { parseMcJoin, normaliseMcUrl, mcDialTarget, MC_URL_KEY, kickHeld } from './mcurl.js';
@@ -1099,6 +1100,12 @@ async function sweepForMc() {
   const params0 = new URLSearchParams(location.search);
   if (params0.has('melee_beep')) engine.setMeleeNotReady(params0.get('melee_beep'));   // F665: `?melee_beep=U55` picks another sound, `?melee_beep=` turns it off (N92 is the default)
   if (settings.role === 'utility' && !params0.has('demo') && !params0.has('gun') && !params0.has('hud')) { location.replace('utility.html'); return; }
+  if (params0.has('splash') || (!engine.gun && !engine.start && !params0.has('demo') && !params0.has('gun') && !params0.has('hud'))) {
+    // Nothing else asks for a first render before the 250 ms interval, and the splash waits for the wordmark. Rendered
+    // directly, not through renderNow(): that reads the scan as stopped, and the picker has not started yet.
+    if (!params0.has('demo')) hud.render(engine.state());
+    bootSplash(document.getElementById('frame')).catch(e => log('splash: ' + (e && e.message || e), 'li'));
+  }
   // 7 taps on the stage within 3 s, the LAST one HELD 1.5 s, while nothing is connected → utility mode
   // (a hidden door until the HUD grows a button). T2-B item 3: taps alone used to fire on an idle-stage
   // jostle (phone face-down in a bag/pocket can deliver several brief contacts); requiring a deliberate

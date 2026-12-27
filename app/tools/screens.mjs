@@ -7415,6 +7415,127 @@ for (const view of VIEWS) await step(`${view.name} F666 domination row: absent o
   must(!r.has, 'a Domination row in a TDM match');
 });
 
+// The cold-start splash (hud/splash.js). `__splash` counts the covers the page ever added, `__played` the animations that
+// started (the `splashing` class). `__covered` is whether the cover was up when the start screen first reached the page.
+// With `hold`, the observer pauses the animations as they start, so a step reads them at rest and then finishes them.
+// `patient` stretches the splash's 400 ms wait, so a step that expects the animation does not race a loaded machine.
+// `__first` is the start screen as it first reached the page.
+const splashPage = async (query, { hold = false, patient = true, reducedMotion, init } = {}) => {
+  const view = VIEWS[0];
+  const pg = await b.newPage({ viewport: { width: view.width, height: view.height }, reducedMotion });
+  await pg.addInitScript(({ hold, patient }) => {
+    window.__splash = 0; window.__played = 0; window.__covered = null; window.__first = null;
+    // A held splash must not be removed by its own backstop timer (SPLASH_MS + 500) while the step reads it.
+    const timer = window.setTimeout.bind(window);
+    window.setTimeout = (fn, ms, ...rest) => hold && ms === 1320 ? 0 : timer(fn, patient && ms === 400 ? 5000 : ms, ...rest);
+    let playing = false;
+    new MutationObserver(recs => {
+      if (recs.some(r => [...r.addedNodes].some(n => n.id === 'splash'))) window.__splash++;
+      if (window.__covered === null && document.querySelector('.idle .wm')) {
+        window.__covered = !!document.getElementById('splash');
+        const sc = document.querySelector('.idle .sc'), none = document.querySelector('.idle .nonefound');
+        window.__first = { scanning: !!sc && !sc.hidden, list: none && none.textContent, note: (document.querySelector('.idle .note') || {}).textContent || '' };
+      }
+      const now = !!document.querySelector('#frame.splashing');
+      if (now && !playing) { window.__played++; if (hold) document.getAnimations().forEach(a => a.pause()); }
+      playing = now;
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  }, { hold, patient });
+  if (init) await pg.addInitScript(init);
+  await pg.goto(`http://127.0.0.1:${PORT}/${query}`);
+  return pg;
+};
+// The splash waits for the wordmark and its font, then starts. Once both are here, two frames later it has started or never will.
+const splashDecided = async pg => {
+  await pg.waitForFunction(() => window.brx && document.querySelector('#hud > *'), null, { timeout: 10000 });
+  await pg.evaluate(async () => {
+    await document.fonts.load("italic 700 58px 'Saira Condensed'");
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+  });
+};
+const splashState = pg => pg.evaluate(() => {
+  const wm = document.querySelector('.idle .wm');
+  return { added: window.__splash, played: window.__played, up: document.querySelectorAll('#splash').length,
+    splashing: document.getElementById('frame').classList.contains('splashing'), wm: wm && getComputedStyle(wm).visibility };
+});
+const finishSplash = pg => pg.evaluate(() => document.getAnimations().filter(a => a.playState === 'paused').forEach(a => a.finish()));
+await step('splash: a cold start on the start screen plays it once, then removes itself and the splashing class', async () => {
+  // No 250 ms tick: the boot itself must render the start screen for the splash to land on.
+  const pg = await splashPage('', { init: () => { const every = window.setInterval.bind(window); window.setInterval = (fn, ms, ...rest) => ms === 250 ? 0 : every(fn, ms, ...rest); } });
+  await until(pg, () => window.__played === 1, null, 10000);
+  await until(pg, () => !document.getElementById('splash'), null, 10000);
+  const r = await splashState(pg), { covered, first } = await pg.evaluate(() => ({ covered: window.__covered, first: window.__first })); await pg.close();
+  must(first && first.scanning && first.list === 'Scanning…' && !first.note, 'the first render says something false: ' + JSON.stringify(first));
+  must(covered === true, 'the start screen could paint before the black cover');
+  must(r.added === 1 && r.played === 1 && r.up === 0 && !r.splashing && r.wm === 'visible', JSON.stringify(r));
+});
+await step('splash: it never takes a tap, and a re-render of the start screen never shows two wordmarks', async () => {
+  const pg = await splashPage('?demo&stage=idle&splash', { hold: true });
+  await until(pg, () => window.__played === 1, null, 10000);
+  const r = await pg.evaluate(() => {
+    const takers = [...document.querySelectorAll('#splash, #splash *')].filter(e => getComputedStyle(e).pointerEvents !== 'none').map(e => e.tagName);
+    const old = document.querySelector('.idle .wm'), hud = window.brx.hud;
+    hud.sig = null; hud.render(hud._lastSt);
+    const wm = document.querySelector('.idle .wm');
+    const btn = document.querySelector('[data-act="onSetGun"]'), q = btn.getBoundingClientRect();
+    const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+    return { takers, rerendered: wm !== old, wm: getComputedStyle(wm).visibility, tap: btn.contains(hit) };
+  });
+  must(!r.takers.length && r.tap, 'the splash takes a tap: ' + JSON.stringify(r));
+  must(r.rerendered && r.wm === 'hidden', 'two wordmarks during the splash: ' + JSON.stringify(r));
+  await finishSplash(pg);
+  await until(pg, () => !document.getElementById('splash'));
+  const after = await splashState(pg); await pg.close();
+  must(after.up === 0 && !after.splashing && after.wm === 'visible', JSON.stringify(after));
+});
+for (const [what, query, opts] of [
+  ['under prefers-reduced-motion', '', { reducedMotion: 'reduce' }],
+  ['in ?demo without ?splash', '?demo&stage=idle', {}],
+]) await step(`splash: it does not play ${what}`, async () => {
+  const pg = await splashPage(query, opts); await splashDecided(pg);
+  const r = await splashState(pg); await pg.close();
+  must(r.added === 0 && !r.splashing, JSON.stringify(r));
+});
+await step('splash: at night the slash is drawn in the number colour, on the start screen and in the splash', async () => {
+  const pg = await splashPage('?demo&stage=idle&splash&night', { hold: true });
+  await until(pg, () => window.__played === 1, null, 10000);
+  const r = await pg.evaluate(() => {
+    const c = s => getComputedStyle(document.querySelector(s)).color;
+    return { env: document.getElementById('frame').dataset.env, num: c('.idle .wm'), idle: c('.idle .wm b'), splash: c('#splash .mark b'),
+      lit: getComputedStyle(document.querySelector('#splash .lit')).display };
+  });
+  await pg.close();
+  must(r.env === 'night' && r.idle === r.num && r.splash === r.num && r.lit === 'none', JSON.stringify(r));
+});
+for (const [what, init, played] of [
+  ['an animate() that throws', () => { const a = Element.prototype.animate; Element.prototype.animate = function (...x) { if (this.closest('#splash')) { window.__threw = true; throw new Error('no animate'); } return a.apply(this, x); }; }, 0],
+  ['an animation that never reports its end', () => { Object.defineProperty(Animation.prototype, 'finished', { get: () => new Promise(() => {}) }); }, 1],
+  ['a font that never loads', () => { const load = FontFaceSet.prototype.load; FontFaceSet.prototype.load = function (f, ...x) { return f.includes('58px') ? new Promise(() => {}) : load.call(this, f, ...x); }; }, 0],
+]) await step(`splash: ${what} leaves no cover over the start screen`, async () => {
+  const pg = await splashPage('?demo&stage=idle&splash', { init, patient: !what.startsWith('a font') });
+  await until(pg, () => window.__splash === 1, null, 10000);
+  await until(pg, () => !document.getElementById('splash') && document.querySelector('.idle .wm'), null, 6000);
+  const r = await splashState(pg), threw = await pg.evaluate(() => !!window.__threw); await pg.close();
+  must(threw === what.startsWith('an animate()'), `the animate() stub ran: ${threw}`);
+  must(r.added === 1 && r.played === played && r.up === 0 && !r.splashing && r.wm === 'visible', JSON.stringify(r));
+});
+await step('splash: it does not play over a match in progress with no remembered gun', async () => {
+  const pg = await splashPage(''); await splashDecided(pg);
+  await pg.evaluate(() => { const e = window.brx.engine; e.gun = null; e.start = { match_id: 'm1', go_live_t: e.now(), config_id: 'c1', seq: 1, countdown_s: 3 }; e._save(); });
+  await pg.reload(); await splashDecided(pg);
+  const r = await splashState(pg), m = await pg.evaluate(() => ({ gun: window.brx.engine.gun, start: window.brx.engine.start && window.brx.engine.start.match_id })); await pg.close();
+  must(!m.gun && m.start === 'm1', 'setup: the match was not restored: ' + JSON.stringify(m));
+  must(r.added === 0 && !r.splashing, JSON.stringify(r));
+});
+await step('splash: it does not play when the phone has a remembered gun', async () => {
+  const pg = await splashPage(''); await splashDecided(pg);
+  await pg.evaluate(() => { window.brx.engine.gun = { name: 'R0TEST', tail: 'BEEF' }; window.brx.engine._save(); });
+  await pg.reload(); await splashDecided(pg);
+  const r = await splashState(pg), gun = await pg.evaluate(() => window.brx.engine.gun && window.brx.engine.gun.name); await pg.close();
+  must(gun === 'R0TEST', 'setup: the gun was not remembered: ' + gun);
+  must(r.added === 0 && !r.splashing, JSON.stringify(r));
+});
+
 if (SHARD) fs.writeFileSync(path.join(CLAIM_DIR, `walk-${SHARD[0]}.json`), JSON.stringify({ stepCount: stepIdx, namesHash: namesHash(walkedNames) }));
 if (EXPECT_STEPS !== null && pass + fail !== EXPECT_STEPS) {
   errs.push(`selected ${pass + fail} steps, expected ${EXPECT_STEPS}`); fail++;
