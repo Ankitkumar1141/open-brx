@@ -123,7 +123,7 @@ Everything a player carries. The tagger and headset are stock Battle Company BRX
 
 ### Everything known about the BRX. One place.
 
-Hardware, operation, gameplay, sound, repairs and the full developer protocol, gathered from Battle Company's documents, the community and the bench, and written once. Searchable, including by command.
+Hardware, operation, gameplay, sound, repairs and the full developer protocol, gathered from the official BRX manual, the community and our own bench tests, and written once. Searchable, including by command.
 
 ```data
 manual

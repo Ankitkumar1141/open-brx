@@ -170,7 +170,7 @@ headset at 3 m gives no `$HIR`.
 second press sends nothing (the app log says "EMP not thrown: recharging") and the third throws. **Control:** the
 HUD chip counts the seconds down (SEC) and lights with a full ring when the third press is allowed.
 
-**P2.10. A yellow thrower (5 min).** Repeat P2.6 and P2.7 with the thrower on team 2, yellow, the team BC's sheet says
+**P2.10. A yellow thrower (5 min).** Repeat P2.6 and P2.7 with the thrower on team 2, yellow, the team the command sheet says
 every gun accepts. **Pass:** the enemy victim is stunned and a yellow teammate is not. **Read:** whether field 4 = 2
 lets the word through to the yellow teammate's gun; if it does, only the phone keeps the teammate unjammed.
 

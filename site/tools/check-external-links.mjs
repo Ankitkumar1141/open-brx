@@ -1,4 +1,4 @@
-// The official documents the site says it links are reachable: every external URL in docs/manual and docs/platform,
+// The official manuals the site says it links are reachable: every external URL in docs/manual and docs/platform,
 // plus every external href in the built pages (the footer link lives in a template, not in a manual file).
 //
 // This used to be spec 2b in site/test/site.spec.mjs, inside the gate. It depends on other hosts being up and fast,
