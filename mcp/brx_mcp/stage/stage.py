@@ -5352,9 +5352,9 @@ class GunStage:
 
     def _hill_shares_line(self, line: dict) -> bool:
         """hill.js `_sharesLine` (F730): a change of the same kind on another hill within HILL_LINE_PAIR_S shares the last line
-        while that line waits, sounds or has played whole. News about one of its hills does not cut or replace it."""
+        while that line waits, sounds or has played whole (Domination only). News about one of its hills does not cut or replace it."""
         last, site = self._hill_last_line.get(line["kind"]), line["sites"][0]
-        if (not last or last["sites"] == [None] or site in last["sites"] or abs(line["at"] - last["at"]) > HILL_LINE_PAIR_S
+        if (not last or not self._hill_ownership_scored() or last["sites"] == [None] or site in last["sites"] or abs(line["at"] - last["at"]) > HILL_LINE_PAIR_S
                 or not (last["said"] or any(w is last for w in self._hill_waiting))):
             return False
         last["sites"].append(site)

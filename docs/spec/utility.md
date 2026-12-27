@@ -633,7 +633,7 @@ when the build completes. Two teams, two moments, one scale.
 (`hill.js` `_siteEdge`), so a capture or a loss is said for the hill that changed. A first hearing, or one after 4 s
 out of earshot, is adopted silently. The phone's own closed scan (F537, about 5 s) is not out of earshot: a change heard
 when the scan reopens is said. "Hill Contested" still reads the one hill the phone follows.
-Two hills that change the same way within 1 s (`HILL_LINE_PAIR_MS`) share one line, because the line names no hill.
+In Domination, two hills that change the same way within 1 s (`HILL_LINE_PAIR_MS`) share one line, because the line names no hill.
 
 **Domination has no possession tick (Tony, 2026-12-27).** King of the Hill keeps it. The score never reads the tick: the
 stations bank `own_ms` and the phones send `own_change` with no sound.

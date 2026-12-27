@@ -1461,11 +1461,17 @@ test('F730 (field 2026-12-27, second match): two captures 0.25 s apart are one l
   const k = domField([1, 4, 5]); k.sites[1].rssi = -50; k.step(3000);
   Object.assign(k.sites[1], OURS); k.step(250); k.h.frame('$HP,0,0,0,*'); Object.assign(k.sites[4], OURS); k.step(9000);
   assert.deepEqual(k.lines().filter(x => x !== 'STOP'), ['captured', 'captured'], 'cut by the scream, then said whole for both');
-  // A line that was cut is not shared. KOTH, where Hill Contested cuts Hill Captured; hill 4 is taken in the same second.
+  // CONTROL: KOTH does not pair. Hill Contested cuts Hill Captured on the same hill at once, and hill 4 has its own line.
   const c = domField([1, 4, 5], { mode: 'koth' }); c.sites[1].rssi = -50; c.step(3000);
   Object.assign(c.sites[1], OURS); c.step(250); c.sites[1].state = HELD | CONTESTED; c.step(250);
   Object.assign(c.sites[4], OURS); c.step(8000);
   assert.deepEqual(c.lines(), ['captured', 'STOP', 'contested', 'captured'], 'hill 4 has its own line');
+  // A silent line (a kill streak was on) is not shared: hill 4 is said.
+  const m = domField([1, 4, 5]); m.sites[1].rssi = -50; m.step(3000);
+  const streak = m.h.eng._ann.streak; m.h.eng._ann.streak = () => true;
+  Object.assign(m.sites[1], OURS); m.step(250); m.h.eng._ann.streak = streak;
+  assert.deepEqual(m.lines(), [], 'setup: hill 1 was silent'); Object.assign(m.sites[4], OURS); m.step(8000);
+  assert.deepEqual(m.lines(), ['captured']);
 });
 
 test('F730: the second match (e73f828179), as each phone heard it: every change of ours is said, and no tick plays', () => {

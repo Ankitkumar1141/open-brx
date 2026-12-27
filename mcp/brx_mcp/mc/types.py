@@ -2773,8 +2773,8 @@ HILL_CALLOUT_MIN_MS = 3000
 # each other. In Domination one that has waited longer than this since its hill changed hands is dropped, dead or
 # alive: late news about a hill sounds random. Two full lines (1.9-3.0 s each) fit in it.
 HILL_LINE_WAIT_MS = 5000
-# F730 (second match, 2026-12-27: two hills captured 0.2 s apart): the lines name no hill, so two owner changes of one kind
-# heard this close together share one line. Said twice in a row, the line sounds like a fault.
+# F730 (second match, 2026-12-27: two hills captured 0.2 s apart): the lines name no hill, so in Domination two owner
+# changes of one kind heard this close together share one line. Said twice in a row, the line sounds like a fault.
 HILL_LINE_PAIR_MS = 1000
 
 # D: while OUR point is draining, the possession tick doubles. That is the "you are losing this, get help"

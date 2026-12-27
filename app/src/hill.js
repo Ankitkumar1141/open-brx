@@ -210,13 +210,13 @@ export class HillListener {
   }
   /** F730 (field 2026-12-27, second match): two hills captured 0.2 s apart. The line names no hill, so a change of the same
    *  kind on ANOTHER hill, heard within HILL_LINE_PAIR_MS of the last one, shares its line while that line waits, sounds or
-   *  has played whole. The key then names both hills (`hill:1+4`), so news about one of them does not cut or replace it. */
+   *  has played whole. Domination only: in KOTH each hill keeps its own line, so Hill Contested still cuts in. The key then names both hills (`hill:1+4`), so news about one of them does not cut or replace it. */
   _sharesLine(kind, why, site, since) {
     const l = this._lastLine[kind];
-    if (!l || Math.abs(this._raw(since) - l.heard) > HILL_LINE_PAIR_MS) return false;
+    if (!l || !this.ownershipScored() || Math.abs(this._raw(since) - l.heard) > HILL_LINE_PAIR_MS) return false;
     const live = this._hillLines().find(i => i.lineId === l.item.lineId);   // `_cutOnAir` puts a copy back in the queue
     const it = live || l.item;
-    if (it.sites.includes(site) || (!live && (l.item.startedAt == null || l.item.cut))) return false;   // dropped or cut: this change needs its own line
+    if (it.muted || it.sites.includes(site) || (!live && (l.item.startedAt == null || l.item.cut))) return false;   // silent (a kill streak), dropped or cut: this change needs its own line
     const old = this.host._ann.queue.find(i => i.key === `hill:${site}`);
     if (old) this.host._ann.remove(old);   // the older news about this hill that still waits is false now
     this.host.log(`hill ${kind}: one line for two hills (control points ${it.sites.join(', ')} and ${site}): ${why}`, 'li');
