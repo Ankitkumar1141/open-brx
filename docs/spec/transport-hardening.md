@@ -207,7 +207,7 @@ Built in F272, in three parts:
    existing reconnect and head re-write (`node.md` §3.10).
    **F731, the fast form at a spawn.** A healthy gun answers `$SPAWN` within 213 ms (291 field spawns and respawns).
    So when the link reports the spawn or respawn burst delivered and no frame comes for 1 s (`SPAWN_NET_MS`), the
-   node sends one `$LIFE` read; with no frame for 1 s more it raises the same lock, about 2 s after `$SPAWN`. A read
+   node sends a `$LIFE` read and 0.5 s later a second one; with no frame 1 s after the first it raises the same lock, about 2 s after `$SPAWN`. A read
    that the plugin confirmed late does not count (the gun's answers come on the same channel), and after three such
    reads the 8 s clock decides alone. After a webview freeze or a clock step only a new read counts. An answer that comes after the
    verdict, on a link that did not drop, clears the lock.

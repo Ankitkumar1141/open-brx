@@ -258,13 +258,17 @@ export const GUN_PROBE_GAP_MS = 3000;
 export const GUN_PROBE_REPLY_MS = 1000;
 /** F731 (field 2026-12-06): a gun that hangs in the countdown never answers `$SPAWN`, and F272 needs about 12 s to say so.
  *  A healthy gun answers in 213 ms at most (291 field spawns and respawns). So with no frame SPAWN_NET_MS after a delivered
- *  `$SPAWN`, one `$LIFE` read goes out, and with no frame GUN_PROBE_REPLY_MS after that the same F272 lock is raised. A read
- *  the link did not confirm on time is asked again, SPAWN_NET_PROBES in all; then F272 decides alone. */
+ *  `$SPAWN`, a `$LIFE` read goes out and SPAWN_NET_GAP_MS later a second one (a write without response can be lost on the
+ *  air). With no frame GUN_PROBE_REPLY_MS after the first, the same F272 lock is raised. A read the link did not confirm on
+ *  time is asked again; after SPAWN_NET_PROBES reads with no verdict F272 decides alone. */
 export const SPAWN_NET_MS = 1000;
+export const SPAWN_NET_GAP_MS = 500;
 export const SPAWN_NET_PROBES = 3;
 /** F731: a gap between two ticks (250 ms apart) past this means the webview froze or the clock stepped, so the gun's answer
  *  can still wait behind this tick. The read in flight proves nothing, and a new one is asked. */
 const SPAWN_NET_TICK_GAP_MS = 750;
+/** F731: an MC clock-offset change past this voids the read in flight. Smaller sync corrections do not matter here. */
+const SPAWN_NET_CLOCK_STEP_MS = 100;
 export const GUN_RECOVERY_RETRY_MS = 1000;
 export const GUN_RECOVERY_MAX_WRITES = 3;
 /** F264 ⚠ A HAZARD WITH A NAME, AND THIS IS THE ONLY READING OF IT. `PROBE_LIFE` and every shield-regen grant are
@@ -769,7 +773,7 @@ export const PERSIST_TRANSIENT = Object.freeze({
   // probes, cures and checks in flight: a pending write is not evidence after a restart
   _queryAt: 'probe in flight', _probeSeen: 'probe in flight', _probeSeq: 'probe sequence', _magQuery: 'one magazine query in flight', _lifeAskAt: 'when the last $LIFE probe went out (its $HP token stays open past a later $QUERY start)', _operatorResyncPending: 'F287: the operator can resend',
   _cure: 'cure in flight', _cureLife: 'cure bound per life (life numbers restart)', _cureAt: 'cure cooldown: a restart allows one more cure', _pollAt: 'heartbeat poll clock',
-  _probedLife: 'spawn read-back per life', cure: 'the cure verdict, re-earned', _gunProbe: 'F272: deliberately ephemeral', _gunProbeSeq: 'F272 probe sequence', _spawnNet: 'F731: a spawn is judged only by the app that wrote it', _lockTickAt: 'F731 tick clock',
+  _probedLife: 'spawn read-back per life', cure: 'the cure verdict, re-earned', _gunProbe: 'F272: deliberately ephemeral', _gunProbeSeq: 'F272 probe sequence', _spawnNet: 'F731: a spawn is judged only by the app that wrote it', _lockTickAt: 'F731 tick clock', _lockTickOffset: 'F731 tick clock',
   _gunProbeRetryAt: 'F272 probe clock', _gunLifeAt: 'F272 probe clock', _gunRecovery: 'F272 recovery in flight (`gunLocked` persists)', _gunRecoverySeq: 'F272 sequence',
   resync: '§3.10 state machine: the relink runs its own', _resyncRevive: 'a resync re-arm in flight',
   _spawnCheck: 'F416 check in flight', _quietFrom: 'F416 radio-quiet window', _quietUntil: 'F416 radio-quiet window', _quietOpen: 'F416 radio-quiet window',
@@ -1053,9 +1057,9 @@ export class Engine {
     // LIVE relink must take the destructive recovery path rather than the ordinary keep-pools reconcile.
     this._gunProbe = null; this._gunProbeSeq = 0; this._gunProbeRetryAt = 0; this._gunLifeAt = 0;
     this._gunRecovery = null; this._gunRecoverySeq = 0; this.gunLocked = null;
-    /** F731: a delivered `$SPAWN` that has no answer yet. @type {{ life: number, at: number, asks: number } | null} */
+    /** F731: a delivered `$SPAWN` that has no answer yet. `firstAt`: the first silent read. @type {{ life: number, at: number, asks: number, firstAt: number | null } | null} */
     this._spawnNet = null;
-    this._lockTickAt = 0;
+    this._lockTickAt = 0; this._lockTickOffset = 0;
     // Per-instance so the bench harness / a future remote flag can turn it on without editing the
     // module, and so the B4 tests exercise the mechanism while the field ships with it off (F163).
     this.linkWatchdog = LINK_WATCHDOG_ENABLED;
@@ -4456,7 +4460,7 @@ export class Engine {
     if (!frames.some(f => typeof f === 'string' && f.startsWith('$SPAWN,'))) return;   // F416 can repair the weapon controls alone
     if (this.lastGunFrameAt && this.lastGunFrameAt >= from) return;
     this._gunProbe = null; this._gunProbeRetryAt = 0;   // a read of the life before is no evidence about this one
-    this._spawnNet = { life, at: this.now(), asks: 0 };
+    this._spawnNet = { life, at: this.now(), asks: 0, firstAt: null };
   }
   /** F731: the gun answered after the spawn verdict, on the link that never dropped: it was late, not hung. */
   _spawnLockLate() {
@@ -4467,11 +4471,15 @@ export class Engine {
   }
 
   _gunLockTick(now) {
-    const gap = this._lockTickAt ? now - this._lockTickAt : 0; this._lockTickAt = now;
+    const offset = this.clockOffset() || 0, step = this._lockTickAt ? offset - this._lockTickOffset : 0;
+    const gap = this._lockTickAt ? now - this._lockTickAt - step : 0;   // real time since the last tick
+    this._lockTickAt = now; this._lockTickOffset = offset;
     if (this.gunLocked) return;
-    if (gap < 0 || gap > SPAWN_NET_TICK_GAP_MS) {   // F731: only a read asked and confirmed after the jump can say anything
+    if (gap < 0 || gap > SPAWN_NET_TICK_GAP_MS || Math.abs(step) > SPAWN_NET_CLOCK_STEP_MS) {   // F731: only a read asked and confirmed after the jump can say anything
       if (this._gunProbe && this._gunProbe.spawn && !this._gunProbe.writing) this._gunProbe = null;
-      if (this._spawnNet) { this._spawnNet.at = Math.min(this._spawnNet.at, now); this._gunProbeRetryAt = Math.min(this._gunProbeRetryAt, now + GUN_RECOVERY_RETRY_MS); }
+      if (this._spawnNet) { this._spawnNet.at = Math.min(this._spawnNet.at, now); this._spawnNet.firstAt = null; this._gunProbeRetryAt = Math.min(this._gunProbeRetryAt, now + GUN_RECOVERY_RETRY_MS); }
+      // a step back must not leave F272's silence clock in the future
+      this.lastGunFrameAt = Math.min(this.lastGunFrameAt || 0, now); this._gunLifeAt = Math.min(this._gunLifeAt || 0, now);
     }
     if (this.phase !== 'live' || !this.spawned || !this.alive || !this.bleUp || this.rc.infersNothing || this.resync || this.tutorial || this._cure || this._operatorResyncPending) {
       this._gunProbe = null; return;
@@ -4488,15 +4496,21 @@ export class Engine {
       return;
     }
     if (p.writing) return;
-    if (p.n === 1) {
+    if (p.spawn) {
+      const net = this._spawnNet;
+      if (!net) { this._gunProbe = null; return; }
+      if (now - p.sentAt < SPAWN_NET_GAP_MS) return;
+      if (net.firstAt == null) { net.firstAt = p.sentAt; this._sendGunProbe(2, now, net); return; }
+      if (now - net.firstAt < GUN_PROBE_REPLY_MS) return;
+    } else if (p.n === 1) {
       if (now - p.sentAt >= GUN_PROBE_GAP_MS) this._sendGunProbe(2, now);
       return;
     }
-    if (now - p.sentAt < GUN_PROBE_REPLY_MS) return;
+    if (!p.spawn && now - p.sentAt < GUN_PROBE_REPLY_MS) return;
     this._gunProbe = null; this._spawnNet = null;
     this.gunLocked = { at: now, match_id: this.matchId, ...(p.spawn ? { spawn: true } : {}) };
     this.moment = { kind: 'gun_locked', at: now };
-    this.log(p.spawn ? '*** gun locked: no answer to $SPAWN or to the LIFE read after it — player must power-cycle ***'
+    this.log(p.spawn ? '*** gun locked: no answer to $SPAWN or to the two LIFE reads after it — player must power-cycle ***'
       : '*** gun locked: two all-zero LIFE probes went unanswered — player must power-cycle ***', 'le');
     if (this.onGunLock) { try { this.onGunLock(this.gunLocked); } catch (_) { /* evidence is best-effort, never the verdict's problem */ } }   // F695
     this._changed();

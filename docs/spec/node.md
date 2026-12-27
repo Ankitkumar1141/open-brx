@@ -826,7 +826,7 @@ The panel is diagnostic-only — it must not be a path to arm/fire the gun in a 
   frames in/out, connect/disconnect + reason codes, state transitions, emitted Events, config/bundle applied,
   resync/reconcile actions, panic.
 - **Offer to MC:** on connect (or when MC asks) the node sends `log_offer{node_id, bytes, lines}`; MC replies
-  `pull_log{reason?}` (A25: gated on the node — never while ARMED/LIVE or with unacked facts, §3.14); the node uploads the buffer as **`log_data{seq, chunk, last}`** messages, chunks **≤ 48 KB**
+  `pull_log{reason?}` (A25: gated on the node — never while ARMED/LIVE or with unacked facts; the one exception is F731, LIVE while the node reports `gun_locked`, §3.14); the node uploads the buffer as **`log_data{seq, chunk, last}`** messages, chunks **≤ 48 KB**
   (under the 64 KB envelope cap).
 - **Share out:** a **Share** button in diagnostics uses the native share sheet to export the log as a text
   file — `brx-node-<gun_tail>-<ts>.log`.
