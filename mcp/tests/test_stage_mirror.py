@@ -523,9 +523,26 @@ def test_f730_a_domination_line_behind_the_scream_goes_stale_and_two_points_take
         assert audio(mgr, n) == [CAPTURED]
         await ticks(st, clock, 3.0)
         assert audio(mgr, n) == [CAPTURED], "two points within HILL_LINE_PAIR_S share one line, and Domination has no tick"
-        st._hill_last_line = {"hill_captured": {"site": 2, "heard": clock.t, "wait": None}}
-        st._hill_say("hill_lost", "t", 2)
-        assert "hill_captured" not in st._hill_last_line, "a line that was cut is not shared (hill.js `_lastLine`)"
+        # Two pairs behind the scream: each is said. A pair that is lost again before its line plays is not said.
+        n = mark(mgr)
+        st._hill_scream_until = clock.t + 2.0
+        for i in (4, 5):
+            st._hill_say("hill_captured", "t", i)
+        clock.t += S.HILL_LINE_PAIR_S + 0.1
+        for i in (6, 7):
+            st._hill_say("hill_captured", "t", i)
+        assert [w["sites"] for w in st._hill_waiting] == [[4, 5], [6, 7]]
+        for i in (4, 5):
+            st._hill_say("hill_lost", "t", i)
+        assert [(w["kind"], w["sites"]) for w in st._hill_waiting] == [("hill_captured", [6, 7]), ("hill_lost", [4, 5])]
+        await ticks(st, clock, 8.0)
+        assert audio(mgr, n) == [CAPTURED, LOST], audio(mgr, n)
+        # A death cuts the line on air: a capture in the same second has its own line after the scream.
+        st._hill_say("hill_captured", "t", 4)
+        st._death()
+        st._hill_say("hill_captured", "t", 5)
+        assert [w["sites"] for w in st._hill_waiting] == [[5]]
+        st._hill_waiting = []; st.alive = True; st._hill_scream_until = 0.0
         await ticks(st, clock, 4.0)
         for i in (2, 3):
             await adv(st, id=i, team=None, value=0, present=False)
@@ -2379,7 +2396,7 @@ _HILL_PAIRS = {
     "hl.letterOf": "_hill_letter_of", "hl.ownershipScored": "_hill_ownership_scored",   # Domination (2026-11-02)
     "hl.noteStations": "_note_stations", "hl.hillsView": "_hills_view",                 # F666: the row of hills
     "hl._advertOwner": "_advert_owner", "hl._heardOwner": "_heard_owner", "hl._siteEdge": "_site_edge",   # F730: one owner edge per point
-    "hl._sayPending": "_hill_say_pending", "hl._sharesLine": "_hill_shares_line", "hl._ownerLineBusy": "_hill_owner_line_busy",
+    "hl._sayPending": "_hill_say_pending", "hl._sharesLine": "_hill_shares_line", "hl._leaveShared": "_hill_say", "hl._ownerLineBusy": "_hill_owner_line_busy",
 }
 
 # AMMO pickup (2026-10-18): the two powerup-player.js methods the stage mirrors, as a hand-driven grant (the rest of
@@ -2474,7 +2491,7 @@ def test_every_ammo_pair_is_real():
 def test_every_hill_pair_is_real():
     """Each `_HILL_PAIRS` entry names a HillListener method and its GunStage counterpart."""
     hill, stage = _hill_methods(), _stage_methods()
-    assert len(_HILL_PAIRS) == 20, _HILL_PAIRS
+    assert len(_HILL_PAIRS) == 21, _HILL_PAIRS
     for js, py in sorted(_HILL_PAIRS.items()):
         assert js in hill, f"_HILL_PAIRS names `{js}`, which hill.js `HillListener` does not declare"
         assert py in stage, f"_HILL_PAIRS pairs `{js}` with `{py}`, which GunStage does not declare"
@@ -2498,6 +2515,8 @@ KNOWN_UNMIRRORED = {
     "hl.ownChange", "hl.ownTick",
     # F730: `_raw` takes MC's clock offset off a time. The stage runs on one clock and has no offset.
     "hl._raw",
+    # F730: two one-line helpers over the announcer queue. The stage has its own line list (`_hill_waiting`).
+    "hl._hillLines", "hl._setSites",
     # Tony 2026-11-14 (the free vent): a pickup equip goes out at once and logs the heat lock it clears. The stage has no pickup
     # equip; the held bind re-equip is mirrored (`_vent_holds`, `_vent_flush`, test_stage_charge_lock).
     "_weapWrite",

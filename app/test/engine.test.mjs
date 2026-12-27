@@ -1450,6 +1450,17 @@ test('F730 (field 2026-12-27, second match): two captures 0.25 s apart are one l
   Object.assign(d.sites[1], { team: 0, state: 0, value: 0 }); d.step(500);
   d.h.eng._gun.outstanding = orig; d.step(6000);
   assert.deepEqual(d.lines(), ['captured', 'lost'], 'news about one hill does not replace the shared line');
+  // Both hills of the pair fall again before the shared line can play: Hill Captured would be false, so it is not said.
+  const b = domField([1, 4, 5]); b.sites[1].rssi = -50; b.step(3000);
+  b.h.eng._gun.outstanding = () => 1; const free = Object.getPrototypeOf(b.h.eng._gun).outstanding;
+  Object.assign(b.sites[1], OURS); Object.assign(b.sites[4], OURS); b.step(500);
+  for (const id of [1, 4]) Object.assign(b.sites[id], { team: 0, state: 0, value: 0 });
+  b.step(3500); b.h.eng._gun.outstanding = free; b.step(6000);
+  assert.deepEqual(b.lines(), ['lost'], 'one line, and it is true');
+  // My death cuts the line on air: the pair is said after the scream, once.
+  const k = domField([1, 4, 5]); k.sites[1].rssi = -50; k.step(3000);
+  Object.assign(k.sites[1], OURS); k.step(250); k.h.frame('$HP,0,0,0,*'); Object.assign(k.sites[4], OURS); k.step(9000);
+  assert.deepEqual(k.lines().filter(x => x !== 'STOP'), ['captured', 'captured'], 'cut by the scream, then said whole for both');
   // A line that was cut is not shared. KOTH, where Hill Contested cuts Hill Captured; hill 4 is taken in the same second.
   const c = domField([1, 4, 5], { mode: 'koth' }); c.sites[1].rssi = -50; c.step(3000);
   Object.assign(c.sites[1], OURS); c.step(250); c.sites[1].state = HELD | CONTESTED; c.step(250);

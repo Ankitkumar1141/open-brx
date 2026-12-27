@@ -1193,10 +1193,10 @@ class GunStage:
         self._hill_busy_until = 0.0                # a hill callout owns the announcer until here: the tick waits, it never overlaps
         self._last_event_cue: str | None = None    # the last `_event_now` cue frame written (the poison onset times it)
         self._hill_scream_until = 0.0               # the native death scream owns the gun until this time
-        self._hill_busy_site: int | str | None = None    # F730: whose callout that is (None = the grenade hill): only a line about the same point cuts it
-        self._hill_busy_kind = ""                  # and which line
-        self._hill_last_line: dict[str, dict] = {}   # F730 (hill.js `_lastLine`): kind -> {site, heard, wait} of the last captured or lost line
-        self._hill_waiting: list[dict] = []        # the hill lines have no announcer queue here: {site, kind, why, at} behind the scream or another point's line, one per point
+        self._hill_busy_line: dict | None = None   # F730: that callout: only a line about the same point cuts it
+        self._hill_last_line: dict[str, dict] = {}   # F730 (hill.js `_lastLine`): kind -> the last captured or lost line
+        # The hill lines have no announcer queue here: {sites, kind, why, at, said} behind the scream or another point's line.
+        self._hill_waiting: list[dict] = []
         self._hill_tick_at = 0.0                   # when the possession tick last played (0 = not ticking)
         self._hill_team2_warned = False            # F82 is logged once per game, not once per beacon
         # K1 / F102: the phone CONTROL POINT half (engine.js `_onControlAdvert` / `_controlStation`), field for field.
@@ -5308,7 +5308,7 @@ class GunStage:
                 ids.add(_cue_id(frame))
         return ids
 
-    def _hill_say(self, kind: str, why: str, site: int | str | None = None, since: float | None = None) -> None:
+    def _hill_say(self, kind: str, why: str, site: int | None = None, since: float | None = None) -> None:
         """Play one callout. Priority rule: **about ONE point the later callout wins outright -- it preempts, it never
         queues.** These are 1.9-3.0 s announcements of a state that has just changed AGAIN, so a queued
         "Hill Captured" finishing three seconds after the point was already lost would state something false;
@@ -5320,59 +5320,61 @@ class GunStage:
         if not frame:
             return
         now = self.now()
-        self._hill_waiting = [w for w in self._hill_waiting if w["site"] != site]
+        for w in [*self._hill_waiting, *([self._hill_busy_line] if self._hill_busy_line else [])]:   # hill.js `_leaveShared`
+            if len(w["sites"]) > 1 and site in w["sites"]:
+                w["sites"].remove(site)
+        self._hill_waiting = [w for w in self._hill_waiting if w["sites"] != [site]]
         if site is not None and since is not None and self._hill_ownership_scored() and now - since > HILL_LINE_WAIT_S:
             return                         # hill.js `waitMs`: too old to say
-        heard = now if since is None else since
-        if site is not None and self._hill_shares_line(kind, site, heard):
+        line = {"sites": [site], "kind": kind, "why": why, "at": now if since is None else since, "said": False}
+        if site is not None and self._hill_shares_line(line):
             return
         # this line replaces or cuts the last one about the same point: no other hill may share that one
-        self._hill_last_line = {k: v for k, v in self._hill_last_line.items() if v["site"] != site}
+        self._hill_last_line = {k: v for k, v in self._hill_last_line.items() if v["sites"] != [site]}
+        if kind in ("hill_captured", "hill_lost"):
+            self._hill_last_line[kind] = line
         busy = now < self._hill_busy_until
-        if now < self._hill_scream_until or (busy and self._hill_busy_site != site):
-            w = {"site": site, "kind": kind, "why": why, "at": heard}
-            self._hill_waiting.append(w)
-            self._hill_last_line[kind] = {"site": site, "heard": heard, "wait": w}
+        if now < self._hill_scream_until or (busy and (self._hill_busy_line or {}).get("sites") != [site]):
+            self._hill_waiting.append(line)
             return
-        self._hill_last_line[kind] = {"site": site, "heard": heard, "wait": None}
-        self._hill_busy_until = now + length_s
-        self._hill_busy_site = site
-        self._hill_busy_kind = kind
-        self._spawn_task(self.write([PLAYX, frame] if busy else [frame],
-                                    f"hill {kind}{' (preempting the line still playing)' if busy else ''} -- {why}",
+        self._hill_play_line(line, busy)
+
+    def _hill_play_line(self, line: dict, preempt: bool = False) -> None:
+        frame, length_s = self._hill_cue(line["kind"])
+        if not frame:
+            return
+        line["said"] = True
+        self._hill_busy_until = self.now() + length_s
+        self._hill_busy_line = line
+        self._spawn_task(self.write([PLAYX, frame] if preempt else [frame],
+                                    f"hill {line['kind']}{' (preempting the line still playing)' if preempt else ''} -- {line['why']}",
                                     gap_ms=0))
 
-    def _hill_shares_line(self, kind: str, site: int | str, heard: float) -> bool:
-        """hill.js `_sharesLine` (F730): a change of the same kind on another hill within HILL_LINE_PAIR_S shares the last line,
-        which belongs to no one hill from then on. A line dropped unsaid is not shared."""
-        last = self._hill_last_line.get(kind)
-        if (kind not in ("hill_captured", "hill_lost") or not last or last["site"] in (None, site) or site == "shared"
-                or abs(heard - last["heard"]) > HILL_LINE_PAIR_S):
+    def _hill_shares_line(self, line: dict) -> bool:
+        """hill.js `_sharesLine` (F730): a change of the same kind on another hill within HILL_LINE_PAIR_S shares the last line
+        while that line waits, sounds or has played whole. News about one of its hills does not cut or replace it."""
+        last, site = self._hill_last_line.get(line["kind"]), line["sites"][0]
+        if (not last or last["sites"] == [None] or site in last["sites"] or abs(line["at"] - last["at"]) > HILL_LINE_PAIR_S
+                or not (last["said"] or any(w is last for w in self._hill_waiting))):
             return False
-        w = last["wait"]
-        if w is not None:
-            if not any(x is w for x in self._hill_waiting):
-                return False
-            w["site"] = last["site"] = "shared"
-        elif self._hill_busy_kind == kind and self._hill_busy_site == last["site"]:
-            self._hill_busy_site = last["site"] = "shared"
+        last["sites"].append(site)
         return True
 
     def _hill_say_waiting(self, now: float) -> None:
         """The next line that waited (the scream, another point's line). In Domination one older than HILL_LINE_WAIT_S is
         dropped, as hill.js's `waitMs` does: never a burst of old news."""
         if self._hill_ownership_scored():
-            self._hill_waiting = [w for w in self._hill_waiting if w["site"] is None or now - w["at"] <= HILL_LINE_WAIT_S]
+            self._hill_waiting = [w for w in self._hill_waiting if w["sites"] == [None] or now - w["at"] <= HILL_LINE_WAIT_S]
         if not self._hill_waiting or now < self._hill_scream_until or now < self._hill_busy_until:
             return
         w = min(self._hill_waiting, key=lambda x: ("hill_captured", "hill_lost", "hill_contested").index(x["kind"]))
-        self._hill_waiting.remove(w)
-        self._hill_say(w["kind"], w["why"], w["site"], w["at"])
+        self._hill_waiting = [x for x in self._hill_waiting if x is not w]
+        self._hill_play_line(w)
 
     def _hill_owner_line_busy(self, now: float) -> bool:
         """hill.js `_ownerLineBusy`: a captured or lost line is sounding, or waits its turn."""
         lines = ("hill_captured", "hill_lost")
-        return (now < self._hill_busy_until and self._hill_busy_kind in lines) or any(w["kind"] in lines for w in self._hill_waiting)
+        return (now < self._hill_busy_until and (self._hill_busy_line or {}).get("kind") in lines) or any(w["kind"] in lines for w in self._hill_waiting)
 
     def _on_hill_beacon(self, owner_team: int, magnitude: int | None, now: float) -> None:
         """A deduped protocol-15 beacon: update hill state and, if this frame PROVES a change of hands, announce
@@ -6007,6 +6009,8 @@ class GunStage:
         self._dead_at = self.now()   # F530: the F13 floor runs from here
         scream_ms = float((_snd._catalog().get(self.scream_this_life) or {}).get("duration_s") or 0.0)
         self._hill_scream_until = self.now() + max(0.0, scream_ms)
+        if self.now() < self._hill_busy_until and self._hill_busy_line:   # F730: the scream cuts that line, so no other hill shares it
+            self._hill_busy_line["said"] = False
         self._cancel_pending_play_writes()
         self._audio_death()
         self._mag_query = None   # F542 (engine.js `_death`): no query callback outlives the life

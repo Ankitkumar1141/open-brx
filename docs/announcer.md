@@ -293,7 +293,8 @@ cuts only a line about the same hill, and the lines of two hills take turns. In 
 queue's 10 s, so a hill line that is older is dropped, dead or alive. "Hill Contested" in Domination waits until no "Hill Captured" or
 "Hill Lost" sounds or waits, then plays if the hill is still contested, also for a contest in the same advert as the capture. In KOTH it still cuts in, because there the contest stops the score.
 Two hills captured (or lost) within 1 s of each other (`HILL_LINE_PAIR_MS`) share one line: the line names no hill, so twice in
-a row sounds like a fault. Domination plays no possession tick (Tony, 2026-12-27); King of the Hill keeps it.
+a row sounds like a fault. News about one of the two leaves the shared line to the other. When both change again before it plays, it
+is not said. Domination plays no possession tick (Tony, 2026-12-27); King of the Hill keeps it.
 
 ## My death wins (the trade)
 

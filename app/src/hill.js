@@ -52,7 +52,7 @@ const HILL_AUDIO_EXCLUDED_MODES = new Set(['domination']);
 export const HILL_TRANSIENT = Object.freeze({
   _hill: 'rebuilt from the next advert', _hillTickAt: 'tick cadence', _hillTeam2Warned: 'log once per game',
   _hillWasContested: 'edge detector', _controlSig: 'render cache', _sites: 'F730: each point\'s owner edge, rebuilt from the next adverts',
-  _lastLine: 'announcer edge', _hillSourceWarned: 'log once per game', _hillModeWarned: 'log once per game', _hillContestedAt: 'announcer edge',
+  _lastLine: 'announcer edge', _lineId: 'announcer item number', _hillSourceWarned: 'log once per game', _hillModeWarned: 'log once per game', _hillContestedAt: 'announcer edge',
   _hillContestOwed: 'announcer edge', _hillEp: 'reconnect episode window', _hillBeginsAt: 'announcer edge',
   _holdAt: 'accrual anchor: the next advert re-anchors', _siteHold: 'F556: the per-point accrual anchors, re-anchored by the next advert', _possessionSentAt: 'report cadence', _own: 'own_change cadence: after a restart the first hearing re-asserts each owner',
   _possessionSig: 'report change test: starts empty, so the first tally after a restart always goes out (a restarted MC whose replay failed starts at zero)',
@@ -68,7 +68,8 @@ export class HillListener {
     this._hillTeam2Warned = false;  // F82 is logged once per game, not once per beacon
     this._hillWasContested = false; // our point was held AND contested at the last advert: the holder's stall episode (edge-triggered)
     this._controlSig = '';          // the control-point advert fields that are worth a re-render
-    this._lastLine = {};            // F730: kind -> { item, site, heard } of the last captured or lost line (`_sharesLine`)
+    this._lineId = 0;
+    this._lastLine = {};            // F730: kind -> { item, heard } of the last captured or lost line (`_sharesLine`)
     this._sites = {};               // F730: site -> its owner edge, for every control point heard (`_siteEdge`)
     this._hillSourceWarned = '';    // B: the refused objective source, logged once per game
     this._hillModeWarned = '';      // F535: a mode with no hill, logged once per game
@@ -191,10 +192,11 @@ export class HillListener {
     const card = kind === 'hill_captured' || kind === 'hill_lost';
     if (card) this.host._laneObj('hill', { kind, src: /control point/.test(why) ? 'BLE' : 'IR' });   // `show` drops it while I am down; the line still queues (announcer.md, "My death wins" rule 8)
     if (!cue.frame && !card) return;
+    if (site != null) this._leaveShared(site);
     if (card && site != null && this._sharesLine(kind, why, site, since)) return;
-    for (const k in this._lastLine) if (this._lastLine[k].site === site) delete this._lastLine[k];   // this line replaces or cuts that one: no other hill may share it
+    for (const k in this._lastLine) if (this._lastLine[k].item.key === `hill:${site}`) delete this._lastLine[k];   // this line replaces or cuts that one: no other hill may share it
     // F730: the key is the POINT, so a newer line cuts only a line about the same point; two points' lines take turns.
-    const item = this.host._ann.push({ kind: card ? kind : 'alert', key: site == null ? 'hill' : `hill:${site}`, preemptKey: true, ...(site != null && this.ownershipScored() ? { waitMs: HILL_LINE_WAIT_MS, bornAt: since } : {}), stopsOwn: true, audioMs: cue.frame ? cue.ms : 0, ...(card ? {} : { bannerMs: 0 }),
+    const item = this.host._ann.push({ kind: card ? kind : 'alert', key: site == null ? 'hill' : `hill:${site}`, ...(site == null ? {} : { sites: [site], lineId: ++this._lineId }), preemptKey: true, ...(site != null && this.ownershipScored() ? { waitMs: HILL_LINE_WAIT_MS, bornAt: since } : {}), stopsOwn: true, audioMs: cue.frame ? cue.ms : 0, ...(card ? {} : { bannerMs: 0 }),
       ok: () => this.audioOn(true),   // Tony 2026-09-25: a hill line already queued is still said while I am dead
       play: ({ preempted, muted }, self) => {
         // QA-05: the HUD's HILL CAPTURED / HILL LOST card reads this, set when the line starts (a muted line still shows).
@@ -204,19 +206,30 @@ export class HillListener {
         if (cue.frame && !muted) this.host._gun.tagLast(cue.frame, self);   // whose line: see `_death`
         this.host._changed();
       } });
-    if (card && site != null && item) this._lastLine[kind] = { item, site, heard: this._raw(since) };
+    if (card && site != null && item) this._lastLine[kind] = { item, heard: this._raw(since) };
   }
   /** F730 (field 2026-12-27, second match): two hills captured 0.2 s apart. The line names no hill, so a change of the same
    *  kind on ANOTHER hill, heard within HILL_LINE_PAIR_MS of the last one, shares its line while that line waits, sounds or
-   *  has played. The shared line belongs to no one hill from then on, so news about one of the pair cannot cut or replace it. */
+   *  has played whole. The key then names both hills (`hill:1+4`), so news about one of them does not cut or replace it. */
   _sharesLine(kind, why, site, since) {
-    const l = this._lastLine[kind], heard = this._raw(since);
-    if (!l || l.site === site || Math.abs(heard - l.heard) > HILL_LINE_PAIR_MS) return false;
-    if (l.item.startedAt == null && !this.host._ann.queue.includes(l.item)) return false;   // dropped unsaid: this change needs its own line
-    this.host.log(`hill ${kind}: one line for two hills (control points ${l.site} and ${site}): ${why}`, 'li');
-    l.item.key = 'hill:shared'; l.site = 'shared';
+    const l = this._lastLine[kind];
+    if (!l || Math.abs(this._raw(since) - l.heard) > HILL_LINE_PAIR_MS) return false;
+    const live = this._hillLines().find(i => i.lineId === l.item.lineId);   // `_cutOnAir` puts a copy back in the queue
+    const it = live || l.item;
+    if (it.sites.includes(site) || (!live && (l.item.startedAt == null || l.item.cut))) return false;   // dropped or cut: this change needs its own line
+    const old = this.host._ann.queue.find(i => i.key === `hill:${site}`);
+    if (old) this.host._ann.remove(old);   // the older news about this hill that still waits is false now
+    this.host.log(`hill ${kind}: one line for two hills (control points ${it.sites.join(', ')} and ${site}): ${why}`, 'li');
+    this._setSites(it, [...it.sites, site]);
     return true;
   }
+  /** Newer news about `site`: a shared line that waits or sounds now speaks for the other hills only. With one hill left it has
+   *  that hill's own key again, so that hill's next line replaces it: a shared line is never said when no hill supports it. */
+  _leaveShared(site) {
+    for (const i of this._hillLines()) if (i.sites.length > 1 && i.sites.includes(site)) this._setSites(i, i.sites.filter(s => s !== site));
+  }
+  _hillLines() { const a = this.host._ann; return [a.current, ...a.queue].filter(i => i && i.sites); }
+  _setSites(item, sites) { item.sites = sites; item.key = `hill:${sites.join('+')}`; }
   /** A deduped protocol-15 beacon: update hill state and, if this frame PROVES a change of hands, announce
    *  it in this same handler. Nothing here starts a sequence, and nothing here waits for a second word. */
   onBeacon(ownerTeam, magnitude, now) {
