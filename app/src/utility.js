@@ -702,7 +702,7 @@ function tick() {
   presence.tick(now);
   // F729: the station's own evidence of a running match (mcLinkInPlay), saved so a restart mid-match keeps it
   if (Date.now() - (settings.liveHeardAt || 0) > 30000
-      && presence.players().some(p => p.state & PLAYER_STATE.live && !(p.ageMs > presence.expiryMs))) { settings.liveHeardAt = Date.now(); save(); }
+      && presence.players().some(p => p.state & PLAYER_STATE.live)) { settings.liveHeardAt = Date.now(); save(); }
   // Bench 2026-10-02: say when a player is HEARD on this station and when they leave (edges only), so a field log
   // can tell "never heard him" from "heard him and did not count him".
   // F440: a player in the circle (present or sighted, as the point counts) not heard for QUIET_MS is logged once per silence, with its last few gaps: a sparse
