@@ -330,6 +330,8 @@ test('F694: the drop outlives an app restart, and a new match or lock starts wit
   assert.equal(silent(restart()), 'power_cycle', 'control: no drop seen since the lock');
   h.eng.onBleDropped();
   assert.equal(silent(restart()), 'rearming', 'the restored lock remembers the drop');
+  h.eng.setHeadsetJoin({ state: 'joining', since: h.clock(), silent: 2 });
+  assert.equal(silent(restart()), 'power_cycle', 'and that two probes were already silent');
 });
 
 test('F694: a joining reading with the link up, or with no lock, changes nothing', () => {

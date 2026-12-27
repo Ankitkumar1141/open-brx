@@ -591,7 +591,10 @@ export class BrxLink {
         const out = await this._probeHeadset(id, att, gen, seq, relink);
         if (out === 'retry') { i--; continue; }         // a headset wait is not a failed connect attempt
         // polish (low): the gun dropped the link as the hds.N reply landed. Never claim a link that is already gone.
-        if (out === 'up' && att.dropped) throw new Error('the gun dropped the link as the headset probe answered');
+        if (out === 'up' && att.dropped) {
+          this._hook('onProbe', 'a headset probe end', this.onProbe, [false], undefined);
+          throw new Error('the gun dropped the link as the headset probe answered');
+        }
         return out === 'up' ? true : out;             // 'parked' at the cap, false when a newer connect won
       } catch (e) {
         if (this._probing === seq) this._probing = 0;
@@ -636,7 +639,7 @@ export class BrxLink {
     let r, stalled = false, up = false;
     this._atts.add(att);
     // F694: apart from `headsetJoin`, whose `state` keeps meaning the last reading. A joined probe stays on until the engine takes the link up.
-    this._hook('onProbe', 'a headset probe start', this.onProbe, [true], undefined);
+    if (this._probing === seq) this._hook('onProbe', 'a headset probe start', this.onProbe, [true], undefined);   // a superseded attempt reports nothing
     try {
       let frames;
       try { frames = this.probeFrames(); } catch (_) { frames = DEFAULT_PROBE; }

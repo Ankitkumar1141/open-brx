@@ -2556,6 +2556,8 @@ export class Engine {
     const same = JSON.stringify(next) === JSON.stringify(this.headsetJoin);
     if (same && !(next && next.state === 'joined' && this.gunFlapping)) return;
     this.headsetJoin = next;
+    // F694: saved with the lock; BrxLink's count restarts with the app and with RECONNECT NOW
+    if (this.gunLocked && next && next.silent >= 2 && !this.gunLocked.silentOut) this.gunLocked = { ...this.gunLocked, silentOut: true };
     if (next && next.state === 'joined') this.gunFlapping = null;
     this._changed();
   }
@@ -8483,7 +8485,7 @@ export class Engine {
     const hj = this.headsetJoin;
     const joining = !!hj && hj.state === 'joining', silent = hj?.silent || 0;
     const firstSilent = silent === 1 ? joining : silent === 0 && this.headsetProbing && hj?.state !== 'not_joined';
-    const restarted = (joining && hj.answered) || (!!this.gunLocked.dropped && firstSilent);
+    const restarted = (joining && hj.answered) || (!!this.gunLocked.dropped && !this.gunLocked.silentOut && firstSilent);
     return !this.bleUp && restarted ? 'rearming' : 'power_cycle';
   }
   /** Ms to go-live while armed, clamped at zero; null outside the armed phase or without a go-live time. */
