@@ -59,6 +59,7 @@ from ..mc.types import (  # seams review 2026-10-10 #3: the engine tunables, one
     GRENADE_STALE_MS,
     HILL_CALLOUT_MIN_MS,
     HILL_LINE_WAIT_MS,
+    HILL_LINE_PAIR_MS,
     HILL_TICK_LOSING_MS,
     HILL_TICK_MS,
     HURT_DEBOUNCE_MS,
@@ -389,6 +390,7 @@ PRESENCE_EXPIRY_S = PRESENCE_EXPIRY_MS / 1000      # beacon.js `Presence` expiry
 CONTROL_LATCH_HEARD_S = PRESENCE_SIGHT_WINDOW_MS / 1000   # engine.js `_controlStation` heard() (F525): a latched point is heard this long
 CONTROL_RECONNECT_S = CONTROL_RECONNECT_MS / 1000     # types.py CONTROL_RECONNECT_MS: remember an owner from the last advert for 30 s
 HILL_CALLOUT_MIN_S = HILL_CALLOUT_MIN_MS / 1000       # types.py HILL_CALLOUT_MIN_MS: a floor between the transition lines (two phones on one id)
+HILL_LINE_PAIR_S = HILL_LINE_PAIR_MS / 1000           # types.py HILL_LINE_PAIR_MS (F730): two hills changing this close together share one line
 HILL_LINE_WAIT_S = HILL_LINE_WAIT_MS / 1000           # types.py HILL_LINE_WAIT_MS (F730): a Domination line that waited longer is dropped
 HILL_TICK_LOSING_S = HILL_TICK_LOSING_MS / 1000       # types.py HILL_TICK_LOSING_MS 1500: OUR point draining is quicker than the ordinary tick
 GUN_SPAWN_WAIT_S = 1.5   # app/src/gunmodel.js SPAWN_WAIT_MS (emulator 2026-11-09, bench SR23); test_stage_constants pins the pair
@@ -1191,8 +1193,9 @@ class GunStage:
         self._hill_busy_until = 0.0                # a hill callout owns the announcer until here: the tick waits, it never overlaps
         self._last_event_cue: str | None = None    # the last `_event_now` cue frame written (the poison onset times it)
         self._hill_scream_until = 0.0               # the native death scream owns the gun until this time
-        self._hill_busy_site: int | None = None    # F730: whose callout that is (None = the grenade hill): only a line about the same point cuts it
+        self._hill_busy_site: int | str | None = None    # F730: whose callout that is (None = the grenade hill): only a line about the same point cuts it
         self._hill_busy_kind = ""                  # and which line
+        self._hill_last_line: dict[str, dict] = {}   # F730 (hill.js `_lastLine`): kind -> {site, heard, wait} of the last captured or lost line
         self._hill_waiting: list[dict] = []        # the hill lines have no announcer queue here: {site, kind, why, at} behind the scream or another point's line, one per point
         self._hill_tick_at = 0.0                   # when the possession tick last played (0 = not ticking)
         self._hill_team2_warned = False            # F82 is logged once per game, not once per beacon
@@ -5305,7 +5308,7 @@ class GunStage:
                 ids.add(_cue_id(frame))
         return ids
 
-    def _hill_say(self, kind: str, why: str, site: int | None = None, since: float | None = None) -> None:
+    def _hill_say(self, kind: str, why: str, site: int | str | None = None, since: float | None = None) -> None:
         """Play one callout. Priority rule: **about ONE point the later callout wins outright -- it preempts, it never
         queues.** These are 1.9-3.0 s announcements of a state that has just changed AGAIN, so a queued
         "Hill Captured" finishing three seconds after the point was already lost would state something false;
@@ -5320,16 +5323,40 @@ class GunStage:
         self._hill_waiting = [w for w in self._hill_waiting if w["site"] != site]
         if site is not None and since is not None and self._hill_ownership_scored() and now - since > HILL_LINE_WAIT_S:
             return                         # hill.js `waitMs`: too old to say
+        heard = now if since is None else since
+        if site is not None and self._hill_shares_line(kind, site, heard):
+            return
+        # this line replaces or cuts the last one about the same point: no other hill may share that one
+        self._hill_last_line = {k: v for k, v in self._hill_last_line.items() if v["site"] != site}
         busy = now < self._hill_busy_until
         if now < self._hill_scream_until or (busy and self._hill_busy_site != site):
-            self._hill_waiting.append({"site": site, "kind": kind, "why": why, "at": now if since is None else since})
+            w = {"site": site, "kind": kind, "why": why, "at": heard}
+            self._hill_waiting.append(w)
+            self._hill_last_line[kind] = {"site": site, "heard": heard, "wait": w}
             return
+        self._hill_last_line[kind] = {"site": site, "heard": heard, "wait": None}
         self._hill_busy_until = now + length_s
         self._hill_busy_site = site
         self._hill_busy_kind = kind
         self._spawn_task(self.write([PLAYX, frame] if busy else [frame],
                                     f"hill {kind}{' (preempting the line still playing)' if busy else ''} -- {why}",
                                     gap_ms=0))
+
+    def _hill_shares_line(self, kind: str, site: int | str, heard: float) -> bool:
+        """hill.js `_sharesLine` (F730): a change of the same kind on another hill within HILL_LINE_PAIR_S shares the last line,
+        which belongs to no one hill from then on. A line dropped unsaid is not shared."""
+        last = self._hill_last_line.get(kind)
+        if (kind not in ("hill_captured", "hill_lost") or not last or last["site"] in (None, site) or site == "shared"
+                or abs(heard - last["heard"]) > HILL_LINE_PAIR_S):
+            return False
+        w = last["wait"]
+        if w is not None:
+            if not any(x is w for x in self._hill_waiting):
+                return False
+            w["site"] = last["site"] = "shared"
+        elif self._hill_busy_kind == kind and self._hill_busy_site == last["site"]:
+            self._hill_busy_site = last["site"] = "shared"
+        return True
 
     def _hill_say_waiting(self, now: float) -> None:
         """The next line that waited (the scream, another point's line). In Domination one older than HILL_LINE_WAIT_S is
@@ -5339,6 +5366,7 @@ class GunStage:
         if not self._hill_waiting or now < self._hill_scream_until or now < self._hill_busy_until:
             return
         w = min(self._hill_waiting, key=lambda x: ("hill_captured", "hill_lost", "hill_contested").index(x["kind"]))
+        self._hill_waiting.remove(w)
         self._hill_say(w["kind"], w["why"], w["site"], w["at"])
 
     def _hill_owner_line_busy(self, now: float) -> bool:
@@ -5425,9 +5453,11 @@ class GunStage:
             return
         if h.get("source") == "station":
             self._hill_say_pending(now)
-        if h.get("contested") and not self._hill_ownership_scored():
+        if self._hill_ownership_scored():
+            return                         # Tony 2026-12-27: no possession tick in Domination (hill.js `tick`)
+        if h.get("contested"):
             self._hill_tick_at = now
-            return                         # contested ownership earns no score tick (KOTH); Domination still scores it (hill.js `tick`)
+            return                         # contested ownership earns no score tick
         if not self._hill_audio_on() or not self._hill_mine():
             return
         if now < self._hill_busy_until:
@@ -5463,7 +5493,7 @@ class GunStage:
         are the operator's field, not the game's state."""
         self.hill = None; self._hill_tick_at = 0.0; self._hill_busy_until = 0.0
         self._hill_waiting = []
-        self._control_site = None; self._sites = {}
+        self._control_site = None; self._sites = {}; self._hill_last_line = {}
         self._control_sig = ""
         self._hill_was_contested = False; self._hill_contested_at = -1e9; self._hill_contest_owed = False
         self._hill_team2_warned = False; self._hill_source_warned = ""; self._hill_mode_warned = ""

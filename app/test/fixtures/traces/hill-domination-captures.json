@@ -1,6 +1,6 @@
 {
   "name": "hill-domination-captures",
-  "why": "F730 (field 2026-12-27): four hills in earshot, and the player never leaves the wide circle of hill 5, so the phone follows hill 5 throughout. Each owner change is said once, for the hill that changed: 1, then 2 and 3 at one moment (one line after the other, no $PLAYX), then 5, whose Hill Contested one second later waits for Hill Captured. Hill 2 lost is said; an enemy capture has no line.",
+  "why": "F730 (field 2026-12-27): four hills in earshot, and the player never leaves the wide circle of hill 5, so the phone follows hill 5 throughout. Each owner change is said once, for the hill that changed: 1, then 2 and 3 at one moment (one line for the pair), then 5, whose Hill Contested one second later waits for Hill Captured. Hill 2 lost is said; an enemy capture has no line. No possession tick (U100) plays in Domination.",
   "source": "app/src/hill.js `_siteEdge`; app/test/engine.test.mjs F730 tests",
   "runners": ["engine","stage"],
   "setup": {
@@ -20,7 +20,7 @@
     {"check":"hill_1_captured_while_5_is_followed"},
     {"stations":[{"id":5,"kind":"control","team":1,"state":4,"value":15,"threshold":-78,"median":-65,"present":true},{"id":1,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false},{"id":2,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-50,"present":true},{"id":3,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false}]},
     {"advance_ms":6000},
-    {"check":"two_at_once_take_turns"},
+    {"check":"two_at_once_share_a_line"},
     {"stations":[{"id":5,"kind":"control","team":1,"state":1,"value":100,"threshold":-78,"median":-65,"present":true},{"id":1,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false},{"id":2,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false},{"id":3,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false}]},
     {"advance_ms":1000},
     {"stations":[{"id":5,"kind":"control","team":1,"state":3,"value":100,"threshold":-78,"median":-65,"present":true},{"id":1,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false},{"id":2,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false},{"id":3,"kind":"control","team":1,"state":1,"value":100,"threshold":-62,"median":-75,"present":false}]},
@@ -121,20 +121,17 @@
       "facts": [],
       "reports": [{"kind":"ack_config","body":{"config_id":"golden-tdm","ok":true,"gun_echo":"$ALCD,32,100,0,192,0,*"}}],
       "writes": [
-        "$PLAY,,4,6,VB0N,,,,*",
-        "$PLAY,U100,4,6,,,,,*"
+        "$PLAY,,4,6,VB0N,,,,*"
       ]
     },
     {
-      "at": "two_at_once_take_turns",
+      "at": "two_at_once_share_a_line",
       "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"hill":{"owner":1,"contested":false,"progress":100}},
       "facts": [{"type":"possession","match_id":"m1","site":"1","hold_ms":{"1":9500,"2":750},"observed_ms":10250,"source":"station"},{"type":"possession","match_id":"m1","site":"2","hold_ms":{"1":5500,"2":4750},"observed_ms":10250,"source":"station"},{"type":"possession","match_id":"m1","site":"3","hold_ms":{"1":5500,"2":4750},"observed_ms":10250,"source":"station"},{"type":"possession","match_id":"m1","site":"5","hold_ms":{"2":10250},"observed_ms":10250,"source":"station"}],
       "reports": [],
       "writes": [
         "$PLAY,,4,6,VB0N,,,,*",
-        "$PLAY,,4,6,VB0N,,,,*",
-        "$LIFE,0,0,0,*",
-        "$PLAY,U100,4,6,,,,,*"
+        "$LIFE,0,0,0,*"
       ]
     },
     {
@@ -145,7 +142,6 @@
       "writes": [
         "$PLAY,,4,6,VB0N,,,,*",
         "$PLAY,,4,6,VB0O,,,,*",
-        "$PLAY,U100,4,6,,,,,*",
         "$LIFE,0,0,0,*"
       ]
     },
@@ -155,8 +151,7 @@
       "facts": [],
       "reports": [],
       "writes": [
-        "$PLAY,,4,6,VB0P,,,,*",
-        "$PLAY,U100,4,6,,,,,*"
+        "$PLAY,,4,6,VB0P,,,,*"
       ]
     },
     {
@@ -165,7 +160,6 @@
       "facts": [{"type":"possession","match_id":"m1","site":"1","hold_ms":{"1":19500,"2":750},"observed_ms":20250,"source":"station"},{"type":"possession","match_id":"m1","site":"2","hold_ms":{"0":500,"1":11000,"2":8750},"observed_ms":20250,"source":"station"},{"type":"possession","match_id":"m1","site":"3","hold_ms":{"1":15500,"2":4750},"observed_ms":20250,"source":"station"},{"type":"possession","match_id":"m1","site":"5","hold_ms":{"1":9500,"2":10750},"observed_ms":20250,"source":"station"}],
       "reports": [],
       "writes": [
-        "$PLAY,U100,4,6,,,,,*",
         "$LIFE,0,0,0,*"
       ]
     }

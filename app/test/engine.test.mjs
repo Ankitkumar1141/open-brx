@@ -1252,7 +1252,7 @@ test('control point: silent in Domination, like the grenade path, because one po
 /** Domination on Bluetooth hills (`station_source: "phone"`, the only source MC allows for it, 2026-11-02). */
 function dom(cfg = {}) { const h = harness({ mode: 'domination' }); h.config.station_source = 'phone'; Object.assign(h.config, cfg); h.kit().config_().echo().start(0); h.adv(10); h.eng.tick(); h.adv(3000); h.eng.tick(); return h; }
 
-test('Domination: a contested point we own still scores and still ticks; KOTH pauses both (F382)', () => {
+test('Domination: a contested point we own still scores; no possession tick plays (Tony 2026-12-27)', () => {
   const play = h => {
     control(h, { team: 1, state: HELD, value: 100 });
     const t0 = nWrites(h, HILL_TICK_F), hold0 = ((h.eng.hold['11'] || {})[1]) || 0;
@@ -1261,10 +1261,23 @@ test('Domination: a contested point we own still scores and still ticks; KOTH pa
   };
   const d = play(dom());
   assert.ok(d.held >= 5_500 && d.held <= 6_250, `Domination banks the contested time for its owner (${d.held} ms)`);
-  assert.ok(d.ticks >= 1, `and the owner hears the possession tick (${d.ticks})`);
+  assert.equal(d.ticks, 0, 'and Domination has no possession tick');
   const k = play(koth());
   assert.ok(k.held <= 250, `CONTROL: KOTH banks nothing while contested (${k.held} ms)`);
   assert.equal(k.ticks, 0, 'CONTROL: and plays no tick');
+});
+
+test('Domination: the score does not depend on the tick sound: own_change and possession go with no tick, and KOTH still ticks', () => {
+  const play = h => { runControl(h, 32_000, { team: 1, state: HELD, value: 100 }); return h; };
+  const h = play(dom({ own_change: true }));
+  assert.equal(nWrites(h, HILL_TICK_F), 0, 'an uncontested hill of ours, 32 s: not one tick');
+  const own = h.facts.filter(f => f.type === 'own_change');
+  assert.deepEqual(own.map(f => f.owner_tid), [1, 1], 'the first hearing and the 30 s re-assertion');
+  assert.ok(h.eng.hold['11'][1] >= 31_500, `the hold clock ran (${h.eng.hold['11'][1]} ms)`);
+  assert.ok(h.facts.some(f => f.type === 'possession' && f.hold_ms['1'] > 0), 'and reached MC');
+  const k = play(koth());
+  assert.ok(nWrites(k, HILL_TICK_F) >= 10, 'CONTROL: KOTH keeps its tick');
+  assert.ok(Math.abs(k.eng.hold['11'][1] - h.eng.hold['11'][1]) <= 250, 'and both modes count the same time');
 });
 
 test('Domination scored from the phones: own_change on the first hearing, on every owner change, every 30 s, and after a gap', () => {
@@ -1391,19 +1404,19 @@ test('F730 (field 2026-12-27): five hills in earshot, each capture is said once,
   f.step(5000); f.scan(true);
   const opened = f.at(); f.step(6000);
   const two = f.said.slice(1);
-  assert.deepEqual(two.map(x => x.line), ['captured', 'captured'], 'hills 2 and 4, heard when the scan reopened, one after the other');
-  assert.ok(two[0].at - opened <= 500 && two[1].at - opened <= 3000, `promptly (${two.map(x => x.at - opened)} ms)`);
+  assert.deepEqual(two.map(x => x.line), ['captured'], 'hills 2 and 4, heard together when the scan reopened: one line for the pair');
+  assert.ok(two[0].at - opened <= 500, `promptly (${two[0].at - opened} ms)`);
   f.step(22_000); sites[2].rssi = -76; sites[3].rssi = -58; f.step(2000);
   Object.assign(sites[3], OURS); f.step(1000);
-  assert.equal(f.lines().length, 4, 'hill 3');
+  assert.equal(f.lines().length, 3, 'hill 3');
   f.step(8000); Object.assign(sites[5], OURS); f.step(1000);
   assert.equal(f.h.eng.state().hill.site, 5, 'setup: still following hill 5');
   sites[5].state = HELD | CONTESTED; f.step(4000);
-  assert.deepEqual(f.lines(), ['captured', 'captured', 'captured', 'captured', 'captured', 'contested'], 'hill 5, and no line is ever stopped');
+  assert.deepEqual(f.lines(), ['captured', 'captured', 'captured', 'captured', 'contested'], 'hill 5, and no line is ever stopped');
   const [cap, con] = f.said.slice(-2);
   assert.ok(con.at - cap.at >= CLIP_MS.VB0N, `Hill Contested waits for Hill Captured to finish (${con.at - cap.at} ms)`);
   f.step(10_000);
-  assert.equal(f.said.length, 6, 'and nothing stale follows');
+  assert.equal(f.said.length, 5, 'and nothing stale follows');
 });
 
 test('F730: a hill we do not follow says Hill Lost, and shows an enemy capture', () => {
@@ -1418,6 +1431,48 @@ test('F730: a hill we do not follow says Hill Lost, and shows an enemy capture',
   assert.equal(f.h.eng._lanes.obj.hill.kind, 'hill_enemy_captured'); assert.equal(f.h.eng._lanes.obj.hill.tid, 0);
   Object.assign(sites[3], THEIRS); f.step(5000);
   assert.deepEqual(f.lines(), ['lost'], 'an enemy capture has no voice line');
+});
+
+test('F730 (field 2026-12-27, second match): two captures 0.25 s apart are one line; 1.5 s apart they are two, in turn', () => {
+  const play = gap => {
+    const f = domField([1, 4, 5]); f.sites[1].rssi = -50; f.step(3000);
+    Object.assign(f.sites[1], OURS); f.step(gap); Object.assign(f.sites[4], OURS); f.step(8000);
+    return f;
+  };
+  assert.deepEqual(play(250).lines(), ['captured'], 'the line names no hill: said twice in a row it sounds like a fault');
+  const two = play(1500);
+  assert.deepEqual(two.lines(), ['captured', 'captured'], 'CONTROL: two separate captures');
+  assert.ok(two.said[1].at - two.said[0].at >= CLIP_MS.VB0N, 'the second waits for the first, with no stop');
+  // The pair's line waits behind the scream; one hill of the pair falls again. The other capture is still said.
+  const d = domField([1, 4, 5]); d.sites[1].rssi = -50; d.step(3000);
+  const orig = d.h.eng._gun.outstanding; d.h.eng._gun.outstanding = () => 1;
+  Object.assign(d.sites[1], OURS); Object.assign(d.sites[4], OURS); d.step(3250);
+  Object.assign(d.sites[1], { team: 0, state: 0, value: 0 }); d.step(500);
+  d.h.eng._gun.outstanding = orig; d.step(6000);
+  assert.deepEqual(d.lines(), ['captured', 'lost'], 'news about one hill does not replace the shared line');
+  // A line that was cut is not shared. KOTH, where Hill Contested cuts Hill Captured; hill 4 is taken in the same second.
+  const c = domField([1, 4, 5], { mode: 'koth' }); c.sites[1].rssi = -50; c.step(3000);
+  Object.assign(c.sites[1], OURS); c.step(250); c.sites[1].state = HELD | CONTESTED; c.step(250);
+  Object.assign(c.sites[4], OURS); c.step(8000);
+  assert.deepEqual(c.lines(), ['captured', 'STOP', 'contested', 'captured'], 'hill 4 has its own line');
+});
+
+test('F730: the second match (e73f828179), as each phone heard it: every change of ours is said, and no tick plays', () => {
+  // Our phone took 1 and 4 at 10.7 s and 10.9 s, 5 at 35.5 s, lost 1 at 40.8 s (never said that day), contested on 5 at 85.5 s.
+  const f = domField([1, 2, 4, 5]), { sites } = f; sites[5].threshold = -78; sites[5].rssi = -65;
+  f.step(10_750); sites[1].rssi = -56; Object.assign(sites[1], OURS); f.step(250); Object.assign(sites[4], OURS);
+  f.step(9000); sites[1].rssi = -84; f.step(15_250); Object.assign(sites[5], OURS);
+  f.step(5250); Object.assign(sites[1], { team: 0, state: 0, value: 0 });
+  f.step(2000); f.scan(false); f.step(5000); f.scan(true);
+  f.step(1500); Object.assign(sites[1], THEIRS); f.step(29_000); Object.assign(sites[2], THEIRS);
+  f.step(6500); sites[5].state = HELD | CONTESTED; f.step(20_000);
+  assert.deepEqual(f.lines(), ['captured', 'captured', 'lost', 'contested']);
+  [10_750, 35_250, 40_500, 84_500].forEach((t, i) => assert.ok(f.said[i].at >= t && f.said[i].at <= t + 1000, `line ${i + 1} at ${f.said[i].at} ms`));
+  assert.equal(nWrites(f.h, HILL_TICK_F), 0, 'and no possession tick');
+  // The other phone stood by hill 5 while its team took 1 at 50.2 s: no line that day. Then 2 at 77.2 s, said once then and now.
+  const g = domField([1, 2, 5]); g.sites[5].threshold = -78; Object.assign(g.sites[5], THEIRS, { rssi: -65 });
+  g.step(50_250); Object.assign(g.sites[1], OURS); g.step(27_000); g.sites[2].rssi = -58; Object.assign(g.sites[2], OURS); g.step(8000);
+  assert.deepEqual(g.lines(), ['captured', 'captured']);
 });
 
 test('F730: a hill that changed hands while we could not hear it is adopted silently', () => {

@@ -1,7 +1,7 @@
 // The KOTH hill listener: one model for grenade beacons and phone control points.
 import { OBJECTIVE_MODES, OWNERSHIP_SCORED_MODES, HILL_REFUSED_TID, HILL_MAG, HILL_CAPTURE_MAG, HILL_WAS_NEUTRAL_MAG, GRENADE_STALE_MS,
   ADVERT_CONTROL_STATE, HILL_TICK_MS, CONTROL_STALE_MS, CONTROL_RECONNECT_MS,
-  HILL_CALLOUT_MIN_MS, HILL_LINE_WAIT_MS, HILL_TICK_LOSING_MS } from './transport/contract.gen.js';
+  HILL_CALLOUT_MIN_MS, HILL_LINE_WAIT_MS, HILL_LINE_PAIR_MS, HILL_TICK_LOSING_MS } from './transport/contract.gen.js';
 import { clipMs } from './announcer.js';
 import { LANE_HILL_CLEAR_MS } from './lanes.js';
 import { claimable } from './control.js';
@@ -52,7 +52,7 @@ const HILL_AUDIO_EXCLUDED_MODES = new Set(['domination']);
 export const HILL_TRANSIENT = Object.freeze({
   _hill: 'rebuilt from the next advert', _hillTickAt: 'tick cadence', _hillTeam2Warned: 'log once per game',
   _hillWasContested: 'edge detector', _controlSig: 'render cache', _sites: 'F730: each point\'s owner edge, rebuilt from the next adverts',
-  _hillSourceWarned: 'log once per game', _hillModeWarned: 'log once per game', _hillContestedAt: 'announcer edge',
+  _lastLine: 'announcer edge', _hillSourceWarned: 'log once per game', _hillModeWarned: 'log once per game', _hillContestedAt: 'announcer edge',
   _hillContestOwed: 'announcer edge', _hillEp: 'reconnect episode window', _hillBeginsAt: 'announcer edge',
   _holdAt: 'accrual anchor: the next advert re-anchors', _siteHold: 'F556: the per-point accrual anchors, re-anchored by the next advert', _possessionSentAt: 'report cadence', _own: 'own_change cadence: after a restart the first hearing re-asserts each owner',
   _possessionSig: 'report change test: starts empty, so the first tally after a restart always goes out (a restarted MC whose replay failed starts at zero)',
@@ -68,6 +68,7 @@ export class HillListener {
     this._hillTeam2Warned = false;  // F82 is logged once per game, not once per beacon
     this._hillWasContested = false; // our point was held AND contested at the last advert: the holder's stall episode (edge-triggered)
     this._controlSig = '';          // the control-point advert fields that are worth a re-render
+    this._lastLine = {};            // F730: kind -> { item, site, heard } of the last captured or lost line (`_sharesLine`)
     this._sites = {};               // F730: site -> its owner edge, for every control point heard (`_siteEdge`)
     this._hillSourceWarned = '';    // B: the refused objective source, logged once per game
     this._hillModeWarned = '';      // F535: a mode with no hill, logged once per game
@@ -190,8 +191,10 @@ export class HillListener {
     const card = kind === 'hill_captured' || kind === 'hill_lost';
     if (card) this.host._laneObj('hill', { kind, src: /control point/.test(why) ? 'BLE' : 'IR' });   // `show` drops it while I am down; the line still queues (announcer.md, "My death wins" rule 8)
     if (!cue.frame && !card) return;
+    if (card && site != null && this._sharesLine(kind, why, site, since)) return;
+    for (const k in this._lastLine) if (this._lastLine[k].site === site) delete this._lastLine[k];   // this line replaces or cuts that one: no other hill may share it
     // F730: the key is the POINT, so a newer line cuts only a line about the same point; two points' lines take turns.
-    this.host._ann.push({ kind: card ? kind : 'alert', key: site == null ? 'hill' : `hill:${site}`, preemptKey: true, ...(site != null && this.ownershipScored() ? { waitMs: HILL_LINE_WAIT_MS, bornAt: since } : {}), stopsOwn: true, audioMs: cue.frame ? cue.ms : 0, ...(card ? {} : { bannerMs: 0 }),
+    const item = this.host._ann.push({ kind: card ? kind : 'alert', key: site == null ? 'hill' : `hill:${site}`, preemptKey: true, ...(site != null && this.ownershipScored() ? { waitMs: HILL_LINE_WAIT_MS, bornAt: since } : {}), stopsOwn: true, audioMs: cue.frame ? cue.ms : 0, ...(card ? {} : { bannerMs: 0 }),
       ok: () => this.audioOn(true),   // Tony 2026-09-25: a hill line already queued is still said while I am dead
       play: ({ preempted, muted }, self) => {
         // QA-05: the HUD's HILL CAPTURED / HILL LOST card reads this, set when the line starts (a muted line still shows).
@@ -201,6 +204,18 @@ export class HillListener {
         if (cue.frame && !muted) this.host._gun.tagLast(cue.frame, self);   // whose line: see `_death`
         this.host._changed();
       } });
+    if (card && site != null && item) this._lastLine[kind] = { item, site, heard: this._raw(since) };
+  }
+  /** F730 (field 2026-12-27, second match): two hills captured 0.2 s apart. The line names no hill, so a change of the same
+   *  kind on ANOTHER hill, heard within HILL_LINE_PAIR_MS of the last one, shares its line while that line waits, sounds or
+   *  has played. The shared line belongs to no one hill from then on, so news about one of the pair cannot cut or replace it. */
+  _sharesLine(kind, why, site, since) {
+    const l = this._lastLine[kind], heard = this._raw(since);
+    if (!l || l.site === site || Math.abs(heard - l.heard) > HILL_LINE_PAIR_MS) return false;
+    if (l.item.startedAt == null && !this.host._ann.queue.includes(l.item)) return false;   // dropped unsaid: this change needs its own line
+    this.host.log(`hill ${kind}: one line for two hills (control points ${l.site} and ${site}): ${why}`, 'li');
+    l.item.key = 'hill:shared'; l.site = 'shared';
+    return true;
   }
   /** A deduped protocol-15 beacon: update hill state and, if this frame PROVES a change of hands, announce
    *  it in this same handler. Nothing here starts a sequence, and nothing here waits for a second word. */
@@ -608,7 +623,7 @@ export class HillListener {
   /** A new match must not inherit the last one's point, its tally, or its once-per-game warnings. */
   reset() {
     this.hill = null; this.host.hillCallout = null; this._hillTickAt = 0;
-    this.host._controlSite = null; this._sites = {}; this._controlSig = '';
+    this.host._controlSite = null; this._sites = {}; this._lastLine = {}; this._controlSig = '';
     this._hillWasContested = false; this._hillContestedAt = 0; this._hillContestOwed = false;
     this._hillTeam2Warned = false; this._hillSourceWarned = ''; this._hillModeWarned = '';
     this._hillEp = null; this._hillBeginsAt = {};
@@ -694,7 +709,10 @@ export class HillListener {
     // heard, each on its own anchor; the latched one (`h`) is only what the HUD and the audio read.
     if (h.source === 'station') this.accrueStations(now); else this.accrue(h, now);
     if (h.source === 'station') this._sayPending(now);
-    if (h.contested && !this.ownershipScored()) { this._hillTickAt = now; return; } // contested ownership earns no audible score tick (KOTH); in Domination it still scores, so it still ticks
+    // Tony, 2026-12-27: no possession tick in Domination ("I'm not sure we need that in this game mode at all"). It read one
+    // hill of five, so it started and stopped at random. The score never came from it (`accrueStations` above, `ownTick`).
+    if (this.ownershipScored()) return;
+    if (h.contested) { this._hillTickAt = now; return; } // contested ownership earns no audible score tick
     if (!this.audioOn() || !this.mine()) return;
     // docs/announcer.md: the tick never queues behind a clip on the gun, nor jumps a waiting line, nor sounds while the item on
     // air still has audio due (the gaps inside a kill item: the 120 ms flash-to-line gap, the gap between medal lines). It is
