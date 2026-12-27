@@ -441,6 +441,8 @@ function connectMc(rawUrl, { wsFactory, trusted = true, pub, secret } = {}) {
 // phone has no player takeover key and cannot silently change a player's binding; discovery therefore skips
 // the player's tap-to-join rule. A typed `?mc=`/remembered URL still wins and remains the offline fallback.
 let _sweeper = null;
+/** F729: a dial with no open socket for this long gives way to a sweep hit. A live LAN host opens well inside it. */
+const SWEEP_REPLACE_SILENT_MS = 3000;
 /** U-M2 (review 2026-10-03): F443 locks the MC link in play, and discovery must not get round it. Armed or live and
  *  not editing, an auto-join goes only to the SAME Mission Control: the host of `settings.mc`, or of the LAN url
  *  the held tunnel pub belongs to (`brxu.pub_url`). Another MC's welcome would become `settings.mc` and its
@@ -477,8 +479,9 @@ function startUtilityLanSweep(over = {}) {   // `over`: the node test's sweep/ti
   _sweeper = mcLink.runSweep({
     isBound: () => mcState === 'bound',
     operatorUrl: () => !!(mcUrl() && !settings.mc_auto),
-    // the mDNS path's own rule, and never over a connect already in flight (an mDNS hit on another address)
-    connect: (url, opts) => { if (mcState === 'connecting' || mcState === 'open') return; if (!autoJoinAllowed(url)) return; if (!transport || transport.url !== url) connectMc(url, opts); },
+    // the mDNS path's own rule. F729: a connect in flight is left alone while it can still answer; a redial of a dead
+    // remembered address is not one (it sits in 'connecting' for 8 s of each pass, and the hits were dropped)
+    connect: (url, opts) => { if (mcState === 'open') return; if (mcState === 'connecting' && !(transport.silentMs >= SWEEP_REPLACE_SILENT_MS)) return; if (!autoJoinAllowed(url)) return; if (!transport || transport.url !== url) connectMc(url, opts); },
     log, wsFactory,
     isOnline: () => !(typeof navigator !== 'undefined' && navigator.onLine === false),
     ...over,
