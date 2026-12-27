@@ -52,7 +52,7 @@ function log(msg, cls = 'li') {
 // a control (hill) station -78 (F383 -75, then 10% larger), exit band PRESENCE_EXIT_BAND_DB, until the outdoor walk, F383; every other kind -74); anything
 // else is the operator's or MC's override. 0.8 s dwell = get in range, brief pause, green (bench-tuned 2026-09-04). captureS/netCap belong to kind 5 (§5d.1): seconds ONE net
 // player needs for ONE phase, and the clamp on how much a rush can stack.
-const DEFAULTS = { kind: 'respawn', team: 1, id: 1, tx: 'high', threshold: 0, thrV: 2, dwell: PRESENCE_DWELL_MS, game: 0, mcArmed: null, mc: '', mc_auto: false, mcLastBoundAt: 0,
+const DEFAULTS = { kind: 'respawn', team: 1, id: 1, tx: 'high', threshold: 0, thrV: 2, dwell: PRESENCE_DWELL_MS, game: 0, mcArmed: null, mc: '', mc_auto: false, mcLastBoundAt: 0, liveHeardAt: 0,
   captureS: HILL_CAPTURE_S, netCap: HILL_NET_CAP };
 const DEMO = /[?&](stage|demo)\b/.test(typeof location !== 'undefined' ? location.search : '');   // the stage harness: no radio, fake players
 // F345: settings saved before thrV 2 hold the old -74 default as if chosen; migrateThreshold reads it as 0 once.
@@ -419,11 +419,14 @@ function waitForNamed() {
     startUtilityDiscovery();
   }, NAMED_SEARCH_AFTER_MS);
 }
-/** F729: the F443 MC-link lock holds only for a station really in play. `mcArmed` and `live` persist across sessions, so
- *  a finished match, or no bind within AUTOJOIN_LOCK_MS and no MC tamper lock, frees the link (not the range lock). */
+/** F729: the one "station in play" rule, for the F443 MC-link lock and for discovery (not the range lock). `mcArmed` and
+ *  `live` persist across sessions, so it also needs: the match not over here, and a sign of a current one within
+ *  AUTOJOIN_LOCK_MS: bound to MC, or (a hill is out of Wi-Fi for a whole match) a live-bit player heard. Or a tamper lock. */
 function mcLinkInPlay() {
-  return rangeLocked() && !hillEnded(stationNow())
-    && (a58Locked() || mcState === 'bound' || Date.now() - (Number(settings.mcLastBoundAt) || 0) < AUTOJOIN_LOCK_MS);
+  if (!rangeLocked() || hillEnded(stationNow()) || (settings.kind === 'powerup' && puFollower.follows && puFollower.ended)) return false;
+  const recent = at => Date.now() - (Number(at) || 0) < AUTOJOIN_LOCK_MS;
+  return a58Locked() || mcState === 'bound' || recent(settings.mcLastBoundAt)
+    || (!!settings.mcLastBoundAt && recent(settings.liveHeardAt));   // never bound: no MC to protect
 }
 function connectMc(rawUrl, { wsFactory, trusted = true, pub, secret } = {}) {
   if (!rawUrl) return;
@@ -482,20 +485,14 @@ const SWEEP_REPLACE_SILENT_MS = 3000;
 /** F729: a discovery hit (sweep or mDNS) must not cut a dial that may still answer: welcomed, waiting for its welcome on
  *  an open socket, or only just started. */
 const dialMayAnswer = () => mcState === 'open' || (mcState === 'connecting' && !(transport.silentMs >= SWEEP_REPLACE_SILENT_MS));
-/** U-M2 (review 2026-10-03): F443 locks the MC link in play, and discovery must not get round it. Armed or live and
- *  not editing, an auto-join goes only to the SAME Mission Control: the host of `settings.mc`, or of the LAN url
+/** U-M2 (review 2026-10-03): F443 locks the MC link in play, and discovery must not get round it. In play
+ *  (`mcLinkInPlay`), an auto-join goes only to the SAME Mission Control: the host of `settings.mc`, or of the LAN url
  *  the held tunnel pub belongs to (`brxu.pub_url`). Another MC's welcome would become `settings.mc` and its
- *  station_config would re-arm the station. Refused, it says why (once a minute per address).
- *
- *  Round 2 (review 2026-10-04): `mcArmed` and `live` persist across sessions, so "in play" alone stranded a station
- *  whose MC came back on a new IP the next day. The guard is for a station repointed MID-MATCH, so it holds only while
- *  the station was bound to its MC within AUTOJOIN_LOCK_MS (`settings.mcLastBoundAt`, stamped whenever the link
- *  enters or leaves bound, and saved so a phone restart mid-match keeps it). A mid-match drop is seconds to minutes;
- *  a match is about 10 minutes; a later session is hours away. A station never bound has no MC to protect. */
+ *  station_config would re-arm the station. Refused, it says why (once a minute per address). */
 function autoJoinAllowed(url) {
   let held = [settings.mc];
   try { held.push(localStorage.getItem(pubUrlKey(KEY_PREFIX))); } catch (_) { /* ignore */ }
-  return mcLink.allowAutoJoin(url, { inPlay: rangeLocked() && !hillEnded(stationNow()), lastBoundAt: a58Locked() ? Date.now() : settings.mcLastBoundAt,
+  return mcLink.allowAutoJoin(url, { inPlay: mcLinkInPlay(), lastBoundAt: Date.now(),   // mcLinkInPlay has judged the age
     heldUrls: held, remembered: settings.mc, log });
 }
 let _watching = false;
@@ -703,6 +700,9 @@ function tick() {
   presence.game = follows ? 0 : settings.game;
   settleWhistle(now);   // F598 (1): a throttled tick that crossed the whistle steps to it on presence as of the whistle
   presence.tick(now);
+  // F729: the station's own evidence of a running match (mcLinkInPlay), saved so a restart mid-match keeps it
+  if (Date.now() - (settings.liveHeardAt || 0) > 30000
+      && presence.players().some(p => p.state & PLAYER_STATE.live && !(p.ageMs > presence.expiryMs))) { settings.liveHeardAt = Date.now(); save(); }
   // Bench 2026-10-02: say when a player is HEARD on this station and when they leave (edges only), so a field log
   // can tell "never heard him" from "heard him and did not count him".
   // F440: a player in the circle (present or sighted, as the point counts) not heard for QUIET_MS is logged once per silence, with its last few gaps: a sparse

@@ -283,9 +283,11 @@ passive beacon: it needs **no** MC contact for the rest of the game (same island
 **A utility phone finds MC again (F443, F729).** Its sweep takes the phone's own /24 first (F696). An address that discovery remembered gives way to a sweep hit once
 its dial has had no open socket for 3 s. An address the operator named (typed or scanned) has 20 s to welcome the
 phone; after that, with the station out of play, the sweep and mDNS run beside its redial and may join another MC.
-A station is **in play** for this and for the MC-link lock when its RANGE panel is locked, its hill's match is not
-over, and it is bound, was bound in the last 10 minutes, or holds an MC tamper lock (A58). `mcArmed` alone does not
-count: it persists across sessions. The RANGE lock itself does not use this rule.
+A station is **in play** for this and for the MC-link lock (one rule) when its RANGE panel is locked, the match it
+follows has not ended, and it is bound, was bound in the last 10 minutes, has heard a player advert with the live bit in
+the last 10 minutes (a hill is out of Wi-Fi for a whole match), or holds an MC tamper lock (A58). The live-advert sign
+needs a station that was bound at least once. `mcArmed` alone does not count: it persists across sessions. The RANGE
+lock itself does not use this rule.
 
 ## 5c. `station_config` (M-NET, MC → utility phone) — the arming message
 

@@ -7,6 +7,7 @@ import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeEl, flush } from './_helpers.mjs';
 import { makeEnvelope, encode } from '../src/transport/envelope.js';
+import { encodeUuid, PLAYER_STATE } from '../src/beacon.js';
 
 const elements = new Map();
 function elFor(id) { if (!elements.has(id)) elements.set(id, makeEl(id)); return elements.get(id); }
@@ -36,9 +37,8 @@ class FakeWebSocket {
 }
 Object.defineProperty(global, 'WebSocket', { value: FakeWebSocket, configurable: true, writable: true });
 
-const realSetInterval = global.setInterval, realSetTimeout = global.setTimeout;
-global.setInterval = (...a) => { const h = realSetInterval(...a); h.unref?.(); return h; };
-mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+const realSetTimeout = global.setTimeout;
+mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
 
 await import('../src/utility.js');
 for (let i = 0; i < 1000 && !global.window?.brxUtility?.transport; i++) await new Promise(r => realSetTimeout(r, 5));
@@ -99,7 +99,7 @@ test('in a live match with a recent bind, a typed address is refused and no sear
   assert.equal(api.settings.mc, held);
   const before = searched(), probes = sockets.filter(s => s.url === LIVE).length;
   await advance(60000);
-  assert.equal(searched(), before);
+  assert.ok(searched() <= before, 'no new search');   // the log is a ring: an old line may have left it
   assert.equal(sockets.filter(s => s.url === LIVE).length, probes);
   stop();
 });
@@ -147,5 +147,38 @@ test('a tamper lock keeps discovery off another MC, and a refusal by the named M
   const joins = () => api.log.filter(l => l.includes('CONNECTING ' + LIVE)).length, was = joins();
   await advance(40000);
   assert.ok(joins() > was, 'the other MC is dialled');
+  stop();
+});
+
+/** A player in this match, heard on the air for one tick. */
+async function hearLivePlayer() {
+  const adv = encodeUuid({ role: 'player', id: 7, team: 0, state: PLAYER_STATE.alive | PLAYER_STATE.live, game: 5 });
+  api.presence.observe([adv], -50, Date.now());
+  await advance(600);
+}
+
+test('a hill out of Wi-Fi for a long match stays locked while it hears live players, and frees 10 minutes after', async () => {
+  if (api.transport) api.transport.close();
+  Object.assign(api.settings, { kind: 'control', mcArmed: { game: 5 }, hillEndsAt: null, lockUntil: 0,
+    mcLastBoundAt: Date.now() - 30 * 60000, liveHeardAt: 0 });
+  await hearLivePlayer();
+  assert.ok(api.settings.liveHeardAt > 0, 'control: the station noted the live player');
+  const held = api.settings.mc, other = 'ws://10.0.0.60:8766/ws';
+  type(other);
+  assert.equal(api.settings.mc, held, 'a typed address is refused');
+  api.joinFromMdns(other);
+  assert.ok(!sockets.some(s => s.url === other), 'and discovery does not join it');
+  await advance(11 * 60000);
+  type(other);
+  assert.equal(api.settings.mc, other);
+  stop();
+});
+
+test('a finished hill match is not locked, even with a live player heard', async () => {
+  Object.assign(api.settings, { mcArmed: { game: 5 }, hillEndsAt: 1000, mcLastBoundAt: Date.now() - 30 * 60000, liveHeardAt: 0 });
+  await hearLivePlayer();
+  const other = 'ws://10.0.0.61:8766/ws';
+  type(other);
+  assert.equal(api.settings.mc, other);
   stop();
 });
