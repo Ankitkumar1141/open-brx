@@ -14,7 +14,7 @@ const NET_WHY = 'gun liveness probe (spawn)';
 const LOCK_BY = SPAWN_NET_MS + GUN_PROBE_REPLY_MS;
 
 function rig({ store = mkStorage() } = {}) {
-  const h = { t: 1_000_000, timers: [], writes: [], logs: [], locks: [], everLocked: false, store,
+  const h = { t: 1_000_000, skew: 0, timers: [], writes: [], logs: [], locks: [], everLocked: false, store,
     // the gun and the link: `answerMs` per answer, `lose(frame)` drops one notification, `writeMs` holds a write back, `settleMs` is the rest of a long write,
     // `late` = the plugin's write answers come late, `ok(why)` = what the link reports for a write
     gun: { hung: false, answerMs: 120, lose: () => false }, link: { up: true, writeMs: 0, settleMs: 0, late: 0, ok: () => true } };
@@ -35,7 +35,7 @@ function rig({ store = mkStorage() } = {}) {
     if (h.link.settleMs) at(h.link.settleMs, () => resolve(ok)); else resolve(ok);
   }));
   h.engine = () => {
-    const eng = new Engine({ writer: h.writer, emit: () => {}, report: () => {}, now: () => h.t, wallNow: () => h.t, synced: () => true,
+    const eng = new Engine({ writer: h.writer, emit: () => {}, report: () => {}, now: () => h.t + h.skew, wallNow: () => h.t, synced: () => true,
       storage: store, log: m => h.logs.push(m), delay: (ms, fn) => at(ms, fn), rng: () => 0 });
     eng.onGunLock = lock => h.locks.push({ at: h.t, lock });
     return eng;
@@ -178,7 +178,7 @@ test('F731: a respawn `$SPAWN` with no answer is judged the same way', async () 
   assert.ok(h.locks[0].at - h.spawnAt() <= LOCK_BY + 600, 'timed from the respawn burst');
 });
 
-test('F731: a webview that froze over the reply window waits one more window before it judges', async () => {
+test('F731: a webview that froze asks again after it wakes, and judges only that read', async () => {
   const h = rig(); await h.arm();
   h.gun.lose = () => h.t - h.spawnAt() < 1300;   // the first answers are lost, so the net's own read goes out
   for (let i = 0; i < 100 && !h.netProbes(); i++) await h.run(50);
@@ -189,8 +189,23 @@ test('F731: a webview that froze over the reply window waits one more window bef
   // and a gun that really hangs is still found after the freeze
   const g = rig(); await g.arm(); g.gun.hung = true;
   for (let i = 0; i < 100 && !g.netProbes(); i++) await g.run(50);
-  await g.step(8000); await g.run(1500);
-  assert.equal(g.eng.state().gunLocked, true);
+  await g.step(8000); await g.run(2000);
+  assert.equal(g.eng.state().gunLocked, true); assert.equal(g.netProbes(), 2, 'by a new read');
+  // the wake-up backlog: the write answers and the gun's answers both reach JS 2 s late, so the new read is void too
+  const b = rig(); await b.arm(); b.gun.lose = () => b.t - b.spawnAt() < 1300;
+  for (let i = 0; i < 100 && !b.netProbes(); i++) await b.run(50);
+  b.timers.length = 0; b.link.late = 1; b.gun.answerMs = 2000;
+  b.t += 8000; b.eng.tick(); await flush(); await b.run(1900);
+  assert.equal(b.locks.length, 0);
+  b.link.late = 0; b.gun.answerMs = 120; await b.run(4000);
+  assert.equal(b.locks.length, 0);
+});
+
+test('F731: a clock sync that steps back holds nothing up', async () => {
+  const h = rig(); await h.arm(); h.gun.hung = true; await h.run(700);
+  assert.ok(h.eng._spawnNet, 'control: the check is open');
+  h.skew = -60000; await h.run(3200);
+  assert.equal(h.eng.state().gunLocked, true); assert.equal(h.eng.gunLocked.spawn, true);
 });
 
 test('F731: a spawn write the link reports lost is F416\'s, never this verdict\'s evidence', async () => {

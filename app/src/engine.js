@@ -263,7 +263,7 @@ export const GUN_PROBE_REPLY_MS = 1000;
 export const SPAWN_NET_MS = 1000;
 export const SPAWN_NET_PROBES = 3;
 /** F731: a gap between two ticks (250 ms apart) past this means the webview froze or the clock stepped, so the gun's answer
- *  can still wait behind this tick: the reply window starts again, once. */
+ *  can still wait behind this tick. The read in flight proves nothing, and a new one is asked. */
 const SPAWN_NET_TICK_GAP_MS = 750;
 export const GUN_RECOVERY_RETRY_MS = 1000;
 export const GUN_RECOVERY_MAX_WRITES = 3;
@@ -4469,6 +4469,10 @@ export class Engine {
   _gunLockTick(now) {
     const gap = this._lockTickAt ? now - this._lockTickAt : 0; this._lockTickAt = now;
     if (this.gunLocked) return;
+    if (gap < 0 || gap > SPAWN_NET_TICK_GAP_MS) {   // F731: only a read asked and confirmed after the jump can say anything
+      if (this._gunProbe && this._gunProbe.spawn && !this._gunProbe.writing) this._gunProbe = null;
+      if (this._spawnNet) { this._spawnNet.at = Math.min(this._spawnNet.at, now); this._gunProbeRetryAt = Math.min(this._gunProbeRetryAt, now + GUN_RECOVERY_RETRY_MS); }
+    }
     if (this.phase !== 'live' || !this.spawned || !this.alive || !this.bleUp || this.rc.infersNothing || this.resync || this.tutorial || this._cure || this._operatorResyncPending) {
       this._gunProbe = null; return;
     }
@@ -4489,7 +4493,6 @@ export class Engine {
       return;
     }
     if (now - p.sentAt < GUN_PROBE_REPLY_MS) return;
-    if (p.spawn && !p.held && gap > SPAWN_NET_TICK_GAP_MS) { p.held = true; p.sentAt = now; return; }
     this._gunProbe = null; this._spawnNet = null;
     this.gunLocked = { at: now, match_id: this.matchId, ...(p.spawn ? { spawn: true } : {}) };
     this.moment = { kind: 'gun_locked', at: now };

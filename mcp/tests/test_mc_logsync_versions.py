@@ -83,14 +83,17 @@ def test_a_locked_gun_pulls_its_phones_log_once_per_lock():
     beat()                               # KEEP POWER ON: the claim blinks while the phone re-arms the gun (F694)
     beat(gun_locked=True)
     assert len(pulls(net)) == 1, "the same lock"
+    beat(alive=False)                    # the recovery booked its death: the lock is over
+    beat(gun_locked=True)
+    assert len(pulls(net)) == 2, "a new lock inside the minute"
     beat(120_000)
     beat(gun_locked=True)
-    assert len(pulls(net)) == 2, "a later lock is a new one"
+    assert len(pulls(net)) == 3, "a later lock is a new one"
 
     s.options["log_sync"] = "manual"
     beat(120_000)
     beat(gun_locked=True)
-    assert len(pulls(net)) == 2, "`log_sync: manual` silences it like every automatic ask"
+    assert len(pulls(net)) == 3, "`log_sync: manual` silences it like every automatic ask"
 
 
 def test_offer_triggers_a_pull_and_is_gated_too():

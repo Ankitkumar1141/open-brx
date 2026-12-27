@@ -209,7 +209,7 @@ Built in F272, in three parts:
    So when the link reports the spawn or respawn burst delivered and no frame comes for 1 s (`SPAWN_NET_MS`), the
    node sends one `$LIFE` read; with no frame for 1 s more it raises the same lock, about 2 s after `$SPAWN`. A read
    that the plugin confirmed late does not count (the gun's answers come on the same channel), and after three such
-   reads the 8 s clock decides alone. A webview that froze gets one more reply window. An answer that comes after the
+   reads the 8 s clock decides alone. After a webview freeze or a clock step only a new read counts. An answer that comes after the
    verdict, on a link that did not drop, clears the lock.
 3. **After the power-cycle.** The link drops (the radio resets with the MCU), the forever-reconnect loop relinks,
    and a LIVE relink reconciles (S7.1): head re-write, disarmed window, re-arm at the real pools. That path exists.

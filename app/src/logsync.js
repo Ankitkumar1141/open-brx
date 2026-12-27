@@ -217,8 +217,9 @@ export class LogSync {
       // and half a log is worth less than a match. An abort leaves `uploadedThrough` where it was, so
       // the whole tail is re-sent later — MC only ever assembles a complete `last`-terminated stream.
       if (t.state !== 'bound') throw new Error('link dropped mid-upload');
-      const ph = this._inPlay();
+      const ph0 = this._phase(), ph = this._inPlay();
       if (ph) throw new Error(`match went ${ph} mid-upload`);
+      if (ph0 === 'live' && t.ring && t.ring.pending().length) throw new Error('a fact is pending in play');   // F731
       if (t.report('log_data', { seq: i, chunk: chunks[i], last: i === chunks.length - 1 }) === false) {
         // This refusal can be DETERMINISTIC, and then the retry is an infinite loop. `chunkBytes`
         // measures the RAW text, but the envelope measures the JSON: a quote-dense chunk (the log

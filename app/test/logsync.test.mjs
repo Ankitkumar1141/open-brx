@@ -84,7 +84,11 @@ test('F731: a locked gun lets the log go in LIVE, a fact still outranks it, and 
   assert.equal(t.sent[0].body.reason, 'gun_lock');
   assert.equal(t.chunks().length, 2, 'the player is back in the match, so the log stops between two chunks');
   assert.equal(ls.state(), 'held(live)'); assert.equal(ls.uploadedThrough, 0);
-  stopped = true; t.onReport = null; timers.fire(); await ls._inflight;
+  stopped = true;
+  t.onReport = kind => { if (kind === 'log_data') t.facts = [{ seq: 5, type: 'possession' }]; };   // a fact lands mid-upload
+  timers.fire(); await ls._inflight;
+  assert.equal(t.chunks().length, 3, 'one more chunk, then the fact goes first'); assert.equal(ls.state(), 'held(1 facts pending)');
+  t.facts = []; t.onReport = null; timers.fire(); await ls._inflight;
   assert.equal(t.chunks().at(-1).body.last, true); assert.equal(ls.uploadedThrough, 4000);
   ph.v = 'armed'; ls.request('gun_lock');
   assert.equal(ls.state(), 'held(armed)', 'the exception is for LIVE only');

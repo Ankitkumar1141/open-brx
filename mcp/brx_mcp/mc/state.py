@@ -74,7 +74,7 @@ OPTION_VALUES: dict[str, tuple[str, ...]] = {"log_sync": ("auto", "manual")}
 LOG_STATES = ("none", "offered", "pulling", "held", "complete")
 PULL_REASONS = ("recap", "offer", "manual", "reconnect", "gun_lock")
 # F731: one `gun_lock` ask per lock. A lock's claim blinks while the phone re-arms the gun (F694), so a claim that comes
-# back this soon is the same lock. A real second lock needs a power cycle, a headset join and a respawn first.
+# back this soon is the same lock, unless a status in between showed the death that a recovery books.
 GUN_LOCK_PULL_GAP_MS = 60_000
 # 2026-09-16: how long the PRE-ARM CHECK shows a pushed gun as WAITING before it calls the silence a
 # failure. A gun echoes a head inside ~1.5 s and the phone heartbeats every ~2 s, so 10 s is generous.
@@ -4235,6 +4235,8 @@ class Session:
             nv["gun_locked"] = True
             if not was_locked:
                 self._pull_lock_log(nid, t_recv)
+        elif body.get("alive") is False:
+            self._lock_pull_t.pop(nid, None)       # F731: the recovery books a death, so the next claim is a new lock
         # F289: the phone still owes the write that ends spawn protection. True-only and restated on
         # every heartbeat like `gun_locked`, so a status without it is the newest evidence that it ended.
         nv.pop("protect_owed", None)
