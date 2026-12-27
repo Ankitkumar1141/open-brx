@@ -1,0 +1,10 @@
+{
+  "name": "brx-bonjour",
+  "version": "0.1.0",
+  "description": "Open BRX: iOS Bonjour browse for Mission Control, under capacitor-zeroconf's JS name (it has no Swift package)",
+  "private": true,
+  "files": ["ios/Sources", "Package.swift"],
+  "license": "MIT",
+  "peerDependencies": { "@capacitor/core": ">=8.0.0" },
+  "capacitor": { "ios": { "src": "ios" } }
+}

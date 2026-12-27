@@ -337,6 +337,9 @@ CoreBluetooth or the camera without the corresponding usage string**, and the cr
   to false (`RELEASING.md`, *Public release*). `isInspectable` needs iOS 16.4; below that (or on any build where the
   native call fails) the panel shows the switch as UNSUPPORTED rather than ON/OFF or an error. The iOS
   plugin is written but not yet built with Xcode — the `iphone-build` skill exercises it on the MacBook.
+- **A plugin needs a `Package.swift` to reach the iPhone.** `cap sync ios` leaves out a plugin that has only a
+  podspec, and says nothing. `scripts/check-ios-plugins.mjs` fails `ios:setup` then. `capacitor-zeroconf` is such a
+  plugin, so `plugins/brx-bonjour` finds Mission Control on iOS under the same JS name, `ZeroConf`.
 - **iOS deployment target is 16.2** (`scripts/ios-setup.sh` writes it), so an iPhone X (which tops out at iOS 16.7) is supported.
 - The app's arm sequence in `src/app.js` mirrors `mcp/brx_mcp/gameconfig.py`. If you change the
   protocol frames, change both — the Python side is the reference implementation and has the tests.

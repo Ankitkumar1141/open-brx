@@ -23,6 +23,7 @@ else
   echo "==> iOS platform present; syncing web assets + plugins"
   npx cap sync ios
 fi
+node scripts/check-ios-plugins.mjs   # F728: cap sync drops a plugin with no Package.swift and says nothing
 
 set_str() {  # key, value — add or overwrite, idempotent
   $PB -c "Set :$1 $2" "$PLIST" 2>/dev/null || $PB -c "Add :$1 string $2" "$PLIST"
