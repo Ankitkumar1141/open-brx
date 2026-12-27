@@ -508,7 +508,7 @@ held a result for that `match_id` whose `winner` or `outcome` differs.
 
 ### 3.14 Background log sync (contracts A25) — game sync has priority
 
-`pull_log` is answered by the node only when **not ARMED and not LIVE** and **`ring.pending() === 0`** (no
+`pull_log` is answered by the node only when **not ARMED and not LIVE** (F731: LIVE with a locked gun is allowed) and **`ring.pending() === 0`** (no
 unacked fact in the store-and-forward ring, §5a). Otherwise the request is parked and retried on a 5 s → 60 s
 backoff until it can be served; a reconnect re-sends `log_offer` so MC asks again. The upload is the existing
 `log_offer` + `log_data` chunk stream (≤ 48 KB), one chunk in flight, the next only after the socket buffer

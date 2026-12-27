@@ -218,6 +218,7 @@ const logsync = new LogSync({
   // upload can say that, and this is the one place that knows an upload completed.
   onUploaded: through => { logRing.pulled(through); _framesSynced = _framesPending; const ev = _evidenceBySeq.get(through); if (ev != null) clearLockEvidence(engine.storage, ev); for (const k of _evidenceBySeq.keys()) if (k <= through) _evidenceBySeq.delete(k); },
 });
+logsync.stopped = () => engine.statusBody().gun_locked === true;   // F731: exactly what MC sees when it asks
 
 // ---------- utility items: watch for stations during a match, and advertise ourselves as a player ----------
 // The beacon scan feeds Presence; the engine gets a snapshot every tick (utility.md §3). Nothing here blocks

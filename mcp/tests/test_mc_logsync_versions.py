@@ -63,6 +63,36 @@ def test_pull_at_recap_and_the_log_sync_gate():
     assert pulls(net) == [], "log_sync: manual must silence the automatic recap ask"
 
 
+def test_a_locked_gun_pulls_its_phones_log_once_per_lock():
+    """F731: the phones of 2026-12-06 were gone by the recap, so MC asks as soon as a status says `gun_locked`."""
+    s, net, clock, ps = mk_session(2)
+    online(s, net, clock, ps[0], 0)
+    online(s, net, clock, ps[1], 1)
+
+    def beat(after_ms=2000, **body):
+        clock["t"] += after_ms
+        net.simulate_status("node0", {"arm_state": "live", "alive": True, **body}, clock["t"])
+
+    s._log_asked.add("node0")            # an older automatic ask the phone parked must not refuse this one
+    net.pushed.clear()
+    beat()
+    assert pulls(net) == [], "control: no lock, no ask"
+    for _ in range(5):
+        beat(gun_locked=True)
+    assert pulls(net) == [("node0", "gun_lock")], "one ask per lock, and only to the locked phone"
+    beat()                               # KEEP POWER ON: the claim blinks while the phone re-arms the gun (F694)
+    beat(gun_locked=True)
+    assert len(pulls(net)) == 1, "the same lock"
+    beat(120_000)
+    beat(gun_locked=True)
+    assert len(pulls(net)) == 2, "a later lock is a new one"
+
+    s.options["log_sync"] = "manual"
+    beat(120_000)
+    beat(gun_locked=True)
+    assert len(pulls(net)) == 2, "`log_sync: manual` silences it like every automatic ask"
+
+
 def test_offer_triggers_a_pull_and_is_gated_too():
     s, net, clock, ps = mk_session(1)
     online(s, net, clock, ps[0], 0)

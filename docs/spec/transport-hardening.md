@@ -205,6 +205,12 @@ Built in F272, in three parts:
    it."), and the node reports `status.gun_locked = true` so the MC board shows it too. This is the missing half
    of F208: the pool-staleness watchdog it asks for is this clock, and the "way back" is the power-cycle plus the
    existing reconnect and head re-write (`node.md` §3.10).
+   **F731, the fast form at a spawn.** A healthy gun answers `$SPAWN` within 213 ms (291 field spawns and respawns).
+   So when the link reports the spawn or respawn burst delivered and no frame comes for 1 s (`SPAWN_NET_MS`), the
+   node sends one `$LIFE` read; with no frame for 1 s more it raises the same lock, about 2 s after `$SPAWN`. A read
+   that the plugin confirmed late does not count (the gun's answers come on the same channel), and after three such
+   reads the 8 s clock decides alone. A webview that froze gets one more reply window. An answer that comes after the
+   verdict, on a link that did not drop, clears the lock.
 3. **After the power-cycle.** The link drops (the radio resets with the MCU), the forever-reconnect loop relinks,
    and a LIVE relink reconciles (S7.1): head re-write, disarmed window, re-arm at the real pools. That path exists.
    What is new is that a reconcile after a `gun_locked` verdict must NOT keep the stale pools: a power-cycled gun

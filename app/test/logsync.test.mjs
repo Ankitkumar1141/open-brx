@@ -69,6 +69,27 @@ test('logsync: LIVE and ARMED hold the pull; the match ending serves it (A25 gat
   assert.equal(timers.size(), 0, 'nothing left armed once it is delivered');
 });
 
+test('F731: a locked gun lets the log go in LIVE, a fact still outranks it, and a recovery stops it', async () => {
+  const timers = fakeTimers(), t = new FakeTransport(), ph = { v: 'live' };
+  let stopped = true;
+  const ls = new LogSync({ transport: () => t, snapshot: snapshotter(lines(4000)), phase: () => ph.v,
+    timers, sleep: async () => {}, chunkBytes: 8 * 1024 });
+  ls.stopped = () => stopped;
+  t.facts = [{ seq: 4, type: 'hit_taken' }];
+  ls.request('gun_lock');
+  assert.equal(ls.state(), 'held(1 facts pending)');
+  t.facts = [];
+  t.onReport = kind => { if (kind === 'log_data' && t.chunks().length === 2) stopped = false; };   // the gun relinks mid-upload
+  timers.fire(); await ls._inflight;
+  assert.equal(t.sent[0].body.reason, 'gun_lock');
+  assert.equal(t.chunks().length, 2, 'the player is back in the match, so the log stops between two chunks');
+  assert.equal(ls.state(), 'held(live)'); assert.equal(ls.uploadedThrough, 0);
+  stopped = true; t.onReport = null; timers.fire(); await ls._inflight;
+  assert.equal(t.chunks().at(-1).body.last, true); assert.equal(ls.uploadedThrough, 4000);
+  ph.v = 'armed'; ls.request('gun_lock');
+  assert.equal(ls.state(), 'held(armed)', 'the exception is for LIVE only');
+});
+
 test('logsync: an unacked fact outranks the log, and the backoff climbs 5 -> 10 -> 20 -> ... -> 60 s', async () => {
   const { timers, t, ls } = build();
   t.facts = [{ seq: 4, type: 'death' }];

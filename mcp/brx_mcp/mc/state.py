@@ -72,7 +72,10 @@ PHASES = get_args(Phase)      # the vocabulary itself lives on `types.Phase`, so
 OPTION_DEFAULTS: dict[str, Any] = {"log_sync": "auto"}
 OPTION_VALUES: dict[str, tuple[str, ...]] = {"log_sync": ("auto", "manual")}
 LOG_STATES = ("none", "offered", "pulling", "held", "complete")
-PULL_REASONS = ("recap", "offer", "manual", "reconnect")
+PULL_REASONS = ("recap", "offer", "manual", "reconnect", "gun_lock")
+# F731: one `gun_lock` ask per lock. A lock's claim blinks while the phone re-arms the gun (F694), so a claim that comes
+# back this soon is the same lock. A real second lock needs a power cycle, a headset join and a respawn first.
+GUN_LOCK_PULL_GAP_MS = 60_000
 # 2026-09-16: how long the PRE-ARM CHECK shows a pushed gun as WAITING before it calls the silence a
 # failure. A gun echoes a head inside ~1.5 s and the phone heartbeats every ~2 s, so 10 s is generous.
 SYNC_ACK_TIMEOUT_MS = 10_000
@@ -757,6 +760,7 @@ class Session:
         # and by the first `log_data` chunk (the node is answering). The manual button is never deduped:
         # "manual" means the button is the only asker, not that the button stops working.
         self._log_asked: set[str] = set()
+        self._lock_pull_t: dict[str, int] = {}     # F731: node_id -> when its last `gun_lock` ask went out
         # B7: node_ids with a log STREAM actually in flight (any `log_data` chunk received, not yet the
         # `last` one). Distinct from `_log_asked` above (which a manual ask deliberately never joins, and
         # which itself clears on the FIRST chunk so a `reconnect`+`offer` double-fire on the same hello
@@ -4226,9 +4230,11 @@ class Session:
             nv["cure"] = cure
         # F272: this is a positive verdict, never a truthy flag. Every heartbeat restates it, so
         # false, absence, junk and an older app all clear the previous claim.
-        nv.pop("gun_locked", None)
+        was_locked = nv.pop("gun_locked", None) is True
         if body.get("gun_locked") is True:
             nv["gun_locked"] = True
+            if not was_locked:
+                self._pull_lock_log(nid, t_recv)
         # F289: the phone still owes the write that ends spawn protection. True-only and restated on
         # every heartbeat like `gun_locked`, so a status without it is the newest evidence that it ended.
         nv.pop("protect_owed", None)
@@ -6358,6 +6364,17 @@ class Session:
     def pull_log(self, nid: str, reason: str = "manual") -> bool:
         """`pull_log_refusal` as a bool: whether the ask went out."""
         return self.pull_log_refusal(nid, reason) is None
+
+    def _pull_lock_log(self, nid: str, t_recv: int) -> None:
+        """F731: a gun just locked, so ask its phone for the log now. On 2026-12-06 the phones were force-closed or
+        off the Wi-Fi by the recap, and the evidence went with them. The phone answers in play because its player
+        cannot play (`logsync.js`). An older ask it parked (`_log_asked`) must not refuse this one."""
+        last = self._lock_pull_t.get(nid)
+        if last is not None and t_recv - last < GUN_LOCK_PULL_GAP_MS:
+            return
+        self._log_asked.discard(nid)
+        if self.pull_log(nid, "gun_lock"):
+            self._lock_pull_t[nid] = t_recv
 
     def _set_log(self, nid: str, state: str, *, reason: str | None = None,
                  lines: int | None = None, nbytes: int | None = None) -> None:

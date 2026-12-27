@@ -256,6 +256,15 @@ export const QUERY_POLL_MS = 20000;
 export const GUN_SILENT_MS = 8000;
 export const GUN_PROBE_GAP_MS = 3000;
 export const GUN_PROBE_REPLY_MS = 1000;
+/** F731 (field 2026-12-06): a gun that hangs in the countdown never answers `$SPAWN`, and F272 needs about 12 s to say so.
+ *  A healthy gun answers in 213 ms at most (291 field spawns and respawns). So with no frame SPAWN_NET_MS after a delivered
+ *  `$SPAWN`, one `$LIFE` read goes out, and with no frame GUN_PROBE_REPLY_MS after that the same F272 lock is raised. A read
+ *  the link did not confirm on time is asked again, SPAWN_NET_PROBES in all; then F272 decides alone. */
+export const SPAWN_NET_MS = 1000;
+export const SPAWN_NET_PROBES = 3;
+/** F731: a gap between two ticks (250 ms apart) past this means the webview froze or the clock stepped, so the gun's answer
+ *  can still wait behind this tick: the reply window starts again, once. */
+const SPAWN_NET_TICK_GAP_MS = 750;
 export const GUN_RECOVERY_RETRY_MS = 1000;
 export const GUN_RECOVERY_MAX_WRITES = 3;
 /** F264 ⚠ A HAZARD WITH A NAME, AND THIS IS THE ONLY READING OF IT. `PROBE_LIFE` and every shield-regen grant are
@@ -760,7 +769,7 @@ export const PERSIST_TRANSIENT = Object.freeze({
   // probes, cures and checks in flight: a pending write is not evidence after a restart
   _queryAt: 'probe in flight', _probeSeen: 'probe in flight', _probeSeq: 'probe sequence', _magQuery: 'one magazine query in flight', _lifeAskAt: 'when the last $LIFE probe went out (its $HP token stays open past a later $QUERY start)', _operatorResyncPending: 'F287: the operator can resend',
   _cure: 'cure in flight', _cureLife: 'cure bound per life (life numbers restart)', _cureAt: 'cure cooldown: a restart allows one more cure', _pollAt: 'heartbeat poll clock',
-  _probedLife: 'spawn read-back per life', cure: 'the cure verdict, re-earned', _gunProbe: 'F272: deliberately ephemeral', _gunProbeSeq: 'F272 probe sequence',
+  _probedLife: 'spawn read-back per life', cure: 'the cure verdict, re-earned', _gunProbe: 'F272: deliberately ephemeral', _gunProbeSeq: 'F272 probe sequence', _spawnNet: 'F731: a spawn is judged only by the app that wrote it', _lockTickAt: 'F731 tick clock',
   _gunProbeRetryAt: 'F272 probe clock', _gunLifeAt: 'F272 probe clock', _gunRecovery: 'F272 recovery in flight (`gunLocked` persists)', _gunRecoverySeq: 'F272 sequence',
   resync: '§3.10 state machine: the relink runs its own', _resyncRevive: 'a resync re-arm in flight',
   _spawnCheck: 'F416 check in flight', _quietFrom: 'F416 radio-quiet window', _quietUntil: 'F416 radio-quiet window', _quietOpen: 'F416 radio-quiet window',
@@ -1044,6 +1053,9 @@ export class Engine {
     // LIVE relink must take the destructive recovery path rather than the ordinary keep-pools reconcile.
     this._gunProbe = null; this._gunProbeSeq = 0; this._gunProbeRetryAt = 0; this._gunLifeAt = 0;
     this._gunRecovery = null; this._gunRecoverySeq = 0; this.gunLocked = null;
+    /** F731: a delivered `$SPAWN` that has no answer yet. @type {{ life: number, at: number, asks: number } | null} */
+    this._spawnNet = null;
+    this._lockTickAt = 0;
     // Per-instance so the bench harness / a future remote flag can turn it on without editing the
     // module, and so the B4 tests exercise the mechanism while the field ships with it off (F163).
     this.linkWatchdog = LINK_WATCHDOG_ENABLED;
@@ -1840,6 +1852,8 @@ export class Engine {
     // `sent`: the hold is over; `reached`: the burst really went out (r1 L1: it can do so after the cap let go).
     // `sirTake`: the burst carries a `sir_pool` take (a late start's table), claimed when it reaches the gun (`_lifeBurstSent`).
     const burst = this._lifeBurst = { life, at, sent: false, reached: false, sirTake };
+    /** @type {number | null} */
+    let spawnAt = null;   // F731: when `$SPAWN` left the phone; an answer counts from here
     // `lifeBurst` (F493 r1): the play queue never stale-drops this job, and a must-hear line never drops it.
     // Bench 2026-11-14: the typed outcome (brxlink.js WriteOutcome). A `code` failure is our own bug, not a lost write.
     /** @type {{ kind: string, error: string | null } | null} */
@@ -1850,7 +1864,10 @@ export class Engine {
     let stopTold = false;
     const stopSent = () => { if (!onStop || stopTold) return; stopTold = true; if (this._lifeSeq === life) onStop(); };
     const r = this._quietWrite(frames, why, { lifeBurst: true, onOutcome, ...(atSend ? { atSend } : {}),
-      ...(onStop ? { onFrameSent: (/** @type {any} */ f) => { if (f === PLAYX) stopSent(); } } : {}) }, () => this._lifeBurstSent(burst, 'sent'));   // F416 part 2: no station scan while this write is on the radio
+      onFrameSent: (/** @type {any} */ f) => {
+        if (f === PLAYX) stopSent();
+        if (typeof f === 'string' && f.startsWith('$SPAWN,')) spawnAt = this.now();
+      } }, () => this._lifeBurstSent(burst, 'sent'));   // F416 part 2: no station scan while this write is on the radio
     Promise.resolve(r).then(ok => {
       if (ok !== false && ok !== null) stopSent();
       if (ok === false && codeFault) { this._lifeBurstSent(burst, 'write failed'); this._writeBugged(life, frames, why, codeFault.error, burst); return; }
@@ -1864,6 +1881,7 @@ export class Engine {
         }
       }
       if (ok !== false) {
+        this._spawnNetArm(life, frames, spawnAt ?? burst.reachedAt ?? burst.at);   // F731
         if (check) {   // a completed write still needs a weapon read-back
           if (this._spawnCheck === check) { check.heardAt = 0; check.queryAt = 0; check.resentAt = 0; check.asks = 0; this.delay(SPAWN_CHECK_MS, () => this._spawnAsk(check)); }
           this.log(`F416: ${why} write completed; checking weapon state`, 'lk');
@@ -2575,7 +2593,7 @@ export class Engine {
     // (its `_rcPools` stay: the phone has learnt nothing new about the life).
     if (this._rebootQ) { if (this._rebootQ.down) this._rebootDownProven(this._rebootQ); this._rebootQ = null; this.rc.clear(); this._rcAgain = true; }   // F532 down review: the next relink's check decides again
     if (this.gunLocked && !this.gunLocked.dropped) this.gunLocked = { ...this.gunLocked, dropped: true };   // F694: saved with the lock, so an app restart keeps it
-    this.bleUp = false; this.headsetProbing = false; this.lastGunFrameAt = 0; this._gunProbe = null; this._gunProbeRetryAt = 0; this._gunRecovery = null; this._cure = null; this._queryAt = 0; this._magQuery = null; this._operatorResyncPending = null; this.configQuery = null; this._configReadback = null;   // F264/F287: no link, no answer -- an ask in flight can never resolve, and it must not act on the relink
+    this.bleUp = false; this.headsetProbing = false; this.lastGunFrameAt = 0; this._spawnNet = null; this._gunProbe = null; this._gunProbeRetryAt = 0; this._gunRecovery = null; this._cure = null; this._queryAt = 0; this._magQuery = null; this._operatorResyncPending = null; this.configQuery = null; this._configReadback = null;   // F264/F287: no link, no answer -- an ask in flight can never resolve, and it must not act on the relink
     if (pendingResync) this._operatorResult('resync', 'gun link down (RELINK first)', pendingResync);
     const am = /** @type {import('./ammo.js').Ammo} */ (this.am); am.endReload('dropped'); am.gunLever = null; am.cancelSwap(); this._bmapSent = null; this._equipSent = null; this.held = {}; this._buttonUp = {}; this.lastButton = null; this._lightGen = (this._lightGen || 0) + 1; this._ann.clear(); this._gun.clear(); this.log('gun link lost', 'le'); this._changed();
   }   // no link, no reload echo: the takeover would be fiction (pass-2 UX review 2026-09-03); the gen bump means a stray delayed write can't reach a gun that relinks mid-flight either. `held` goes with it: `_onButton` keeps the FIRST edge, so a press whose release never arrived before the drop would read as held forever — and `lastButton` with it, for the same reason: the last thing the gun said would otherwise sit on the diag panel as a live edge the link can no longer complete (review 2026-09-12). `lastGunFrameAt` resets too (B4): a dead watchdog clock must not immediately re-fire the instant the next relink's first frame is still pending
@@ -4395,9 +4413,13 @@ export class Engine {
   // ---------- F272: affirmative gun lock-up detector ----------
   /** Count one proof-of-life read only after the serialized BLE writer says it landed. A rejected/false write
    *  is transport failure, not an unanswered gun, and can never contribute to a lock verdict. */
-  _sendGunProbe(n, now) {
+  _sendGunProbe(n, now, net = /** @type {{ asks: number } | null} */ (null)) {
+    const name = net ? '(spawn)' : `${n}/2`, tag = net ? 'spawn' : n;
+    let late = false;   // F731: the plugin confirmed the write late, so the gun's answer can be late on the same channel
     const token = ++this._gunProbeSeq;
-    const pending = this._gunProbe = { token, n, requestedAt: now, writing: true };
+    /** @type {any} */
+    const pending = this._gunProbe = { token, n, requestedAt: now, writing: true, ...(net ? { spawn: true } : {}) };
+    if (net) net.asks++;
     const retry = message => {
       if (!this._gunProbe || this._gunProbe.token !== token) return;
       this._gunProbe = null; this._gunProbeRetryAt = this.now() + GUN_RECOVERY_RETRY_MS;
@@ -4406,26 +4428,46 @@ export class Engine {
     const settle = ok => {
       if (!this._gunProbe || this._gunProbe.token !== token) return;
       if (ok === false || this.phase !== 'live' || !this.spawned || !this.alive || !this.bleUp || this.gunLocked) {
-        if (ok === false) retry(`gun liveness probe ${n} did not reach the gun — not counted`);
+        if (ok === false) retry(`gun liveness probe ${tag} did not reach the gun — not counted`);
         else this._gunProbe = null;
         return;
       }
+      if (net && (ok !== true || late)) { retry(`gun liveness probe ${tag}: the link is behind — not counted`); return; }
       this._gunProbeRetryAt = 0; pending.writing = false; pending.sentAt = this.now();
     };
-    const failed = e => retry(`gun liveness probe ${n} write failed — not counted: ${e && e.message || e}`);
+    const failed = e => retry(`gun liveness probe ${tag} write failed — not counted: ${e && e.message || e}`);
     // Use the common solicitation path: an answering $HP proves liveness, but it is not evidence that an
     // independently unanswered trigger suddenly worked, so F208/F264's no-fire evidence must survive it.
     const started = () => {
       if (!this._gunProbe || this._gunProbe.token !== token) return;
       this._queryAt = this.now(); this._probeSeen = {};
     };
-    const r = this._askGun(`gun liveness probe ${n}/2`, { deferClock: true, onStart: started });
+    const r = this._askGun(`gun liveness probe ${name}`, /** @type {any} */ ({ deferClock: true, onStart: started,
+      ...(net ? { onOutcome: (/** @type {any} */ o) => { late = !!(o && o.late); } } : {}) }));
     if (r === null) { this._gunProbe = null; return; }
     if (r && typeof r.then === 'function') r.then(settle, failed);
     else { if (r !== false) started(); settle(r); }   // a synchronous writer has no queue to invoke `onStart` for it
   }
 
+  /** F731: a spawn or respawn burst landed. Start the fast check, unless the gun has spoken since `$SPAWN` left the phone.
+   *  ANY frame counts, as in F272: a gun that talks has not hung. A drop, a frame or a new life ends the check. */
+  _spawnNetArm(life, frames, from) {
+    if (this._lifeSeq !== life || !this.alive || this.phase !== 'live' || this.ended || !this.bleUp) return;
+    if (!frames.some(f => typeof f === 'string' && f.startsWith('$SPAWN,'))) return;   // F416 can repair the weapon controls alone
+    if (this.lastGunFrameAt && this.lastGunFrameAt >= from) return;
+    this._gunProbe = null; this._gunProbeRetryAt = 0;   // a read of the life before is no evidence about this one
+    this._spawnNet = { life, at: this.now(), asks: 0 };
+  }
+  /** F731: the gun answered after the spawn verdict, on the link that never dropped: it was late, not hung. */
+  _spawnLockLate() {
+    this.log(`the gun answered ${this.now() - this.gunLocked.at} ms after the spawn lock: late, not locked`, 'le');
+    this.gunLocked = null;
+    if (this.moment && this.moment.kind === 'gun_locked') this.moment = null;
+    this._changed();
+  }
+
   _gunLockTick(now) {
+    const gap = this._lockTickAt ? now - this._lockTickAt : 0; this._lockTickAt = now;
     if (this.gunLocked) return;
     if (this.phase !== 'live' || !this.spawned || !this.alive || !this.bleUp || this.rc.infersNothing || this.resync || this.tutorial || this._cure || this._operatorResyncPending) {
       this._gunProbe = null; return;
@@ -4433,6 +4475,9 @@ export class Engine {
     const p = this._gunProbe;
     if (!p) {
       if (now < this._gunProbeRetryAt) return;
+      const net = this._spawnNet;
+      if (net && (net.life !== this._lifeSeq || net.asks >= SPAWN_NET_PROBES)) this._spawnNet = null;
+      else if (net) { if (now - net.at >= SPAWN_NET_MS) this._sendGunProbe(2, now, net); return; }   // an open F264 read is as silent: do not wait for it
       if (this._queryAt && now - this._queryAt <= QUERY_REPLY_MS) return;   // let an F264 read finish before owning the shared reply token
       const silentSince = Math.max(this.lastGunFrameAt || 0, this._gunLifeAt || 0);
       if (silentSince && now - silentSince >= GUN_SILENT_MS) this._sendGunProbe(1, now);
@@ -4444,10 +4489,12 @@ export class Engine {
       return;
     }
     if (now - p.sentAt < GUN_PROBE_REPLY_MS) return;
-    this._gunProbe = null;
-    this.gunLocked = { at: now, match_id: this.matchId };
+    if (p.spawn && !p.held && gap > SPAWN_NET_TICK_GAP_MS) { p.held = true; p.sentAt = now; return; }
+    this._gunProbe = null; this._spawnNet = null;
+    this.gunLocked = { at: now, match_id: this.matchId, ...(p.spawn ? { spawn: true } : {}) };
     this.moment = { kind: 'gun_locked', at: now };
-    this.log('*** gun locked: two all-zero LIFE probes went unanswered — player must power-cycle ***', 'le');
+    this.log(p.spawn ? '*** gun locked: no answer to $SPAWN or to the LIFE read after it — player must power-cycle ***'
+      : '*** gun locked: two all-zero LIFE probes went unanswered — player must power-cycle ***', 'le');
     if (this.onGunLock) { try { this.onGunLock(this.gunLocked); } catch (_) { /* evidence is best-effort, never the verdict's problem */ } }   // F695
     this._changed();
   }
@@ -6452,7 +6499,8 @@ export class Engine {
   // ---------- BRX frames (§3.2) ----------
   feedFrame(f) {
     this._awake();                   // §3.11: a frame off the gun is proof too — the JS ran to parse it
-    this._gunProbe = null; this._gunProbeRetryAt = 0;   // F272: any MCU frame answers/cancels a pre-verdict liveness probe
+    this._gunProbe = null; this._gunProbeRetryAt = 0; this._spawnNet = null;   // F272/F731: any MCU frame answers/cancels a pre-verdict liveness probe
+    if (this.gunLocked && this.gunLocked.spawn && !this.gunLocked.dropped && this.bleUp && !this._gunRecovery) this._spawnLockLate();
     this.lastGunFrameAt = this.now(); // B4: ANY frame is proof the link is alive — feeds the staleness watchdog in tick()
     const t = toks(f), cmd = t[0];
     // A full head emits zero-pool LCD/HP echoes while it is still crossing the serialized writer. They remain
