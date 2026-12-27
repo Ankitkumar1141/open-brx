@@ -1,7 +1,7 @@
 {
-  "taken": "2026-12-27T18:53:00.064Z",
+  "taken": "2026-12-27T19:15:42.737Z",
   "mc_src": "511d6f5df800b2772fd26ed3485f77c8878aa369",
-  "hud_src": "52e9ef8317ec2a3f6ca71f4eef6fa67b6ff3d311",
+  "hud_src": "34a47ed37a3043626cb71965277b47a6c56a3aa7",
   "mc_shell": "9ea5c65bbafd244cb934229dd67dd1de33c5c2a6",
   "hud_shell": "87c5e2145c28d26992d41af492697d33c5bd9def",
   "files": {
@@ -18,7 +18,7 @@
     "mc-kit.jpg": {
       "w": 1280,
       "h": 800,
-      "bytes": 253206
+      "bytes": 253199
     },
     "mc-lobby.jpg": {
       "w": 1280,
@@ -38,7 +38,7 @@
     "hud-hit.jpg": {
       "w": 891,
       "h": 411,
-      "bytes": 93668
+      "bytes": 93769
     },
     "hud-down.jpg": {
       "w": 891,
