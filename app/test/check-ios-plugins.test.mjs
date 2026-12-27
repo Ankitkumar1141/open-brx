@@ -38,6 +38,7 @@ test('F728: a replaced plugin passes only with its stand-in declared and listed'
   assert.deepEqual(check(t, { old: ios, 'stand-in': ios }, ['stand-in'], replaced), []);
   assert.equal(check(t, { old: ios, 'stand-in': ios }, [], replaced).length, 1);
   assert.equal(check(t, { old: ios }, [], replaced).length, 1);
+  assert.equal(check(t, { old: ios, 'stand-in': { android: {} } }, [], replaced).length, 1, 'a stand-in that lost capacitor.ios');
 });
 
 test('F728: this app declares every stand-in, and ios-setup.sh runs the check after cap sync', () => {

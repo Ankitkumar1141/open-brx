@@ -21,7 +21,8 @@ export function missingIosPlugins(appDir, replaced = REPLACED_ON_IOS) {
     if (!json(`node_modules/${dep}/package.json`).capacitor?.ios) continue;
     const standIn = replaced[dep];
     if (standIn) {
-      if (!dependencies.includes(standIn)) problems.push(`${dep} is replaced on iOS by ${standIn}, which package.json does not declare`);
+      // the stand-in must be IN the package: declared without `capacitor.ios`, it is left out too
+      if (!isListed(standIn)) problems.push(`${dep} is replaced on iOS by ${standIn}, which is not in CapApp-SPM/Package.swift`);
     } else if (!isListed(dep)) problems.push(`${dep} declares iOS but is not in CapApp-SPM/Package.swift`);
   }
   return problems;
