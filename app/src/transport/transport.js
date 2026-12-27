@@ -749,7 +749,7 @@ export class Transport {
       // would close a perfectly good socket mid-hydration) and swap in the shorter welcome timeout.
       if (via === 'lan') {
         if (this._helloTimer) { this.timers.clearTimeout(this._helloTimer); this._helloTimer = null; }
-        this._helloTimer = this.timers.setTimeout(() => { if (this._ws === ws && this.state === 'connecting') { this._log('welcome timeout'); this.dropLink(); } }, this.helloTimeoutMs);
+        this._helloTimer = this.timers.setTimeout(() => { if (this._ws === ws && this.state === 'connecting') { this._log('welcome timeout'); this._socketGone(); this.dropLink(); } }, this.helloTimeoutMs);
       }
     };
     ws.onmessage = evt => { if (ws === this._ws) this._onFrame(typeof evt.data === 'string' ? evt.data : String(evt.data)); };

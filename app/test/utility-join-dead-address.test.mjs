@@ -147,6 +147,16 @@ test('mDNS does not replace an address the operator typed', async () => {
   } finally { end(); }
 });
 
+test('a socket that is never welcomed stops counting as an answer, even if it never closes', async () => {
+  bootOnDeadAddress();
+  try {
+    sockets.at(-1).open();                        // upgraded, then nothing: the fake close() fires no onclose
+    api.startLanSweep({ firstDelayMs: 9000, sweep: async () => LIVE });
+    await advance(9500);
+    assert.equal(api.transport.url, LIVE);
+  } finally { end(); }
+});
+
 test('mDNS does not cut a socket that is open and waiting for the welcome', async () => {
   bootOnDeadAddress();
   try {
