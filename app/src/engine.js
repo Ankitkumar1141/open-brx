@@ -2551,7 +2551,7 @@ export class Engine {
   /** F293: BrxLink's headset state. The first `joined` reading clears the flap warnings at once: the headset
    *  answered, so HEADSET OFF? is no longer true (it used to wait out the link's 30 s hold timer). */
   setHeadsetJoin(h) {
-    const next = h && h.state ? { state: h.state, since: h.since ?? null, answered: !!h.answered } : null;   // F694: `answered`
+    const next = h && h.state ? { state: h.state, since: h.since ?? null, answered: !!h.answered, silent: h.silent || 0 } : null;   // F694: `answered`, `silent`
     const same = JSON.stringify(next) === JSON.stringify(this.headsetJoin);
     if (same && !(next && next.state === 'joined' && this.gunFlapping)) return;
     this.headsetJoin = next;
@@ -2565,6 +2565,7 @@ export class Engine {
     // F532 reviews: a drop during the reboot check ends that reconcile too, so the next relink reads the gun afresh
     // (its `_rcPools` stay: the phone has learnt nothing new about the life).
     if (this._rebootQ) { if (this._rebootQ.down) this._rebootDownProven(this._rebootQ); this._rebootQ = null; this.rc.clear(); this._rcAgain = true; }   // F532 down review: the next relink's check decides again
+    if (this.gunLocked && !this.gunLocked.dropped) this.gunLocked = { ...this.gunLocked, dropped: true };   // F694: saved with the lock, so an app restart keeps it
     this.bleUp = false; this.lastGunFrameAt = 0; this._gunProbe = null; this._gunProbeRetryAt = 0; this._gunRecovery = null; this._cure = null; this._queryAt = 0; this._magQuery = null; this._operatorResyncPending = null; this.configQuery = null; this._configReadback = null;   // F264/F287: no link, no answer -- an ask in flight can never resolve, and it must not act on the relink
     if (pendingResync) this._operatorResult('resync', 'gun link down (RELINK first)', pendingResync);
     const am = /** @type {import('./ammo.js').Ammo} */ (this.am); am.endReload('dropped'); am.gunLever = null; am.cancelSwap(); this._bmapSent = null; this._equipSent = null; this.held = {}; this._buttonUp = {}; this.lastButton = null; this._lightGen = (this._lightGen || 0) + 1; this._ann.clear(); this._gun.clear(); this.log('gun link lost', 'le'); this._changed();
@@ -8463,17 +8464,18 @@ export class Engine {
   /** Locked-gun recovery (F272), derived once for statusBody().gun_locked and state().gunRecovery:
    *  null (no lock, no recovery) | 'rearming' (a head write is out or a retry is due) | 'retry_exhausted' (budget spent)
    *  | 'power_cycle' (locked, no recovery running: the player must power-cycle).
-   *  F694 (field 2026-12-06): a locked gun whose link is down while BrxLink's headset probe reads `joining` has been
-   *  power-cycled already: the gun answered the probe, and the phone waits for the headset before it re-arms. That
-   *  is 'rearming' (KEEP POWER ON), not 'power_cycle': four players force-closed the app on the power-cycle text in
-   *  that wait. MC sees no `gun_locked` in this phase, as for any recovery that runs (statusBody). */
+   *  F694 (field 2026-12-06): while BrxLink's headset probe holds a locked gun's link and reads `joining`, a restart
+   *  reads 'rearming' (KEEP POWER ON): four players force-closed the app on the power-cycle text in that wait. MC sees
+   *  no `gun_locked` then, as for any recovery that runs (statusBody). The evidence of a restart is a `?` answer, or
+   *  (bench 2026-12-27: a booting gun misses its first `$VERSION`) a link drop since the lock and at most one silent
+   *  probe. A real lock keeps its link, and a wedged gun is silent again on the second probe. */
   _gunRecoveryPhase() {
     const r = this._gunRecovery;
     if (r) return r.nextAt == null && !r.writing ? 'retry_exhausted' : 'rearming';
     if (!this.gunLocked) return null;
-    // F694: only a gun that ANSWERED `?` has restarted; a `$VERSION` timeout also reads `joining`, and a wedged gun times out
     const hj = this.headsetJoin;
-    return !this.bleUp && hj && hj.state === 'joining' && hj.answered ? 'rearming' : 'power_cycle';
+    const restarted = hj && hj.state === 'joining' && (hj.answered || (this.gunLocked.dropped && hj.silent === 1));
+    return !this.bleUp && restarted ? 'rearming' : 'power_cycle';
   }
   /** Ms to go-live while armed, clamped at zero; null outside the armed phase or without a go-live time. */
   _tMinusMs(now) { return this.phase === 'armed' && this.goLiveT ? Math.max(0, this.goLiveT - now) : null; }
