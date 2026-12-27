@@ -5318,6 +5318,8 @@ class GunStage:
             return
         now = self.now()
         self._hill_waiting = [w for w in self._hill_waiting if w["site"] != site]
+        if site is not None and since is not None and self._hill_ownership_scored() and now - since > HILL_LINE_WAIT_S:
+            return                         # hill.js `waitMs`: too old to say
         busy = now < self._hill_busy_until
         if now < self._hill_scream_until or (busy and self._hill_busy_site != site):
             self._hill_waiting.append({"site": site, "kind": kind, "why": why, "at": now if since is None else since})
@@ -5581,9 +5583,9 @@ class GunStage:
                 r["spoken"] = owner
                 said = True
                 self._hill_say(kind, f"control point {site}: team {prev_owner} -> {owner}" if spoken_owner == prev_owner
-                               else f"control point {site}: it changed hands while we were down (team {spoken_owner} -> {owner})", site)
+                               else f"control point {site}: it changed hands while we were down (team {spoken_owner} -> {owner})", site, e["seen_at"])
             elif kind:
-                r["pending"] = {"from": spoken_owner, "to": owner, "kind": kind, "since": now}
+                r["pending"] = {"from": spoken_owner, "to": owner, "kind": kind, "since": e["seen_at"]}
         r["owner"] = owner
         r["at"] = e["seen_at"]
         r["silenced"] = _UNSET if audio else (prev_owner if silenced is _UNSET else silenced)
@@ -5669,9 +5671,9 @@ class GunStage:
             self._hill_contested_at = now
             self._hill_contest_owed = False
             self._hill_say("hill_contested", f"control point {e['id']}: {'ours, and' if self._hill_ownership_scored() else 'our scoring stopped,'} the other team is in the circle ({e['value']}%)", e["id"])
-        elif not stalled or said or not audio:
+        elif not stalled or (said and not self._hill_ownership_scored()) or not audio:
             self._hill_contest_owed = False
-        elif not self._hill_was_contested and not floor_ok:
+        elif not self._hill_was_contested and (said or not floor_ok):   # F730: in Domination a contest in the capture's own advert is owed too
             self._hill_contest_owed = True
         self._hill_was_contested = stalled
         sig = f"{e['id']}:{owner}:{held}:{contested}:{self.hill['progress']}:{self.hill['holding']}:{rising}:{falling}:{bool(e.get('present'))}"

@@ -182,7 +182,7 @@ export class HillListener {
    *  false; the newest word is always the true one. A preempt sends `$PLAYX,0,*` in the SAME write, so
    *  the stale line is actually stopped on the gun rather than left to mix — and only when we are cutting
    *  off our OWN in-flight hill callout, so nothing else's audio is ever clipped by this path. */
-  say(kind, why, site = null, since = this.host.now()) {
+  say(kind, why, /** @type {number | null} */ site = null, since = this.host.now()) {
     // docs/announcer.md: one announcer item, keyed 'hill' (a station's: per point). The later hill word still wins outright over a hill line on
     // air (`preemptKey`), and `preempted` is true only while THAT line is still sounding, so the `$PLAYX` only ever
     // cuts our own hill callout. Behind any other item (a kill confirm, a lead change) it waits like everything else.
@@ -328,7 +328,7 @@ export class HillListener {
     const sameSite = !!prev && prev.source === 'station' && prev.site === e.id;
     const prevOwner = this._heardOwner(e.id, now);
     if (!sameSite && prev && prev.site !== e.id) {
-      this.host.log(`control point ${e.id} is a different point from ${prev.source === 'station' ? prev.site : 'the grenade hill'} — the HUD follows it now`, 'li');
+      this.host.log(`control point ${e.id} is a different point from ${prev.source === 'station' ? prev.site : 'the grenade hill'}: the HUD follows it now`, 'li');
       this._hillWasContested = false;
     }
     this.host._controlSite = e.id;
@@ -371,8 +371,8 @@ export class HillListener {
     if (stalled && (!this._hillWasContested || this._hillContestOwed) && !said && audio && floorOk) {
       this._hillContestedAt = now; this._hillContestOwed = false;
       this.say('hill_contested', `control point ${e.id}: ${this.ownershipScored() ? 'ours, and' : 'our scoring stopped,'} the other team is in the circle (${e.value}%)`, e.id);
-    } else if (!stalled || said || !audio) this._hillContestOwed = false;
-    else if (!this._hillWasContested && !floorOk) this._hillContestOwed = true;
+    } else if (!stalled || (said && !this.ownershipScored()) || !audio) this._hillContestOwed = false;   // F730: in Domination a contest in the capture's own advert is owed too
+    else if (!this._hillWasContested && (said || !floorOk)) this._hillContestOwed = true;
     this.begins(e.id, now, audio && !said && !this.host._alertsMissed(), said && !this.host._alertsMissed());   // down: the episode is marked, its badge missed (and its 10 s floor not spent)
     this._hillWasContested = stalled;
     // 4 Hz: only a fact the screen shows is worth a render (progress to the whole percent, like the RSSI
@@ -386,15 +386,17 @@ export class HillListener {
    *  The uncertainty rule (brx1 2026-11-02, from the Domination storyboard; the same rule as pickups): the HUD never claims
    *  a change it did not hear. A point that went out of earshot and comes back owned by someone else is adopted SILENTLY.
    *  Our own closed scan (F537, up to 5 s) is not out of earshot: `_siteEdge` keeps a paused point's record fresh. PURE. */
-  _heardOwner(site, now) { const r = this._sites[site]; return r && now - r.at <= CONTROL_STALE_MS ? r.owner : null; }
+  _heardOwner(site, now) { const r = this._sites[site]; return r && this._raw(now) - r.at <= CONTROL_STALE_MS ? r.owner : null; }
+  /** The phone's own clock. A site record keeps its times on it, so a step of the MC offset is not a gap (as in `ownChange`). */
+  _raw(now) { return now - (Number(this.host.clockOffset && this.host.clockOffset()) || 0); }
   /** F730 (field 2026-12-27): one point's owner edge. The edge used to be read off the ONE point the HUD follows, so with
    *  every hill of a small field in earshot the phone stood in hill 5's wide circle all match and said nothing about our
-   *  captures of 1, 2, 3 and 4. Each point now has its own record in `_sites`: { owner, at (last advert), spoken (the owner
+   *  captures of 1, 2, 3 and 4. Each point now has its own record in `_sites`: { owner, at (last advert, `_raw`), spoken (the owner
    *  the last line said), silenced (the owner when audio went off), pending, saidAt }. A point's first advert, or its first
    *  after CONTROL_STALE_MS unheard, is adopted silently. Returns true when it said a line. */
   _siteEdge(e, now, audio) {
     const owner = this._advertOwner(e), site = e.id;
-    const at = now - (Number.isFinite(e.ageMs) ? Math.max(0, e.ageMs) : 0);
+    const heard = now - (Number.isFinite(e.ageMs) ? Math.max(0, e.ageMs) : 0), at = this._raw(heard), raw = this._raw(now);
     const prevOwner = this._heardOwner(site, now);
     if (e.paused) { if (prevOwner != null) this._sites[site].at = at; return false; }   // our scan is closed: `ageMs` is frozen, up to Presence's pause cap
     const r = prevOwner != null ? this._sites[site] : (this._sites[site] = { saidAt: this._sites[site]?.saidAt || 0 });
@@ -413,11 +415,11 @@ export class HillListener {
       // A transition inside the floor stays pending. A later owner edge replaces or cancels it, so the
       // tick never announces a state that the latest advert has already disproved.
       r.pending = null;
-      if (kind && now - r.saidAt >= HILL_CALLOUT_MIN_MS) {
-        r.saidAt = now; r.spoken = owner; said = true;
+      if (kind && raw - r.saidAt >= HILL_CALLOUT_MIN_MS) {
+        r.saidAt = raw; r.spoken = owner; said = true;
         this.say(kind, spokenOwner === prevOwner ? `control point ${site}: team ${prevOwner} -> ${owner}`
-          : `control point ${site}: it changed hands while we were down (team ${spokenOwner} -> ${owner})`, site);
-      } else if (kind) r.pending = { from: spokenOwner, to: owner, kind, since: now };
+          : `control point ${site}: it changed hands while we were down (team ${spokenOwner} -> ${owner})`, site, heard);
+      } else if (kind) r.pending = { from: spokenOwner, to: owner, kind, since: at };
     }
     r.owner = owner; r.at = at;
     r.silenced = audio ? undefined : (r.silenced === undefined ? prevOwner : r.silenced);
@@ -425,12 +427,13 @@ export class HillListener {
   }
   /** Say each line the floor held back, once its own point's floor has passed. Called from `tick`. */
   _sayPending(now) {
+    const raw = this._raw(now);
     for (const [site, r] of Object.entries(this._sites)) {
       const p = r.pending; if (!p) continue;
-      if (now - r.at >= CONTROL_STALE_MS) r.pending = null;   // out of earshot: no line about it is certain now
-      else if (now - r.saidAt >= HILL_CALLOUT_MIN_MS && this.audioOn(true)) {
-        r.pending = null; r.saidAt = now; r.spoken = p.to;
-        this.say(p.kind, `control point ${site}: team ${p.from} -> ${p.to} (deferred by callout floor)`, Number(site), p.since);
+      if (raw - r.at >= CONTROL_STALE_MS) r.pending = null;   // out of earshot: no line about it is certain now
+      else if (raw - r.saidAt >= HILL_CALLOUT_MIN_MS && this.audioOn(true)) {
+        r.pending = null; r.saidAt = raw; r.spoken = p.to;
+        this.say(p.kind, `control point ${site}: team ${p.from} -> ${p.to} (deferred by callout floor)`, Number(site), now - (raw - p.since));
       }
     }
   }

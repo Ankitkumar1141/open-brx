@@ -289,9 +289,9 @@ the new item is a duplicate and the waiting item is false: both are dropped.
 
 **Several hills (F730, field 2026-12-27).** A Bluetooth hill's lines have one key per hill (`hill:<id>`), so a newer line
 cuts only a line about the same hill, and the lines of two hills take turns. In Domination a hill line carries
-`waitMs` (`HILL_LINE_WAIT_MS`, 5 s, counted from the owner change). It replaces the 3 s TTL, the late limit and the dead
+`waitMs` (`HILL_LINE_WAIT_MS`, 5 s, counted from the advert). It replaces the 3 s TTL, the late limit and the dead
 queue's 10 s, so a hill line that is older is dropped, dead or alive. "Hill Contested" in Domination waits until no "Hill Captured" or
-"Hill Lost" sounds or waits, then plays if the hill is still contested. In KOTH it still cuts in, because there the contest stops the score.
+"Hill Lost" sounds or waits, then plays if the hill is still contested, also for a contest in the same advert as the capture. In KOTH it still cuts in, because there the contest stops the score.
 
 ## My death wins (the trade)
 

@@ -525,6 +525,17 @@ def test_f730_a_domination_line_behind_the_scream_goes_stale_and_two_points_take
         await adv(st, id=1, team=1, held=True, value=100, present=True)
         await ticks(st, clock, S.HILL_LINE_WAIT_S + 2.0)
         assert CAPTURED not in audio(mgr, n), "too old to say"
+        # A line the 3 s floor held back ages from the change, too (Codex review)
+        st._hill_scream_until = 0.0
+        await adv(st, id=2, team=None, value=0, present=False)
+        await ticks(st, clock, S.HILL_CALLOUT_MIN_S)
+        n = mark(mgr)
+        await adv(st, id=2, team=1, held=True, value=100, present=False)
+        await adv(st, id=2, team=None, value=0, present=False)      # inside the floor
+        clock.advance(S.HILL_LINE_WAIT_S + 1.0)
+        await adv(st, id=2, team=None, value=0, present=False)
+        await ticks(st, clock, 0.5)
+        assert LOST not in audio(mgr, n), audio(mgr, n)
     asyncio.run(go())
 
 
@@ -2465,6 +2476,8 @@ KNOWN_UNMIRRORED = {
     # A87 own_change (2026-11-07): an MC uplink fact in Domination only. The stage has no MC and sends no facts; the
     # possession clock it scores from is mirrored. The phone half is tested in app/test/engine.test.mjs.
     "hl.ownChange", "hl.ownTick",
+    # F730: `_raw` takes MC's clock offset off a time. The stage runs on one clock and has no offset.
+    "hl._raw",
     # Tony 2026-11-14 (the free vent): a pickup equip goes out at once and logs the heat lock it clears. The stage has no pickup
     # equip; the held bind re-equip is mirrored (`_vent_holds`, `_vent_flush`, test_stage_charge_lock).
     "_weapWrite",

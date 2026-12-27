@@ -177,8 +177,7 @@
   "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1
  },
  "src/hill.js": {
-  "TS18047 'prev' is possibly 'null'.": 1,
-  "TS18047 'remembered' is possibly 'null'.": 2
+  "TS18047 'prev' is possibly 'null'.": 1
  },
  "src/hilltally.js": {
   "TS2339 Property 'emit' does not exist on type '{ store?: null | undefined; }'.": 1,

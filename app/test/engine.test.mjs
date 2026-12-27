@@ -1444,6 +1444,39 @@ test('F730: a hill line that waited longer than HILL_LINE_WAIT_MS is dropped, no
   assert.deepEqual(f.said.filter(x => x.line !== 'STOP').map(x => x.line), ['captured'], 'CONTROL: a fresh one is said, also while down');
 });
 
+test('F730 (Codex review): a line ages from its advert, and an MC clock step is not a gap', () => {
+  // The app timer stalled for 3.5 s after the advert arrived, then the gun stayed busy: 5 s from the ADVERT, not from the read
+  const a = domField([1, 2]); a.sites[1].rssi = -50; a.step(2000);
+  const list = o => [controlEntry({ id: 1 }), controlEntry({ id: 2, present: false, rssi: -75, ...o })];
+  const orig = a.h.eng._gun.outstanding; a.h.eng._gun.outstanding = () => 1;
+  a.h.adv(250); a.h.eng.setStations(list({ ...OURS, ageMs: 3500 }));
+  a.h.adv(2000); a.h.eng.tick(); a.h.eng._gun.outstanding = orig; a.h.eng.tick();
+  assert.equal(nWrites(a.h, HILL_CAPTURED_F), 0, '5.5 s after the advert: dropped');
+  // CONTROL: the same stall with a fresh advert is said
+  const c = domField([1, 2]); c.sites[1].rssi = -50; c.step(2000);
+  const o2 = c.h.eng._gun.outstanding; c.h.eng._gun.outstanding = () => 1;
+  c.h.adv(250); c.h.eng.setStations(list({ ...OURS, ageMs: 0 }));
+  c.h.adv(2000); c.h.eng.tick(); c.h.eng._gun.outstanding = o2; c.h.eng.tick();
+  assert.equal(nWrites(c.h, HILL_CAPTURED_F), 1);
+  // MC's offset steps by +12 s between two adverts 250 ms apart
+  const s = domField([1, 2]); s.sites[1].rssi = -50; s.step(2000);
+  const base = s.h.eng.clockOffset(); s.h.eng.clockOffset = () => base + 12_000;
+  s.h.adv(12_250); s.h.eng.setStations(list({ ...OURS, ageMs: 0 })); s.h.eng.tick();
+  assert.equal(nWrites(s.h, HILL_CAPTURED_F), 1, 'a capture across an offset step is still heard');
+});
+
+test('F730 (Codex review): in Domination a contest in the same advert as our capture is said after it, if it lasts', () => {
+  const said = left => {
+    const h = dom(); control(h, { team: 255, state: 0, value: 0 });
+    runControl(h, 1000, { team: 1, state: HELD | CONTESTED, value: 100 });
+    assert.deepEqual([nWrites(h, HILL_CAPTURED_F), nWrites(h, HILL_CONTESTED_F)], [1, 0], 'the capture speaks first');
+    runControl(h, 4000, { team: 1, state: left ? HELD : HELD | CONTESTED, value: 100 });
+    return nWrites(h, HILL_CONTESTED_F);
+  };
+  assert.equal(said(false), 1, 'still contested: said once');
+  assert.equal(said(true), 0, 'CONTROL: the enemy left first, so nothing is owed');
+});
+
 test('F666: state().hills lists every bundle hill by id, heard ones live, unheard ones at their last state', () => {
   const h = harness({ mode: 'domination' }); h.config.station_source = 'phone';
   h.config.stations = [{ id: 11, kind: 'control', letter: 'A' }, { id: 12, kind: 'control', letter: 'B' }, { id: 13, kind: 'control', letter: 'C' }];
