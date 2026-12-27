@@ -47,7 +47,7 @@ export const VIDEOS = {
     ],
     claims: [
       ['docs/manual/index.md', 'Confirmed facts only.'],
-      ['docs/manual/index.md', 'A fact is bench-verified, in an official document, or uncontradicted community practice'],
+      ['docs/manual/index.md', 'A fact is bench-verified, in an official BRX manual, or uncontradicted community practice'],
       ['docs/manual/index.md', 'Open an issue or a pull request'],
       ['docs/manual/fix.md', `### "Won't fire"`],
     ],

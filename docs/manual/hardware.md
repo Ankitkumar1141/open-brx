@@ -307,8 +307,8 @@ What's in the box (typical retail kit):
 | Quick manual (V7) | Battle Company's BRX Manual V7 PDF |
 | Optional | 6xAA battery holder use, scope, phone bracket, smart grenade |
 
-> **Official documents.** Battle Company's [BRX Manual V7](https://battlecompany.com/wp-content/uploads/2021/01/BRX_Manual_V7_FINAL.pdf) (2021) is the manufacturer's
+> **The official manuals.** Battle Company's [BRX Manual V7](https://battlecompany.com/wp-content/uploads/2021/01/BRX_Manual_V7_FINAL.pdf) (2021) is the manufacturer's
 > own word, and it is linked here rather than rehosted. The BRX Extended User Guide (Laser Tag Pro
-> and Battle Company, 2018) is richer than V7 and is the better document, but it circulates in the
-> owner community and we have no official public address for it, so there is nothing to link. We do
+> and Battle Company, 2018) has more detail than V7. Owners share it with each other, and we know of no
+> official download page for it, so there is nothing to link. We do
 > not host a copy of either.

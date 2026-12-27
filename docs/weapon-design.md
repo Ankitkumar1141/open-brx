@@ -634,7 +634,7 @@ and every number in it comes from a `$HP` delta.
 
 ### 7.0 ⚠️ Three stock weapons and the Open BRX SMG fire TWO words per trigger pull
 
-Named 2026-09-18 from Battle Company's own weapon sheets, via the LaserTagMods material. **`t1` is
+Named 2026-09-18 from the weapon command sheets that LaserTagMods shared. **`t1` is
 `WeaponIRSource`**: 0 gun laser, 1 headset only, **2 gun AND headset**, 3 double gun, 4 double gun plus
 headset, 5 dry fire. Exactly three stock weapons set 2, and for those **`t12` is a second word's damage**
 with `t13`/`t42` its outdoor/indoor reach. After the 2026-09-20 playtest, Open BRX deliberately gives

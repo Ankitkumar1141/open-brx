@@ -1,6 +1,6 @@
 # Post-MVP: ideas and the roadmap
 
-Updated: 2026-12-22 (see experiment-log/2026-12.md for the day's changes).
+Updated: 2026-12-27 (see experiment-log/2026-12.md for the day's changes).
 
 The ideas and roadmap list: real work, not scheduled for MVP. Open MVP work is in [`FOLLOWUPS.md`](FOLLOWUPS.md);
 what is done is in [`archive/followups-closed.md`](archive/followups-closed.md). Ids stay unique across all three
@@ -490,7 +490,7 @@ Groups: 1. Modes, extensibility and spectating · 2. Stations, the grenade and t
 - **F5 🟡 decision** the AR's fire rate and reserve are balance choices, not the capture: `weapons.json` ships it at the native **100 ms** with **reserve 192** against the captured 384 (the 2026-09-17 arsenal rework restored the native cycle; the reserve is still half). Keep or restore the captured numbers, and say which. **→ 2026-09-18:** the gun carries the full 192 after `$SPAWN` (**F255**, closed; perks bench §6), so the reserve is not halved in play. The only decision left is reserve 192 against the captured 384. `decision`.
 
 - **K1 🟡** kid auto-reload: `alt_reload` ships. The other mechanism, `$WEAP` t19 = 5 (AutoReload), does not reload an
-  empty magazine by itself (2026-08-27); only the fire-triggered case is untested. Pick by feel. **→ 2026-09-18:** BC's sheet names t19 = 6 "no reload" and 10 "bottomless": `bench-firmware-levers-2026-09-19.md`
+  empty magazine by itself (2026-08-27); only the fire-triggered case is untested. Pick by feel. **→ 2026-09-18:** the command sheet names t19 = 6 "no reload" and 10 "bottomless": `bench-firmware-levers-2026-09-19.md`
   §19 step 7. `trigger` (bench 1.4).
 
 - **K2 🟡** perk on ALT-fire: the ALT button cycles slots (`$BMAP,1,100,0,1,99,99`), so it is a slot-loading question;
@@ -639,7 +639,7 @@ Groups: 1. Modes, extensibility and spectating · 2. Stations, the grenade and t
   **→ 2026-09-18, §4 confirmed: `$STUN,<ms>` IS a real, native, SILENT stun**, about 6 s at `$STUN,6000,*`
   (a control run fired 5 of 5 pulls; the stunned run blocked the next two pulls and fired again at +6.08 s). It
   needs no `$SIR` row at all. Because the gun plays no sound of its own, the node must play the cue: Tony picked
-  `X17` by ear, which matches Battle Company's own UART sheet entry for the concussion grenade ("high pitch
+  `X17` by ear, which matches the command sheets' entry for the concussion grenade ("high pitch
   ringing and temporary disabling of tagger"). This is a workable EMP-grenade primitive, cheaper than fn 23.
   `trigger` (bench 1.5).
 

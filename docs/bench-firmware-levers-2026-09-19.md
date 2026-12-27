@@ -499,7 +499,7 @@ result, including nulls, against the row id.
    V4_30 applies the indoor fields only when t2 is not 0, which would explain why t41 was inert outdoors.
 6. **The ALT cycle list (F233).** Load four slots, send `$BMAP,1,100,0,1,2,3,*`, press ALT four times. V4_31 fills a
    four-entry cycle from tokens 3-6.
-7. **Reload type (K1).** Set `$WEAP` t19 = 6, then 10 (BC sheet: "no reload", "bottomless"). Fire the magazine dry and
+7. **Reload type (K1).** Set `$WEAP` t19 = 6, then 10 (command sheet: "no reload", "bottomless"). Fire the magazine dry and
    watch `$ALCD`. A kid-friendly auto-reload may need no node logic at all.
 8. **`$AMMO` modes.** `$AMMO,0,5,10,0,*` (add), then `$AMMO,0,5,10,1,*` (set), then mode 2 past the maximum. Read
    `$ALCD` after each.

@@ -1,6 +1,6 @@
 """The three-tier command rail (protocol.py): KNOWN (send), DENIED (never, confirm or not), unknown (confirm).
 
-2026-09-18: the V4_30/V4_31 firmware disassembly, Battle Company's command sheets and the 2018 BC app
+2026-09-18: the V4_30/V4_31 firmware disassembly, the BRX command sheets and the 2018 BC app
 (all from LaserTagMods' drive) named 85 commands our docs did not have. Some alter persistent state,
 re-pair or re-flash a radio, switch the IR word format, or block the gun's main loop with the serial
 port unread (`$DPLAY`: the likely screamer mechanism). Those go on `DENIED_COMMANDS`, which

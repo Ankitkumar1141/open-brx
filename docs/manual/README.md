@@ -53,7 +53,7 @@ House style (no em dashes, write for a player, no marketing, exact `dev.md`): se
 
 1. **Observe it** on the bench or find it in a source, and write it in the current month's file
    under `../experiment-log/` or the relevant `../reference/` note. That is evidence, not the manual.
-2. **Confirm it.** Bench-verified, or an official document, or concrete and uncontradicted community
+2. **Confirm it.** Bench-verified, or in an official BRX manual, or concrete and uncontradicted community
    practice. A guess stays in the evidence layer and goes in `../FOLLOWUPS.md`.
 3. **Write it once** in the right page above.
 4. **Bump that page's `Last verified:` date.**

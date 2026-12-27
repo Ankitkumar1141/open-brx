@@ -75,8 +75,8 @@ _FRAME_RE = re.compile(r"^\$[A-Z0-9!]+(,[^,*\r\n]*)*,\*\Z")
 #                    `NODE_DENIED_COMMANDS` in mc/envelope.py -> the generated contract.
 #   anything else    unknown: needs confirm=true (the caller opts in, and the write is logged).
 #
-# Evidence tags in the notes: [bench] our guns · [disasm] V4_30/V4_31 firmware image · [sheet] BC's
-# command spreadsheets · [apk2018] BC's 2018 Battle Royale app · [jay] LaserTagMods' ESP32 sources.
+# Evidence tags in the notes: [bench] our guns · [disasm] V4_30/V4_31 firmware image · [sheet] the
+# BRX command sheets · [apk2018] BC's 2018 Battle Royale app · [jay] LaserTagMods' ESP32 sources.
 # ---------------------------------------------------------------------------------------------
 
 
@@ -163,7 +163,7 @@ CONFIRM_REQUIRED_COMMANDS: dict[str, CommandInfo] = {
 }
 
 # Refused outright by the instrument (confirm=true does NOT override) and by the node. Names from
-# the V4_30/V4_31 firmware command table and Battle Company's sheets; every one either changes
+# the V4_30/V4_31 firmware command table and the command sheets; every one either changes
 # persistent state, re-pairs or re-flashes a radio, switches the IR word format, runs a factory test,
 # or blocks the gun's main loop with the serial port unread.
 DENIED_COMMANDS: dict[str, str] = {

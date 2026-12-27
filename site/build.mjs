@@ -457,7 +457,7 @@ for (const p of pages) {
       }
     }
   }
-  // If a page says an official document is linked, it must actually contain a link. The manual
+  // If a page says an official manual is linked, it must actually contain a link. The manual
   // claimed "Official PDFs are linked and never rehosted" while publishing exactly one external
   // link, to our own GitHub.
   // Anchored on "rehost" and "we link it", NOT on the bare word "linked": in this manual "linked"
@@ -466,7 +466,7 @@ for (const p of pages) {
   if (p.layout === 'doc' && /\brehost|\bwe link it\b/i.test(p.source)) {
     const links = p.source.match(/https?:\/\/[^\s)"'<]+/g) || [];
     const external = links.filter(u => !u.includes('github.com/tony99nyr'));
-    if (!external.length) problems.push(`${p.file}: says an official document is linked, but links none`);
+    if (!external.length) problems.push(`${p.file}: says an official manual is linked, but links none`);
   }
   // Do not publish a link a visitor cannot open. While the repo is private every one of these is
   // a 404, and the site had them on all twelve pages plus an APK download people were told to fetch.
