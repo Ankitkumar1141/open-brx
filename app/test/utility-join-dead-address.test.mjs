@@ -69,6 +69,16 @@ test('the first sweep hit replaces a remembered address that has not answered', 
   } finally { end(); }
 });
 
+test('the sweep puts the phone`s own /24 first', async () => {
+  bootOnDeadAddress();
+  try {
+    let planned = null;
+    api.startLanSweep({ wifiInfo: async () => ({ wifi: true, ipv4: '10.20.30.40' }), sweep: async o => { planned = o.subnets; return null; } });
+    await advance(4500);
+    assert.equal(planned && planned[0], '10.20.30');
+  } finally { end(); }
+});
+
 test('a dial that only just started is left alone', async () => {
   bootOnDeadAddress();
   try {

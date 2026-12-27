@@ -18,7 +18,8 @@ import { TEAM_NAMES, TEAM_ABBRS, TEAM_KEYS, PRESENCE_ALPHA, PRESENCE_DWELL_MS, S
   HILL_CAPTURE_S_MIN, HILL_CAPTURE_S_MAX, HILL_NET_CAP_MIN, HILL_NET_CAP_MAX, ADVERT_TALLY_COMPANY } from './transport/contract.gen.js';
 import { resolveTypedMc } from './transport/utility-join.js';
 import { McLink, STATION_POLICY, AUTOJOIN_LOCK_MS } from './transport/mclink.js';
-import { makeWsFactory } from './transport/netsocket.js';   // the sweep probes the way app.js does (F311: the Wi-Fi network on Android)
+import { localIpFrom } from './transport/discover.js';
+import { makeWsFactory, nativeWifiInfo } from './transport/netsocket.js';   // the sweep probes the way app.js does (F311: the Wi-Fi network on Android)
 import { RangeEdits, RANGE_KEY, TX_TO_WIRE, txFromWire, rangeHoldMs, RANGE_IDLE_MS } from './rangeedit.js';   // F365 / A67: the on-station range edit, synced to MC
 import { createTapHoldGate } from './tapgate.js';   // F365: the RANGE hold reuses the hidden door's knock-safe hold
 
@@ -518,6 +519,7 @@ function joinFromMdns(url) {
 function startUtilityLanSweep(over = {}) {   // `over`: the node test's sweep/timer seam (app/test/utility-join-wiring)
   if (_sweeper && !_sweeper.stopped) return;
   let wsFactory; try { wsFactory = makeWsFactory(); } catch (e) { log('MC sweep: ' + (e && e.message || e)); return; }
+  const { wifiInfo = nativeWifiInfo, ...seam } = over;
   _sweeper = mcLink.runSweep({
     isBound: () => mcState === 'bound',
     operatorUrl: namedWins,
@@ -525,8 +527,9 @@ function startUtilityLanSweep(over = {}) {   // `over`: the node test's sweep/ti
     // remembered address is not one (it sits in 'connecting' for 8 s of each pass, and the hits were dropped)
     connect: (url, opts) => { if (dialMayAnswer()) return; if (!autoJoinAllowed(url)) return; if (!transport || transport.url !== url) connectMc(url, opts); },
     log, wsFactory,
+    getLocalIp: async () => localIpFrom(await wifiInfo()),   // F696, as the HUD: the phone's own /24 first
     isOnline: () => !(typeof navigator !== 'undefined' && navigator.onLine === false),
-    ...over,
+    ...seam,
   });
 }
 /** The typed-address buttons: the HUD's parse (join code → url + pub + secret), and a pasted console address
