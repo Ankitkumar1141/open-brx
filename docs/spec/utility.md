@@ -326,7 +326,7 @@ the station keeps no edit record for these two, so a phone station's +/- edit ho
 A Stick has no +/- for them: its own value is the default or the last one MC pushed, which it saves and restores.
 
 **Range edited on the station, last edit wins (A67, F365).** An operator can change a station's RANGE (threshold)
-and STRENGTH (`tx_power`: `ultra_low`, `low`, `medium`, `high`) on the Stick itself behind a long hold, only while its station lock is unlocked. A phone station has the same hold on its main screen, and in play the drawer's range controls obey it too. The station applies it at once and reports it on every heartbeat: `threshold`/`tx_power` (applied now; a phone
+and STRENGTH (`tx_power`: `ultra_low`, `low`, `medium`, `high`) on the Stick itself behind a long hold, only while its station lock is unlocked. A phone station has the same hold on its main screen, and in play the drawer's range controls obey it too. A screen reader's click (`detail === 0`) opens it in place of the hold; a tap does not. The station applies it at once and reports it on every heartbeat: `threshold`/`tx_power` (applied now; a phone
 that cannot set its power, iOS, sends no `tx_power` and records no STRENGTH edit),
 `<field>_src` (`station` or `mc`), `<field>_edit_age_ms` (src station only) and `range_edits` (the last 8 edits,
 `seq` persisted across a reboot). MC keeps who set each value and when. A station edit newer than MC's value is

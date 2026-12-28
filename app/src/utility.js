@@ -1264,15 +1264,18 @@ function wireRangeHold() {
     if (fill) fill.style.width = '0%';
     if (btn.classList) btn.classList.remove('holding');
   };
+  const open = () => {
+    _editOpen = true; _editIdleAt = Date.now();
+    log(`range editing unlocked on the station${a58Locked() ? ' (MC lock overridden)' : ''}`, 'lk');
+    render();
+  };
   const check = () => {
     if (!t0 || !gate) return false;
     const now = Date.now();
     if (now - t0 < need() || !gate.held(now)) return false;
     stop();
     if (!rangeLocked()) return true;   // already open, or no longer on the field: nothing to unlock
-    _editOpen = true; _editIdleAt = Date.now();
-    log(`range editing unlocked on the station${a58Locked() ? ' (MC lock overridden)' : ''}`, 'lk');
-    render();
+    open();
     return true;
   };
   const tick = () => {
@@ -1307,9 +1310,13 @@ function wireRangeHold() {
   });
   btn.addEventListener('keyup', e => { if (e.key !== activeKey) return; e.preventDefault(); stop(); });
   btn.addEventListener('blur', stop);
-  // No click path, on purpose: a click (a tap, a knock, a synthesised activation) never opens the range. Unlike the
-  // exit hold, this unlocks a live station's settings, so the only way in is a held contact or a held key. A screen
-  // reader user still has a click-only path: the seven-tap drawer's RADIUS controls, which record the same edit.
+  // A tap or a knock never opens the range: a pointer click does nothing here. A screen reader cannot hold, and it sends
+  // a synthesised click (`detail === 0`), which is already deliberate, so that click opens it, as on BACK TO HUD.
+  btn.addEventListener('click', e => {
+    if (e.detail !== 0) return;
+    e.preventDefault(); stop();
+    if (rangeLocked()) open();
+  });
 }
 
 /** C1 (critical review 2026-09-24): "ROCKET LAUNCHER" ran out of the ring and off the screen. The word may take two balanced

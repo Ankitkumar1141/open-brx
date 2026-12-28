@@ -37,6 +37,9 @@ const realSetInterval = global.setInterval, realSetTimeout = global.setTimeout;
 global.setInterval = (...a) => { const h = realSetInterval(...a); h.unref?.(); return h; };
 global.setTimeout = (...a) => { const h = realSetTimeout(...a); h.unref?.(); return h; };
 
+// keep the hold button's handlers, so a test can press it
+const holdOn = {};
+elFor('rangeHold').addEventListener = (type, fn) => { holdOn[type] = fn; };
 await import('../src/utility.js');
 // The IIFE's own awaits (loadPlugins, startScan, the stage handshake) resolve over microtasks/timers
 // after the module body finishes evaluating -- give them a moment before touching what it published,
@@ -217,6 +220,19 @@ test('F365: in play the drawer\'s range controls change nothing until the hold o
     drawerChip.onclick();
     assert.equal(api.settings.tx, 'low');
   } finally { api.settings.mcArmed = false; delete api.presence.players; }
+});
+
+test('F365: a screen reader\'s click opens the range in play; a tap does not', () => {
+  const close = () => { api.setRangeIdleMs(-1); api.render(); api.setRangeIdleMs(10_000); };
+  api.settings.mcArmed = true;
+  close();   // a window that an earlier test opened
+  const click = detail => holdOn.click({ detail, preventDefault() {} });
+  try {
+    click(1);
+    assert.equal(api.rangeEditing, false, 'a tap is no hold');
+    click(0);
+    assert.equal(api.rangeEditing, true);
+  } finally { close(); api.settings.mcArmed = false; api.render(); }
 });
 
 test('F365: a QR scan in the edit window holds the window open until the scan ends', async () => {

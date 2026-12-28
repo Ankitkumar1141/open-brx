@@ -15,10 +15,10 @@ Every firmware fact from the drive is a disassembly reading until a bench proves
 [`protocol/brx-protocol.md`](../protocol/brx-protocol.md) and [`manual/dev.md`](manual/dev.md).
 
 ## Lane: brx1, orchestration
-**State (2026-12-23):** the app is named Open BRX Laser Tag; the history was rewritten on 2026-12-22 (use a fresh
-clone). The iPhone app compiles on a GitHub Mac runner, unsigned (B21). A night of desk rows landed (log 2026-12-23).
-**Next:** the THIS WEEK sheet in `bench-plan.md`; F679, F706 and F707 need the safer shapes in their rows.
-**Blocked:** Tony: the phone test and publish of the next APK, the Play and Apple accounts, the app icon, F691, F710.
+**State (2026-12-27):** app 0.4.53 is built (`release/0.4.53`, local) and on TestFlight, not published: the bench fixes of 2026-12-27 (F694,
+F727 to F731) and the phone utility screens Tony signed. MC on the MacBook runs the same code.
+**Next:** Tony's re-test of 0.4.53, then the outdoor half of the launch bench. F679, F706 and F707 need the safer shapes in their rows.
+**Blocked:** Tony: the re-test, the publish, F691, F710. App 1.0.0 and its launch page go out together, on his word.
 ## Lane: brx-site-review, accuracy of the public site
 **State (2026-12-20):** every page the site builds was checked against main and the bench evidence, and the fixes
 landed (log 2026-12-20). The weapon lines follow the F712 enabled list (13 in the game, five classes). F720 is
