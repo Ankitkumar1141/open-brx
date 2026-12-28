@@ -303,4 +303,11 @@ test('A94: a following hill whose game MC ended shows the next game\'s countdown
   api.render();
   assert.equal(elFor('gstate').textContent, 'WAITING');
   assert.match(elFor('gsub').textContent, /^STARTS IN 0:0\d$/);
+  T += 12_000; api.render();
+  assert.equal(elFor('gstate').textContent, 'WAITING', 'past the countdown, until a player of game 71 is heard');
+  stand(4000, [{ id: 4, team: BLUE, game: 71, live: true }]);
+  const real = Date.now; Date.now = () => real() + 5000; api.render(); Date.now = real;   // past the view's 1 s hold, which runs on the phone's clock
+  assert.equal(elFor('gstate').textContent, 'BLUE TAKING');
+  await api.applyStationConfig({ ...hill, game: 71, ends_in_ms: 0 }); T += 3000; api.render();
+  assert.equal(elFor('gstate').textContent, 'MATCH OVER', 'its own end still shows');
 });

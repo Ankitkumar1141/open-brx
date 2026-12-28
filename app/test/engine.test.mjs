@@ -1510,6 +1510,19 @@ test('F730: a hill that changed hands while we could not hear it is adopted sile
   assert.deepEqual(f.said, [], 'no claim about a change we did not hear');
 });
 
+test('F730 (review 2026-12-27): a Hill Lost that still waits is not said once the hill is ours again', () => {
+  const play = back => {
+    const f = domField([1, 2]), { h, sites } = f; sites[1].rssi = -50; Object.assign(sites[2], OURS); f.step(4000);
+    const orig = h.eng._gun.outstanding; h.eng._gun.outstanding = () => 1;             // the gun is busy with another line
+    Object.assign(sites[2], { team: 0, state: 0, value: 0 }); f.step(500);
+    if (back) Object.assign(sites[2], OURS);
+    f.step(500); h.eng._gun.outstanding = orig; f.step(6000);
+    return f.lines();
+  };
+  assert.deepEqual(play(false), ['lost'], 'CONTROL: the line waited, and a hill still lost says it');
+  assert.deepEqual(play(true), ['captured'], 'taken back inside the 3 s floor');
+});
+
 test('F730: a hill line that waited longer than HILL_LINE_WAIT_MS is dropped, not played later', () => {
   const f = domField([1, 2]), { h, sites } = f;
   sites[1].rssi = -50; f.step(2000);

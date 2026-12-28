@@ -424,21 +424,31 @@ function waitForNamed() {
   if (DEMO || !mcUrl() || settings.mc_auto) return;
   _namedTimer = setTimeout(() => {
     if (mcState === 'bound' || !isNative()) return;
-    if (mcLinkInPlay()) { waitForNamed(); return; }
+    if (stationInPlay()) { waitForNamed(); return; }
     _namedSearch = true;
     log(`no welcome from ${mcUrl()} in ${NAMED_SEARCH_AFTER_MS / 1000} s: searching this Wi-Fi for Mission Control too`, 'li');
     startUtilityDiscovery();
   }, NAMED_SEARCH_AFTER_MS);
 }
+/** The game that MC armed is over. A following station knows only the end of the game it FOLLOWS, and MC can arm the next
+ *  one before a player of it is heard: that end is then the old game's, and MC's own whistle is the only word on the new. */
+function armedGameEnded(now) {
+  const f = settings.kind === 'control' ? follower : settings.kind === 'powerup' ? puFollower : null;
+  if (f?.follows && f.current != null && (!f.ended || f.current === settings.game)) return f.ended;   // a live followed game is never over
+  return settings.kind === 'control' && settings.hillEndsAt != null && now >= settings.hillEndsAt;
+}
 /** F729: the one "station in play" rule, for the F443 MC-link lock and for discovery (not the range lock). `mcArmed` and
  *  `live` persist across sessions, so it also needs: the match not over here, and a sign of a current one within
  *  AUTOJOIN_LOCK_MS: bound to MC, or (a hill is out of Wi-Fi for a whole match) a live-bit player heard. Or a tamper lock. */
-function mcLinkInPlay() {
-  if (!rangeLocked() || hillEnded(stationNow()) || (settings.kind === 'powerup' && puFollower.follows && puFollower.ended)) return false;
+function stationInPlay() {
+  if (!playLocked() || armedGameEnded(stationNow())) return false;
   const recent = at => Date.now() - (Number(at) || 0) < AUTOJOIN_LOCK_MS;
   return a58Locked() || mcState === 'bound' || recent(settings.mcLastBoundAt)
     || (!!settings.mcLastBoundAt && recent(settings.liveHeardAt));   // never bound: no MC to protect
 }
+/** The F443 lock on an operator's own change of the MC link: the RANGE hold opens it. Discovery uses `stationInPlay`: an
+ *  open window, or a camera scan that keeps one open, is the operator's way in and not another MC's. */
+const mcLinkInPlay = () => rangeLocked() && stationInPlay();
 function connectMc(rawUrl, { wsFactory, trusted = true, pub, secret } = {}) {
   if (!rawUrl) return;
   // F659: the one normaliser (stored `settings.mc`, `?mc=`, a scanned QR). The stage's own stage:// url is not an address.
@@ -497,13 +507,13 @@ const SWEEP_REPLACE_SILENT_MS = 3000;
  *  an open socket, or only just started. */
 const dialMayAnswer = () => mcState === 'open' || (mcState === 'connecting' && !(transport.silentMs >= SWEEP_REPLACE_SILENT_MS));
 /** U-M2 (review 2026-10-03): F443 locks the MC link in play, and discovery must not get round it. In play
- *  (`mcLinkInPlay`), an auto-join goes only to the SAME Mission Control: the host of `settings.mc`, or of the LAN url
+ *  (`stationInPlay`), an auto-join goes only to the SAME Mission Control: the host of `settings.mc`, or of the LAN url
  *  the held tunnel pub belongs to (`brxu.pub_url`). Another MC's welcome would become `settings.mc` and its
  *  station_config would re-arm the station. Refused, it says why (once a minute per address). */
 function autoJoinAllowed(url) {
   let held = [settings.mc];
   try { held.push(localStorage.getItem(pubUrlKey(KEY_PREFIX))); } catch (_) { /* ignore */ }
-  return mcLink.allowAutoJoin(url, { inPlay: mcLinkInPlay(), lastBoundAt: Date.now(),   // mcLinkInPlay has judged the age
+  return mcLink.allowAutoJoin(url, { inPlay: stationInPlay(), lastBoundAt: Date.now(),   // stationInPlay has judged the age
     heldUrls: held, remembered: settings.mc, log });
 }
 let _watching = false;
@@ -735,7 +745,7 @@ function tick() {
   presence.game = follows ? 0 : settings.game;
   settleWhistle(now);   // F598 (1): a throttled tick that crossed the whistle steps to it on presence as of the whistle
   presence.tick(now);
-  // F729: the station's own evidence of a running match (mcLinkInPlay), saved so a restart mid-match keeps it
+  // F729: the station's own evidence of a running match (stationInPlay), saved so a restart mid-match keeps it
   if (Date.now() - (settings.liveHeardAt || 0) > 30000
       && presence.players().some(p => p.state & PLAYER_STATE.live)) { settings.liveHeardAt = Date.now(); save(); }
   // Bench 2026-10-02: say when a player is HEARD on this station and when they leave (edges only), so a field log
@@ -1127,7 +1137,9 @@ function renderGame(isControl, v, heldBy, holderT, ended) {
   }
   // F658: a following hill can still hold the last game's end while MC counts down the next one: the countdown wins
   const counting = isControl && settings.hillStartsAt != null && now < settings.hillStartsAt;
-  const nextGame = counting && (!follower.follows || follower.current !== settings.game);
+  // ... and past the countdown an ended last game gives way to the armed one too, which waits for its first player
+  const armedNext = isControl && follower.follows && follower.current !== settings.game;
+  const nextGame = counting ? !follower.follows || armedNext : armedNext && ended && settings.hillStartsAt != null && !armedGameEnded(stationNow());
   paintGame(gameModel({
     kind: settings.kind, game: hn, STATION_TEAM_ANY, stationTeam: settings.team, holderT: isControl ? holderT : null,
     heldBy, rival, value: v.value, dir: point.dir, contested: point.contested, ended: ended && !nextGame,
