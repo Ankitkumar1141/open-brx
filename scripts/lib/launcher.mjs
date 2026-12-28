@@ -142,6 +142,23 @@ export function firewallWarnings(state, pythonPath) {
   return out;
 }
 
+/** The warning for a Mac on the 6 GHz band, from `system_profiler SPAirPortDataType` text, or '' (F643). A home router
+ *  can keep its bands apart, and many phones have no 6 GHz radio. Only the network in use counts, not the ones nearby. */
+export function bandWarning(airport) {
+  const text = String(airport), at = text.indexOf('Current Network Information:');
+  if (at < 0) return '';
+  const channel = /^\s*Channel:\s*(.+)$/m.exec(text.slice(at).split(/^\s*Other Local Wi-Fi Networks:/m)[0]);
+  if (!channel || !/\b6\s?GHz/i.test(channel[1])) return '';
+  return 'This Mac is on the 6 GHz Wi-Fi band, and some routers do not let phones on 5 GHz reach it. If no phone finds '
+    + 'Mission Control: System Settings, Wi-Fi, Details beside the network, set Wi-Fi 6E Mode to Off.';
+}
+
+/** macOS only, fail-soft: `ask(callback)` runs the slow report (about 5 s) in the background, so it never delays the start. */
+export function macBandCheck(print, ask) {
+  if (process.platform !== 'darwin') return;
+  ask((error, stdout) => { const line = error ? '' : bandWarning(stdout); if (line) print(`WARNING: ${line}`); });
+}
+
 /** macOS only, read-only, fail-soft: print the phone address(es) and any firewall warnings. */
 export function macPreflight(print, { interfaces, run, pythonPath }) {
   if (process.platform !== 'darwin') return;
