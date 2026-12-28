@@ -149,7 +149,8 @@ For each file: `<slug>/index.html` and `<slug>.md` (a byte-for-byte copy of the 
   `VideoObject`, because Google shows a video result only for a page that is mainly about one video.
 - **Sitemap dates.** `lastmod` is the day of the last commit to the page's source, not `Last verified`, or of the last app
   release on a page that shows its version. A shallow clone
-  cannot know that day, so a build in one writes no `lastmod`.
+  cannot know that day, so a build in one writes no `lastmod`. Cloudflare clones shallow, so
+  `build:ci` fetches the rest of the history first.
 - **Markdown copies.** `_headers` names the HTML page as the canonical one for each `.md` copy, and keeps
   `llms-full.txt` and the HUD demo out of search. The 404 page has `noindex`, because Cloudflare serves `/404` with a
   200 status.
