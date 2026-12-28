@@ -24,6 +24,8 @@ const DOCS = path.resolve(arg('docs') || path.join(REPO, 'docs'));
 const OUT = path.resolve(arg('out') || path.join(REPO, 'webapp'));
 const SITE = arg('site') || 'https://open-brx.iamrossi.workers.dev';
 const GITHUB = 'https://github.com/tony99nyr/open-brx';
+// Google Search Console checks this public tag on the home page again and again: without it, the site loses its verified owner.
+const GOOGLE_VERIFY = 'dqkeBO5eXf9f7VANfu2CLu-SRpkbxzj92F_EQl4XggY';
 // Was false while the repository was private, because every repo link 404s for a visitor and the
 // site had published them anyway on all twelve pages. **The repo went public 2026-09-10**, verified
 // by `gh repo view` (visibility=PUBLIC) and by an anonymous 200 on a release asset, so the links are
@@ -335,7 +337,7 @@ function head(page, content) {
   const canonical = `${SITE}${url(page.slug)}`;
   const identity = page.missing ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${canonical}">
 <link rel="alternate" type="text/markdown" href="${twinOf(page.slug)}">
-<meta property="og:url" content="${canonical}">
+<meta property="og:url" content="${canonical}">${page.slug === '/' ? `\n<meta name="google-site-verification" content="${GOOGLE_VERIFY}">` : ''}
 ${jsonLd(schemaFor(page, content))}`;
   return `<!doctype html>
 <html lang="en"${page.layout === 'doc' ? '' : ' data-theme="dark" class="landing"'}><head>

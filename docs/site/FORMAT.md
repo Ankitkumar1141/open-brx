@@ -145,6 +145,8 @@ For each file: `<slug>/index.html` and `<slug>.md` (a byte-for-byte copy of the 
   `BreadcrumbList`. A row with `faq: true` also gets a `FAQPage`: each `###` is a question, and the text up to the next
   heading is its answer. The build takes both from the page's own HTML, so never write an answer twice. Google stopped
   showing FAQ results on 7 May 2026, so this markup is for other readers.
+- **Google tag.** The home page carries the `google-site-verification` tag for Search Console. Do not remove it: Google
+  checks it again later.
 - **Left out on purpose.** Ratings, because none exist. `Article`, because these pages are not news or blog posts.
   `VideoObject`, because Google shows a video result only for a page that is mainly about one video.
 - **Sitemap dates.** `lastmod` is the day of the last commit to the page's source, not `Last verified`, or of the last app
