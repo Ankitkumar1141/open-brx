@@ -47,7 +47,12 @@ async def _advertise(publish, *args, timeout: float = 6) -> bool | None:
         return bool(up)
 
     fut = asyncio.get_running_loop().run_in_executor(None, publish, *args)
-    if (await asyncio.wait({fut}, timeout=timeout))[0]:
+    try:
+        done, _ = await asyncio.wait({fut}, timeout=timeout)
+    except asyncio.CancelledError:
+        fut.cancel()        # MC stops: a publish that has not started never runs
+        raise
+    if done:
         return result(False)
     fut.add_done_callback(lambda f: None if f.cancelled() else result(True))
     print("  mDNS: slow to start, still trying. Until then phones join by QR or the typed address", flush=True)

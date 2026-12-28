@@ -504,7 +504,12 @@ class NetServer:
         if self._mdns_abort.is_set() or self._mdns_gen != gen:
             return False
         zc = Zeroconf()
-        zc.register_service(info)
+        try:
+            zc.register_service(info)
+        except Exception:
+            with contextlib.suppress(Exception):
+                zc.close()              # nothing else holds it: leave no open socket behind
+            raise
         # MC may have stopped, or its address may have moved, while we were inside a slow multicast stack. A service
         # advertised here would be one nothing owns, so phones would keep discovering an MC that is gone.
         with self._mdns_lock:
