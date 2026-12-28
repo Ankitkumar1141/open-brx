@@ -31,6 +31,29 @@ def _lan_ip() -> str:
 LAN_ADDRESS_POLL_S = 10.0
 
 
+async def _advertise(publish, *args, timeout: float = 6) -> bool | None:
+    """Run the blocking mDNS `publish(*args)` in a worker thread and wait at most `timeout` s for it, so a wedged
+    multicast stack never stalls startup. True: the advert is up. False: it is not. None: still in progress, and the
+    line that tells the operator how it ended prints later. A slow advert is kept (2026-12-27: the MacBook needed
+    6.3 s, and MC threw it away for the whole session). `NetServer` drops one that ends after `stop()` or a move."""
+    def result(late: bool) -> bool:
+        try:
+            up = fut.result()
+        except Exception as e:
+            print(f"  mDNS advertising failed ({type(e).__name__}: {e!r}): QR/manual join still work", flush=True)
+            return False
+        if late and up:
+            print("  mDNS: advertising _openbrx._tcp now (phones auto-discover)", flush=True)
+        return bool(up)
+
+    fut = asyncio.get_running_loop().run_in_executor(None, publish, *args)
+    if (await asyncio.wait({fut}, timeout=timeout))[0]:
+        return result(False)
+    fut.add_done_callback(lambda f: None if f.cancelled() else result(True))
+    print("  mDNS: slow to start, still trying. Until then phones join by QR or the typed address", flush=True)
+    return None
+
+
 async def _follow_lan_address(net, session, ip: str, port: int, *, lan_ip=None, ssid=None,
                               interval: float = LAN_ADDRESS_POLL_S, rounds: int | None = None,
                               mdns_timeout: float = 6) -> None:
@@ -57,13 +80,9 @@ async def _follow_lan_address(net, session, ip: str, port: int, *, lan_ip=None, 
             url = f"ws://{new}:{port}/ws"
             net.move_host(new)
             session.refresh_join_info(net, url)     # the QR moves even if mDNS hangs below
-            try:
-                ok = await asyncio.wait_for(loop.run_in_executor(None, net.readvertise, new), timeout=mdns_timeout)
-            except asyncio.TimeoutError:
-                net.abort_mdns()                     # the late thread unpublishes itself
-                ok = False
+            ok = await _advertise(net.readvertise, new, timeout=mdns_timeout)
             print(f"  network changed: MC is now at {url}" + ("" if ok else " (mDNS not advertised: QR or typed join)"), flush=True)
-            log.warning("LAN address moved to %s: QR and mDNS follow it (mDNS %s)", new, "up" if ok else "down")
+            log.warning("LAN address moved to %s: QR and mDNS follow it (mDNS %s)", new, "slow" if ok is None else "up" if ok else "down")
         except Exception as e:      # never let the watcher die quietly: log, then try again next round
             log.warning("LAN address watch: %s: %s", type(e).__name__, e)
 
@@ -377,16 +396,8 @@ def build(args):
             # bare URL and let the session render it, or the join strip loses the join secret.
             # O8: a failure is logged and shown on the console by the session; a later success clears it.
             session.refresh_join_info(real_net, ws_url)
-            try:
-                # sync zeroconf blocks if called from inside the running loop (EventLoopBlocked) — thread it,
-                # and cap it: a wedged multicast stack must never stall startup.
-                if await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(None, real_net.advertise_mdns), timeout=6):
-                    print("  mDNS: advertising _openbrx._tcp (phones auto-discover)")
-            except Exception as e:
-                # the timeout abandons the AWAIT, not the worker thread — tell it to unpublish if it
-                # ever does finish, or MC advertises a service nothing tracks (deferred low)
-                real_net.abort_mdns()
-                print(f"  mDNS advertising failed ({type(e).__name__}: {e!r}) — QR/manual join still work")
+            if await _advertise(real_net.advertise_mdns):
+                print("  mDNS: advertising _openbrx._tcp (phones auto-discover)")
             if (not args.host or args.host == "0.0.0.0") and not advertise_override:
                 real_net.addr_watch = asyncio.get_running_loop().create_task(   # held: a bare task can be collected
                     _follow_lan_address(real_net, session, ip, real_net.port or args.ws_port))

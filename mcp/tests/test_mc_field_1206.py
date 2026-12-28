@@ -120,9 +120,69 @@ def test_f697_the_watcher_moves_the_qr_then_mdns_when_the_address_moves():
     assert calls == [("host", "192.168.8.20"), ("url", "ws://192.168.8.20:8766/ws"), ("adv", "192.168.8.20")], calls
 
 
-def test_f697_a_hung_mdns_advert_still_moves_the_qr_and_is_aborted():
-    calls = [c for c in _watch(["192.168.8.20"], adv_s=0.3, mdns_timeout=0.05) if c[0] != "ssid"]
-    assert calls[:3] == [("host", "192.168.8.20"), ("url", "ws://192.168.8.20:8766/ws"), ("abort",)], calls
+def test_f697_a_hung_mdns_advert_still_moves_the_qr_and_may_finish_late():
+    calls = [c for c in _watch(["192.168.8.20", "192.168.8.20"], adv_s=0.3, mdns_timeout=0.05) if c[0] != "ssid"]
+    assert calls == [("host", "192.168.8.20"), ("url", "ws://192.168.8.20:8766/ws"), ("adv", "192.168.8.20")], calls
+
+
+def _slow_start(register_s, *, stop=False, fail=False):
+    """The start-up advert with a 0.05 s cap and a register that takes `register_s`. Returns (first answer, the net, the printed text)."""
+    import contextlib
+    import io
+    import time
+    from brx_mcp.mc.__main__ import _advertise
+    from brx_mcp.mc.net import NetServer
+    out, got = io.StringIO(), {}
+
+    def go():
+        net = got["net"] = NetServer()
+        net._port, net._advertised_host = 8766, "192.168.0.233"
+        net._server = object()
+        real = _FakeZeroconf.register_service
+
+        def register(self, info):
+            time.sleep(register_s)
+            if fail:
+                raise OSError("no multicast")
+            real(self, info)
+
+        async def run():
+            got["first"] = await _advertise(net.advertise_mdns, timeout=0.05)
+            if stop:
+                net._server = None
+                await net.stop()
+            await asyncio.get_running_loop().shutdown_default_executor()    # the late thread has ended
+            await asyncio.sleep(0)
+        _FakeZeroconf.register_service = register
+        try:
+            with contextlib.redirect_stdout(out):
+                asyncio.run(run())
+        finally:
+            _FakeZeroconf.register_service = real
+        got["closed"] = len(_FakeZeroconf.closed)
+    _with_fake_zeroconf(go)
+    return got["first"], got["net"], got["closed"], out.getvalue()
+
+
+def test_a_slow_mdns_start_still_advertises_when_it_is_ready():
+    """2026-12-27, the MacBook: zeroconf needed 6.3 s, the cap was 6 s, and MC threw the finished advert away. No phone
+    could find MC for the rest of the session."""
+    first, net, closed, out = _slow_start(0.3)
+    assert first is None, "still in progress at the cap"
+    assert net._zeroconf is not None and closed == 0, "the late advert stands"
+    assert "phones auto-discover" in out, out
+
+
+def test_a_slow_mdns_start_that_ends_after_stop_publishes_nothing():
+    first, net, closed, out = _slow_start(0.3, stop=True)
+    assert first is None and net._zeroconf is None and closed == 1
+    assert "phones auto-discover" not in out, out
+
+
+def test_a_slow_mdns_start_that_fails_says_so():
+    first, net, _closed, out = _slow_start(0.3, fail=True)
+    assert first is None and net._zeroconf is None
+    assert "no multicast" in out and "QR" in out, out
 
 
 def test_f698_the_watcher_reads_the_network_name_every_round():
