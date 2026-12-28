@@ -258,8 +258,8 @@ class NetServer:
         self._ws_path = "/ws"
         self._zeroconf = None
         self.addr_watch: asyncio.Task | None = None   # F697: __main__'s LAN address watcher (`_follow_lan_address`)
-        # `advertise_mdns()` runs in a worker thread behind a 6 s `wait_for` (see `__main__`), and a
-        # timeout abandons the AWAIT, not the thread. These two guard the late finisher.
+        # `advertise_mdns()` runs in a worker thread that can outlive its caller's wait (`__main__._advertise`).
+        # These two drop an advert that ends after `stop()` or after the address moved.
         self._mdns_lock = threading.Lock()
         self._mdns_abort = threading.Event()
         self._mdns_gen = 0                  # F697: bumped by each abort, so a thread from an older attempt never publishes
@@ -504,18 +504,21 @@ class NetServer:
         if self._mdns_abort.is_set() or self._mdns_gen != gen:
             return False
         zc = Zeroconf()
-        zc.register_service(info)
-        # We may have taken longer than the caller's 6 s cap, or MC may have stopped while we were
-        # inside a wedged multicast stack. Either way the caller has already moved on: a service
-        # advertised here would be one nothing owns and `stop()` has already run past, so phones
-        # would keep discovering an MC that is gone (polish-loop deferred low).
+        try:
+            zc.register_service(info)
+        except Exception:
+            with contextlib.suppress(Exception):
+                zc.close()              # nothing else holds it: leave no open socket behind
+            raise
+        # MC may have stopped, or its address may have moved, while we were inside a slow multicast stack. A service
+        # advertised here would be one nothing owns, so phones would keep discovering an MC that is gone.
         with self._mdns_lock:
             if self._mdns_abort.is_set() or self._mdns_gen != gen or self._server is None:   # F697: a newer attempt owns it, or MC stopped
                 zc_late = zc
             else:
                 self._zeroconf, zc_late = zc, None
         if zc_late is not None:
-            log.info("mDNS registered after the caller gave up — unpublishing")
+            log.info("mDNS registered after MC stopped or moved: unpublishing")
             with contextlib.suppress(Exception):
                 zc_late.close()
             return False

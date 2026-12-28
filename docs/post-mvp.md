@@ -1,6 +1,6 @@
 # Post-MVP: ideas and the roadmap
 
-Updated: 2026-12-27 (see experiment-log/2026-12.md for the day's changes).
+Updated: 2026-12-28 (see experiment-log/2026-12.md for the day's changes).
 
 The ideas and roadmap list: real work, not scheduled for MVP. Open MVP work is in [`FOLLOWUPS.md`](FOLLOWUPS.md);
 what is done is in [`archive/followups-closed.md`](archive/followups-closed.md). Ids stay unique across all three
@@ -1002,6 +1002,13 @@ S10's post-MVP parts (the MVP half, the L10 hold, stays in [`FOLLOWUPS.md`](FOLL
   identical geometry (2026-09-02).
 
 ## 8. Hardware, tooling, the site and the docs
+
+- **F732 🟡 BUILD THE IPHONE APP WITH XCODE 27 BEFORE APRIL 2027.** Apple told Tony that from then each App Store Connect upload needs the
+  iOS 27 SDK. It does not block 1.0. A trial on 2026-12-28 built the app with Xcode 27.1: no errors, and only plugin warnings (filesystem,
+  bluetooth-le, app). The app drew its start screen on the iOS 27.2 simulator, from the Xcode 26.6 build and from the Xcode 27.1 build. On
+  GitHub's slow machine the screen stayed white for 15 to 105 s first. iOS 27.0 has no result: its simulator hung. The scene set-up that the
+  new SDK needs is already in `ios-setup.sh`. **To do:** Xcode 27 on the MacBook (Tony's yes first), move `ios-build.yml` to the `xcode-27`
+  image, then one real iPhone on iOS 27 with a tagger. `build`.
 
 - **F726 🟡 THE LANDING VIDEO: THE PAUSED PLAYER CONTROLS COVER THE CAPTION ON A PHONE.** brx-site-video
   2026-12-21 ([log](experiment-log/2026-12.md#2026-12-21-desk--brx-site-video--a-highlight-video-on-the-landing-page)).

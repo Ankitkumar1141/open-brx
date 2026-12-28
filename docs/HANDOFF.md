@@ -15,9 +15,9 @@ Every firmware fact from the drive is a disassembly reading until a bench proves
 [`protocol/brx-protocol.md`](../protocol/brx-protocol.md) and [`manual/dev.md`](manual/dev.md).
 
 ## Lane: brx1, orchestration
-**State (2026-12-27):** app 0.4.53 is built (`release/0.4.53`, local) and on TestFlight, not published: the bench fixes of 2026-12-27 (F694,
-F727 to F731) and the phone utility screens Tony signed. MC on the MacBook runs the same code.
-**Next:** Tony's re-test of 0.4.53, then the outdoor half of the launch bench. F679, F706 and F707 need the safer shapes in their rows.
+**State (2026-12-28):** app 0.4.54 is built (`release/0.4.54`, local) and on TestFlight, not published: 0.4.53 (F694, F727 to F731, the phone
+utility screens Tony signed) and the station fixes of the night. The app also builds and starts with Xcode 27 (F732).
+**Next:** Tony's re-test of 0.4.54, then the outdoor half of the launch bench. F679, F706 and F707 need the safer shapes in their rows.
 **Blocked:** Tony: the re-test, the publish, F691, F710. App 1.0.0 and its launch page go out together, on his word.
 ## Lane: brx-site-review, accuracy of the public site
 **State (2026-12-20):** every page the site builds was checked against main and the bench evidence, and the fixes
