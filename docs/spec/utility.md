@@ -629,7 +629,7 @@ Captured" the moment someone walked on.
 | decoded owner: nobody → mine, or an enemy tid → mine | the new owner | **`VB0N` "Hill Captured"** (1.92 s) |
 | decoded owner: mine → nobody (the drain completed) | the team that just lost it | **`VB0P` "Hill Lost!"** (2.98 s) |
 | contested bit 0 → 1 with my team involved | both sides | **`VB0O` "Hill Contested"** (2.08 s) |
-| `team` == my team, on the node's own 3 s timer (1.5 s while losing, paused while contested) | the holder | **`U100`** possession tick (0.11 s) |
+| `team` == my team, on the node's own 3 s timer (1.5 s while losing, paused while contested) | the holder, King of the Hill only | **`U100`** possession tick (0.11 s) |
 | a capture between two **other** teams | everyone else | **silence** — not this player's event |
 | the hot point moves (**roaming hills only**) | everyone | **`VB0Q` "Hill Moved"** (2.42 s) |
 
@@ -637,6 +637,15 @@ Captured" the moment someone walked on.
 implements for the grenade path, reused verbatim. "Hill Lost!" fires the moment the point stops being yours (the
 drain completing), which is the moment the defender needs to hear it; the attacker's "Hill Captured" comes later,
 when the build completes. Two teams, two moments, one scale.
+
+**Every hill in earshot is announced, not only the one the HUD follows (F730).** The phone keeps one owner record per hill
+(`hill.js` `_siteEdge`), so a capture or a loss is said for the hill that changed. A first hearing, or one after 4 s
+out of earshot, is adopted silently. The phone's own closed scan (F537, about 5 s) is not out of earshot: a change heard
+when the scan reopens is said. "Hill Contested" still reads the one hill the phone follows.
+In Domination, two hills that change the same way within 1 s (`HILL_LINE_PAIR_MS`) share one line, because the line names no hill.
+
+**Domination has no possession tick (Tony, 2026-12-27).** King of the Hill keeps it. The score never reads the tick: the
+stations bank `own_ms` and the phones send `own_change` with no sound.
 
 ⭐ **`VB0O` "Hill Contested" is unlocked by the phone path specifically.** On the grenade path it cannot be
 wired at all: **F75** — a non-capturing IR hit emits nothing decodable, so contest can only be guessed at from
@@ -690,7 +699,7 @@ Hill Lost, `VB0O` Hill Contested and the `U100` possession tick — are played b
 - **A beacon updates state, it never plays.** Every `$HIR,<sensor>,15,0,<owner>,<mode>,0,0` sets two fields,
   **`hill_owner`** and **`last_beacon_at`**. Nothing sounds here.
 - **A separate 3 s timer plays the tick, or 1.5 s while the owner's point is draining.** It fires `U100` while
-  `hill_owner == my_team`, the point is fresh and uncontested. This is the only source of the possession tick;
+  `hill_owner == my_team`, the point is fresh and uncontested (not in Domination). This is the only source of the possession tick;
   it cannot ride the beacon, which arrives once per ~5 s.
 - **Presence expires on ≥ 2 missed beacons (~12 s), never one.** The beacon goes intermittent at the edge of
   range, so a single miss is normal reception, not "left the hill".
