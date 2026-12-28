@@ -2,12 +2,12 @@
 
 The Open BRX site is a static generator, `site/`, that renders two doors from one source: the
 platform pages (`docs/platform/*.md`) into the marketing landing at `/`, `/docs/*` and `/download`,
-and the manual pages (`docs/manual/*.md`) into `/manual/*`. 21 pages, one per source file. Nothing is
+and the manual pages (`docs/manual/*.md`) into `/manual/*`. One page per source file. Nothing is
 written twice.
 
 | File | What |
 |---|---|
-| [`FORMAT.md`](FORMAT.md) | **The contract.** The source format, the file-to-URL map, landing-page rules, the one extension, and the house style. If it is not in there, it is not a feature. |
+| [`FORMAT.md`](FORMAT.md) | **The contract.** The source format, the file-to-URL map, the search and AI tags, landing-page rules, the one extension, and the house style. If it is not in there, it is not a feature. |
 
 `docs/archive/site/SIMPLIFY-PLAN.md` has the history of why the site looks like this (what the old
 block-DSL generator cost, what was cut, what was measured): history, not instructions.

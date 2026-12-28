@@ -47,7 +47,8 @@ Plain CommonMark. Paragraphs, lists, tables, code fences, blockquotes, links.
 
 Rules, all of them:
 
-1. **The first line is `# Title`.** It becomes the `<h1>`, the `<title>` and the nav label.
+1. **The first line is `# Title`.** It becomes the `<h1>`, and the `<title>` unless the page's row sets `seo` (see
+   *What search engines and AI tools read*).
 2. **The second line may be `Last verified: YYYY-MM-DD`.** Optional. Rendered as a `<time>` under
    the H1. Nothing else goes in the header.
 3. **Everything else is plain CommonMark.** No block markers, no badges, no `src:` lines, no page
@@ -75,8 +76,7 @@ Four pages are landings, not doc pages: `docs/platform/index.md` (`/`), `docs/pl
   `/photos/<name>.jpg|svg` (staged photos in `site/photos/`). The build fails on an image that is not
   in either directory, and publishes every image content-hashed with its width and height.
 - A single `/photos/` image that OPENS a section (before its lede) makes that section a full-bleed
-  backdrop with the copy over its lower third; a photo placed after the copy is shown whole. In the hero it is the hero photo, and a `.jpg` hero doubles as the Open Graph
-  share image (a placeholder `.svg` never does).
+  backdrop with the copy over its lower third; a photo placed after the copy is shown whole. In the hero it is the hero photo.
 - A list whose items each begin with `**Bold lead.**` renders as a grid of captions.
 - A list of links renders as buttons.
 - A fenced code block with no language renders as a terminal panel.
@@ -130,7 +130,28 @@ garbage.
 
 For each file: `<slug>/index.html` and `<slug>.md` (a byte-for-byte copy of the source). Plus
 `sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`, `data/weapons.json`, `data/sounds.json`,
-`_redirects`, `404.html`, `.site-manifest.json`, `data/search.json`, and the hashed CSS/JS. Nothing else.
+`_redirects`, `_headers`, `404.html`, `.site-manifest.json`, `data/search.json`, and the hashed CSS/JS. Nothing else.
+
+## What search engines and AI tools read
+
+`site/lib/seo.mjs` and `head()` in `site/build.mjs` give every page its tags. None of them changes how a page looks.
+`site/test/seo.spec.mjs` checks each page in the sitemap, so a new page fails the suite until its tags are good.
+
+- **Title and description.** The title is `# Title | Open BRX`. The description is the first whole sentences of the
+  opening paragraph, up to 160 characters. When those say too little in a list of search results, set `seo` (at most 60
+  characters) and `desc` (60 to 160) on the page's row in `PAGES`. Keep them as true as the page.
+- **Share card.** Every page uses `site/photos/og.jpg`.
+- **Structured data (JSON-LD).** The home page has `WebSite` and `SoftwareApplication`. Every other page has a
+  `BreadcrumbList`. A row with `faq: true` also gets a `FAQPage`: each `###` is a question, and the text up to the next
+  heading is its answer. The build takes both from the page's own HTML, so never write an answer twice. Google stopped
+  showing FAQ results on 7 May 2026, so this markup is for other readers.
+- **Left out on purpose.** Ratings, because none exist. `Article`, because these pages are not news or blog posts.
+  `VideoObject`, because Google shows a video result only for a page that is mainly about one video.
+- **Sitemap dates.** `lastmod` is the day of the last commit to the page's source, not `Last verified`. A shallow clone
+  cannot know that day, so a build in one writes no `lastmod`.
+- **Markdown copies.** `_headers` names the HTML page as the canonical one for each `.md` copy, and keeps
+  `llms-full.txt` and the HUD demo out of search. The 404 page has `noindex`, because Cloudflare serves `/404` with a
+  200 status.
 
 ## Old URLs
 

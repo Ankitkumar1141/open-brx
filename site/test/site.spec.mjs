@@ -257,7 +257,7 @@ it('5 · the sound bank loads rows, filters, and pages', async ({ page }) => {
 
 it('5b · sound.md links to the sound bank where its table used to be', async ({ page, request }) => {
   await page.goto('/manual/sound/');
-  const link = page.locator('a[href="/manual/sounds"]');
+  const link = page.locator('a[href="/manual/sounds/"]');
   await expect(link).toBeVisible();
   // the old page no longer carries the full table itself
   await expect(page.locator('.dt[data-table="sounds"]')).toHaveCount(0);

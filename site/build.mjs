@@ -15,6 +15,7 @@ import { modes as readModes, roles as readRoles, release as readRelease, arsenal
 import { explainer, renderLanding } from './lib/landing.mjs';
 import { highlight } from './lib/highlight.mjs';
 import { EXPLAINERS, explainers } from './lib/explain.mjs';
+import { breadcrumbs, changedDays, describe, headersFile, jsonLd, llmsTxt, questions, twinOf } from './lib/seo.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
@@ -32,29 +33,37 @@ const REPO_PUBLIC = true;
 
 // One file, one page. Adding a page = adding a file and a row. (docs/site/FORMAT.md)
 // `section` picks the header nav a page shows; `nav` is its label in that nav (null = not listed).
+// `seo` is the browser-tab and search-result title when the page's own heading would mean little there. `desc` is the
+// search description when the opening paragraph does not describe the page. `faq` marks up each ### as a question.
 const PAGES = [
-  { file: 'platform/index.md', slug: '/', section: 'root', nav: null, layout: 'landing' },
-  { file: 'platform/platform.md', slug: '/platform', section: 'platform', nav: null, layout: 'landing' },
-  { file: 'platform/arsenal.md', slug: '/arsenal', section: 'platform', nav: null, layout: 'landing' },
-  { file: 'platform/docs.md', slug: '/docs', section: 'docs', nav: 'Overview', layout: 'doc' },
-  { file: 'platform/features.md', slug: '/docs/features', section: 'docs', nav: 'Features', layout: 'doc' },
-  { file: 'platform/install.md', slug: '/docs/install', section: 'docs', nav: 'Install', layout: 'doc' },
-  { file: 'platform/run.md', slug: '/docs/run-a-game', section: 'docs', nav: 'Run a match', layout: 'doc' },
+  { file: 'platform/index.md', slug: '/', section: 'root', nav: null, layout: 'landing', seo: 'Open BRX: free laser tag software for Battle Company BRX',
+    desc: 'Free, open-source software that runs laser tag matches on stock Battle Company BRX taggers. A laptop sets up the match, and a phone rides each tagger.' },
+  { file: 'platform/platform.md', slug: '/platform', section: 'platform', nav: null, layout: 'landing', seo: 'The Open BRX platform: Mission Control, app and brx-mcp',
+    desc: "Run laser tag matches on stock Battle Company BRX taggers: Mission Control on a laptop, the Open BRX app on each player's phone, and brx-mcp underneath." },
+  { file: 'platform/arsenal.md', slug: '/arsenal', section: 'platform', nav: null, layout: 'landing', seo: 'BRX weapons and loadouts | Open BRX' },
+  { file: 'platform/docs.md', slug: '/docs', section: 'docs', nav: 'Overview', layout: 'doc',
+    desc: 'How to install Open BRX, run a match on Battle Company BRX taggers, set up modes and stations, and read the lights.' },
+  { file: 'platform/features.md', slug: '/docs/features', section: 'docs', nav: 'Features', layout: 'doc', seo: 'Features and how well each is tested | Open BRX' },
+  { file: 'platform/install.md', slug: '/docs/install', section: 'docs', nav: 'Install', layout: 'doc', seo: 'Install the app and Mission Control | Open BRX',
+    desc: 'Install the Open BRX app on a phone and Mission Control on a Windows, macOS or Linux laptop, then make first contact with your BRX tagger.' },
+  { file: 'platform/run.md', slug: '/docs/run-a-game', section: 'docs', nav: 'Run a match', layout: 'doc', seo: 'How to run a BRX laser tag match | Open BRX' },
   { file: 'platform/stations.md', slug: '/docs/stations', section: 'docs', nav: 'Stations', layout: 'doc' },
   { file: 'platform/modes.md', slug: '/docs/modes', section: 'docs', nav: 'Modes and setup', layout: 'doc' },
   { file: 'platform/leds.md', slug: '/docs/leds', section: 'docs', nav: 'The lights', layout: 'doc' },
-  { file: 'platform/download.md', slug: '/download', section: 'docs', nav: 'Download', layout: 'doc' },
-  { file: 'platform/faq.md', slug: '/faq', section: 'docs', nav: 'FAQ', layout: 'doc' },
+  { file: 'platform/download.md', slug: '/download', section: 'docs', nav: 'Download', layout: 'doc', seo: 'Download the app and Mission Control | Open BRX' },
+  { file: 'platform/faq.md', slug: '/faq', section: 'docs', nav: 'FAQ', layout: 'doc', seo: 'Questions and answers (FAQ) | Open BRX', faq: true,
+    desc: 'Answers to what people ask first about Open BRX: what it costs, which BRX taggers and phones work, how to set it up, and what to do when something goes wrong.' },
   { file: 'platform/privacy.md', slug: '/privacy', section: 'docs', nav: null, layout: 'doc' },
-  { file: 'manual/index.md', slug: '/manual', section: 'manual', nav: null, layout: 'manual' },
-  { file: 'manual/hardware.md', slug: '/manual/hardware', section: 'manual', nav: 'Hardware', layout: 'doc' },
-  { file: 'manual/operate.md', slug: '/manual/operate', section: 'manual', nav: 'Operate', layout: 'doc' },
-  { file: 'manual/gameplay.md', slug: '/manual/gameplay', section: 'manual', nav: 'Gameplay', layout: 'doc' },
-  { file: 'manual/sound.md', slug: '/manual/sound', section: 'manual', nav: 'Sound', layout: 'doc' },
-  { file: 'manual/sounds.md', slug: '/manual/sounds', section: 'manual', nav: 'Sound bank', layout: 'doc' },
-  { file: 'manual/fix.md', slug: '/manual/fix', section: 'manual', nav: 'Fix', layout: 'doc' },
-  { file: 'manual/dev.md', slug: '/manual/dev', section: 'manual', nav: 'Developer', layout: 'doc' },
-  { file: 'manual/credits.md', slug: '/credits', section: 'manual', nav: null, layout: 'doc' },
+  { file: 'manual/index.md', slug: '/manual', section: 'manual', nav: null, layout: 'manual', seo: 'BRX manual: hardware, play, repair, protocol | Open BRX' },
+  { file: 'manual/hardware.md', slug: '/manual/hardware', section: 'manual', nav: 'Hardware', layout: 'doc', seo: 'BRX tagger, headset and grenade hardware | Open BRX' },
+  { file: 'manual/operate.md', slug: '/manual/operate', section: 'manual', nav: 'Operate', layout: 'doc', seo: 'How to use a BRX tagger | Open BRX' },
+  { file: 'manual/gameplay.md', slug: '/manual/gameplay', section: 'manual', nav: 'Gameplay', layout: 'doc', seo: 'BRX weapons, damage and game modes | Open BRX' },
+  { file: 'manual/sound.md', slug: '/manual/sound', section: 'manual', nav: 'Sound', layout: 'doc', seo: 'BRX sound, voice and updates | Open BRX' },
+  { file: 'manual/sounds.md', slug: '/manual/sounds', section: 'manual', nav: 'Sound bank', layout: 'doc', seo: 'BRX sound bank: every sound id | Open BRX' },
+  { file: 'manual/fix.md', slug: '/manual/fix', section: 'manual', nav: 'Fix', layout: 'doc', seo: 'Fix, mod and accessorise a BRX tagger | Open BRX' },
+  { file: 'manual/dev.md', slug: '/manual/dev', section: 'manual', nav: 'Developer', layout: 'doc', seo: 'BRX protocol and developer reference | Open BRX' },
+  { file: 'manual/credits.md', slug: '/credits', section: 'manual', nav: null, layout: 'doc',
+    desc: 'Who Open BRX and the BRX manual build on: LaserTagMods (JEDGE / JBOX) for the protocol discovery, Battle Company, and the BRX owner community.' },
 ];
 // a marketing landing's header lists its own sections (the first few `##`), then its doors
 const LANDING_DOORS = { root: [['/platform/', 'Platform'], ['/manual/', 'Manual']], platform: [['/docs/', 'Docs'], ['/manual/', 'Manual']] };
@@ -171,7 +180,7 @@ function readPage(p) {
   const cut = pick.slice(0, 160);
   const clause = Math.max(cut.lastIndexOf(','), cut.lastIndexOf(':'), cut.lastIndexOf(';'));
   const blurb = pick.length <= 160 ? pick : (clause > 60 ? cut.slice(0, clause) : cut.replace(/\s+\S*$/, '')) + '.';
-  return { ...p, title, lastVerified: lv ? lv[1] : null, body, source: raw, blurb };
+  return { ...p, title, lastVerified: lv ? lv[1] : null, body, source: raw, blurb, desc: p.desc || describe(body) || blurb };
 }
 
 // ---- render (doc layout) ------------------------------------------------------------------------
@@ -261,6 +270,8 @@ const BURGER = `<button class="burger" type="button" aria-label="Open menu" aria
 </button>`;
 
 const url = slug => slug === '/' ? '/' : slug + '/';
+// Cloudflare answers /docs/install with a redirect to /docs/install/, so a link in a page goes to the final address.
+const directLinks = html => html.replace(/href="(\/[^"#?]+)(?=["#?])/g, (all, to) => PAGES.some(p => p.slug === to) ? `${all}/` : all);
 // The site has two worlds and the header must say which one you are in: the Platform (the root,
 // /docs, /download) and the BRX Manual (/manual, /credits). One segmented control, always visible.
 const worldOf = page => page.section === 'manual' ? 'manual' : 'platform';
@@ -295,42 +306,61 @@ const SEARCH = `<form class="find" role="search" onsubmit="return false">
   <div id="results" class="results" role="listbox" aria-label="Search results" hidden></div>
 </form>`;
 
-function head(page, { title, desc, image }) {
+// One share card for every page: the same photo of the gear, which shows what the site is about.
+const SHARE = { href: imageHref('/photos/og.jpg'), ...imageDims('/photos/og.jpg'), alt: 'A grey BRX tagger with three red lights on its side, its sensor headband, and a phone that shows the Open BRX app' };
+
+// The structured data of a page. A page in search shows the trail; the home page names the site and the software.
+// Not here on purpose: ratings (none exist), and VideoObject (Google wants a page that is mainly about the video).
+function schemaFor(page, content) {
+  const at = p => SITE + url(p.slug);
+  if (page.slug === '/') return [
+    { '@type': 'WebSite', '@id': `${SITE}/#website`, name: 'Open BRX', url: `${SITE}/`, description: page.desc, inLanguage: 'en' },
+    { '@type': 'SoftwareApplication', '@id': `${SITE}/#software`, name: 'Open BRX', applicationCategory: 'GameApplication',
+      operatingSystem: 'Android, Windows, macOS, Linux', description: page.desc, url: `${SITE}/`, image: SITE + SHARE.href,
+      softwareVersion: facts.release.version, downloadUrl: `${SITE}/download/`, license: 'https://opensource.org/licenses/MIT',
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, sameAs: [GITHUB] },
+  ];
+  const label = p => (PLACES.find(([href]) => href === url(p.slug)) || [])[1] || p.title;
+  const trail = pages.filter(p => p.slug === '/' || page.slug === p.slug || page.slug.startsWith(p.slug + '/'));
+  return [
+    breadcrumbs(trail.map(p => ({ name: label(p), url: at(p) }))),
+    ...(page.faq ? [{ '@type': 'FAQPage', '@id': `${at(page)}#faq`, url: at(page), name: page.title, mainEntity: questions(content, SITE) }] : []),
+  ];
+}
+
+// `/404` answers 200 on Cloudflare, so the error page must ask search engines to leave it out. It has no address of its own.
+function head(page, content) {
+  const title = page.seo || `${page.title} | Open BRX`, desc = page.desc;
   const canonical = `${SITE}${url(page.slug)}`;
-  const og = image ? `<meta property="og:image" content="${SITE}${esc(image)}"><meta name="twitter:card" content="summary_large_image">` : `<meta name="twitter:card" content="summary">`;
-  const ld = page.slug === '/' ? `<script type="application/ld+json">${JSON.stringify({
-    '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Open BRX', applicationCategory: 'GameApplication',
-    operatingSystem: 'Android, Windows, macOS, Linux', description: desc, url: SITE, license: 'https://opensource.org/licenses/MIT',
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, sameAs: [GITHUB],
-  })}</script>` : '';
+  const identity = page.missing ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${canonical}">
+<link rel="alternate" type="text/markdown" href="${twinOf(page.slug)}">
+<meta property="og:url" content="${canonical}">
+${jsonLd(schemaFor(page, content))}`;
   return `<!doctype html>
 <html lang="en"${page.layout === 'doc' ? '' : ' data-theme="dark" class="landing"'}><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
-<link rel="canonical" href="${canonical}">
+${identity}
 <meta property="og:type" content="website"><meta property="og:site_name" content="Open BRX">
-<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${canonical}">
-${og}
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
+<meta property="og:image" content="${SITE}${SHARE.href}"><meta property="og:image:width" content="${SHARE.w}"><meta property="og:image:height" content="${SHARE.h}"><meta property="og:image:alt" content="${esc(SHARE.alt)}">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#07090d">
-<link rel="alternate" type="text/markdown" href="${page.slug === '/' ? '/index.md' : page.slug + '.md'}">
 <link rel="icon" href="/favicon.svg">
 <script>document.documentElement.classList.add('js')</script>
 <link rel="preload" href="/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assetHref('site.css')}">
 ${page.layout === 'doc' ? `<script>try{var t=localStorage.getItem('brx-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>` : ''}
-${ld}
 </head>`;
 }
-const description = page => (page.blurb || 'Open BRX: open-source software for stock Battle Company BRX taggers, and the BRX manual.').slice(0, 180);
 
 function shellDoc(page, content) {
   const nav = navFor(page).map(([href, label]) => {
     const here = href === url(page.slug);
     return `<a href="${href}"${here ? ' aria-current="page"' : ''}>${label}</a>`;
   }).join('');
-  const title = `${page.title} | Open BRX`;
-  return `${head(page, { title, desc: description(page) })}<body>
+  return `${head(page, content)}<body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
 ${brand(page)}
@@ -352,11 +382,10 @@ ${footer()}
 
 // The landing shell: dark by design, a marketing header, no theme toggle. The manual's front door
 // keeps the search box, moved into its hero where it is the point of the page.
-function shellLanding(page, content, { image }) {
+function shellLanding(page, content) {
   const nav = navFor(page).map(([href, label]) => `<a href="${href}"${href === url(page.slug) ? ' aria-current="page"' : ''}>${label}</a>`).join('');
-  const title = page.slug === '/' ? 'Open BRX: the BRX, unlocked' : page.slug === '/platform' ? 'The Open BRX platform | Open BRX' : `${page.title} | Open BRX`;
   const cta = page.layout === 'landing' ? `<a class="btn btn-acc top-cta" href="/download/">Get the app</a>` : '';
-  return `${head(page, { title, desc: description(page), image })}<body class="${page.layout}">
+  return `${head(page, content)}<body class="${page.layout}">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
 ${brand(page)}
@@ -516,7 +545,7 @@ for (const p of pages) {
   let html;
   if (p.layout === 'doc') {
     headings.length = 0;
-    const content = markBranches(marked.parse(p.body, { renderer, mangle: false, headerIds: false }));
+    const content = directLinks(markBranches(marked.parse(p.body, { renderer, mangle: false, headerIds: false })));
     const toc = headings.length > 2
       ? `<nav class="toc" aria-label="On this page"><p>On this page</p><ul>${headings.map(h => `<li><a href="#${h.id}">${h.text}</a></li>`).join('')}</ul></nav>`
       : '';
@@ -528,23 +557,19 @@ for (const p of pages) {
       : toc + content;
     html = shellDoc(p, body);
   } else {
-    const { html: inner } = renderLanding(`# ${p.title}\n\n${p.body}`, ctx);
+    const inner = directLinks(renderLanding(`# ${p.title}\n\n${p.body}`, ctx).html);
     // the manual's front door: the search box is the point of the page, so it sits in the hero
     const content = p.layout === 'manual'
       ? inner.replace(/(?<=<p class="lede"[^>]*>[^]*?<\/p>)\n/, `\n<div class="hero-find">${SEARCH.replace('placeholder="Search, or a command like $WEAP"', 'placeholder="Search the manual, or $WEAP"')}</div>\n`)
       : inner;
-    // the share card: a dedicated og.jpg when one is staged, else a real (non-placeholder) hero photo
-    const heroImg = p.source.match(/!\[[^\]]*\]\((\/photos\/[^)\s]+)\)/);
-    const og = imageFiles.some(i => i.src === 'og.jpg') ? imageHref('/photos/og.jpg')
-      : heroImg && !heroImg[1].endsWith('.svg') ? imageHref(heroImg[1]) : null;
-    html = shellLanding(p, content, { image: og });
+    html = shellLanding(p, content);
   }
   write(p.slug === '/' ? 'index.html' : p.slug.slice(1) + '/index.html', html);
-  write(p.slug === '/' ? 'index.md' : p.slug.slice(1) + '.md', p.source); // the twin IS the source
+  write(twinOf(p.slug).slice(1), p.source); // the twin IS the source
   built.push(p);
 }
 
-write('404.html', shellDoc({ slug: '/404', title: 'Page not found', body: 'That page does not exist.', lastVerified: null, section: 'manual', layout: 'doc', blurb: 'That page does not exist.' },
+write('404.html', shellDoc({ slug: '/404', missing: true, title: 'Page not found', body: 'That page does not exist.', lastVerified: null, section: 'manual', layout: 'doc', desc: 'That page does not exist.' },
   '<p>That page does not exist. Try the <a href="/">front page</a> or <a href="/manual/">the manual</a>.</p>'));
 // _redirects (in public/) keeps every URL an earlier cut removed pointing at the page that absorbed it.
 // ---- search index -----------------------------------------------------------------------------
@@ -586,8 +611,10 @@ for (const p of pages.filter(p => p.layout === 'doc')) {
 write('data/search.json', JSON.stringify(index));
 
 write('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
-write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${built.map(p => `<url><loc>${SITE}${url(p.slug)}</loc>${p.lastVerified ? `<lastmod>${p.lastVerified}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
-write('llms.txt', `# Open BRX\n\n> Open-source software (MIT) that turns stock Battle Company BRX laser taggers into a hosted game system: Mission Control on a laptop, a Companion HUD on each player's phone, and brx-mcp, a command line and MCP server for the tagger. The site also carries the BRX manual: only confirmed facts are published. Source: ${GITHUB}\n\nEvery page is also plain Markdown at the same URL with a .md suffix. The whole site in one file: ${SITE}/llms-full.txt\n\nProtocol discovery credit: LaserTagMods (JEDGE / JBOX). Open BRX is independent and not endorsed by Battle Company.\n\n## Pages\n\n${built.map(p => `- [${p.title}](${SITE}${p.slug === '/' ? '/index' : p.slug}.md)`).join('\n')}\n`);
+const changed = changedDays(DOCS);
+write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${built.map(p => `<url><loc>${SITE}${url(p.slug)}</loc>${changed[p.file] ? `<lastmod>${changed[p.file]}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
+write('_headers', headersFile(built.map(p => ({ md: twinOf(p.slug), html: SITE + url(p.slug) }))));
+write('llms.txt', llmsTxt({ site: SITE, github: GITHUB, pages: built.map(p => ({ name: p.title, md: twinOf(p.slug), desc: p.desc })) }));
 write('llms-full.txt', built.map(p => `<!-- ${SITE}${url(p.slug)} -->\n\n${p.source}`).join('\n\n---\n\n'));
 
 // sweep files this build no longer owns, so a removed page cannot linger in webapp/
@@ -607,7 +634,7 @@ fs.writeFileSync(path.join(OUT, '.site-manifest.json'), JSON.stringify({
   // assert it and feel guarded.
   ok: true, pages: built.length,
   // twin URL -> the source file (relative to docs/) it must equal byte-for-byte
-  twins: Object.fromEntries(built.map(p => [p.slug === '/' ? '/index.md' : p.slug + '.md', p.file])),
+  twins: Object.fromEntries(built.map(p => [twinOf(p.slug), p.file])),
   layouts: Object.fromEntries(built.map(p => [url(p.slug), p.layout])),
   files: [...written].sort(),
 }, null, 1) + '\n');
