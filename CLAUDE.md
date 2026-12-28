@@ -80,6 +80,10 @@ token positions, the app's 2166-id sound list, game modes, grenade); the 2477 so
   reach main with `node scripts/land.mjs submit --owner <session> --note "<what>"`, then `node scripts/land.mjs wait
   <id>` (in the background; it drives an idle queue). For a red or a conflict, merge `origin/main`, fix it, and submit
   again. The steps and every exit code are in `scripts/README.md` → *The land lane*.
+- **When subagents run long jobs, run `python3 scripts/agent-watch.py` in the background from the main session.** A
+  subagent's "job ended" notice waits while the main session is idle (three hours lost on 2026-12-27). The watcher exits
+  about 2 minutes after a missed notice: wake that agent, then start the watcher again. Start long gates and reviews from
+  the main session where you can. Finish the outside review of a UI change before you ask for the storyboard signoff.
 - **When you add or change a test**, keep the suite parallel-safe. `test:all` runs every job at once, under load:
   - Bind a free port (listen on 0), or read the port from an env var. Never a literal port. A `webapp/mc/test/e2e/`
     script reads `MC_PORT`/`MC_WS_PORT`/`VITE_PORT` and uses `freePort()` (CONTRIBUTING.md → *Running things*).
