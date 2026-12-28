@@ -217,7 +217,7 @@ for (const backlog of [0, 1000, 1500, 2500]) {
     for (let i = 0; i < 160; i++) {
       await h.adv(50);
       const w = h.since(n);
-      if (spawnAt == null) { const s = w.find(([, f]) => f === '$SPAWN,,*'); if (s) spawnAt = s[0]; }
+      if (spawnAt == null) { const s = w.find(([, f]) => f === '$SPAWN,,*'); if (s) { spawnAt = s[0]; h.eng.feedFrame('$LCD,45,70,0,0,32,192,*'); } }   // the gun answers its `$SPAWN` (F731 judges one that does not)
       const p = w.find(([, f]) => f === E.PROBE_LIFE);
       if (probeAt == null && p) { probeAt = p[0]; h.eng.feedFrame(spawnAt == null ? '$HP,0,0,0,*' : '$HP,45,70,0,*'); }
     }

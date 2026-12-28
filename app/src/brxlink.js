@@ -46,13 +46,14 @@ export const PARSER_RESET = '$*';
  *  error in the link's own loop stops the batch like before but is typed `code`, never `ble`.
  *
  *  What a write did, for `options.onOutcome`. `ok` is the value `write` resolves with. `kind`:
- *  - `sent`: every frame went. `faults` lists any hook that threw on the way (the write still counts as sent).
+ *  - `sent`: every frame went. `late` (F731) counts the chunks the plugin confirmed past `ackCapMs`: the native-to-JS
+ *    channel is behind, and the gun's answers come on that channel too. `faults` lists any hook that threw on the way (the write still counts as sent).
  *  - `skipped`: `shouldSend` said no; nothing more went.
  *  - `refused`: no gun picked, or the headset probe owns the link. Nothing went.
  *  - `ble`: the radio failed a chunk (an error inside the answer cap, or chunks still lost after the re-sends).
  *  - `code`: an exception in our own code stopped the batch. The Bluetooth link is fine; sending again sends the same bug.
  *  @typedef {{ hook: string, why: string, message: string, stack: string }} CodeFault
- *  @typedef {{ ok: boolean | null, kind: 'sent' | 'skipped' | 'refused' | 'ble' | 'code', error: string | null, faults: CodeFault[] }} WriteOutcome */
+ *  @typedef {{ ok: boolean | null, kind: 'sent' | 'skipped' | 'refused' | 'ble' | 'code', error: string | null, faults: CodeFault[], late?: number }} WriteOutcome */
 /** A chunk the radio rejected. Only these make a `ble` outcome; anything else that escapes the write loop is a code error. */
 export class BleWriteError extends Error {
   /** @param {unknown} cause */
@@ -954,9 +955,9 @@ export class BrxLink {
     /** @type {CodeFault[]} */
     const faults = [];
     const where = () => `write "${label || 'unlabelled'}" (frame ${batch.cur + 1} of ${list.length})`;
-    /** @param {WriteOutcome['kind']} kind @param {boolean | null} ok @param {string | null} [error] */
-    const outcome = (kind, ok, error = null) => {
-      if (options && typeof options.onOutcome === 'function') this._hook('onOutcome', where(), options.onOutcome, [{ ok, kind, error, faults }], undefined);
+    /** @param {WriteOutcome['kind']} kind @param {boolean | null} ok @param {string | null} [error] @param {number} [late] */
+    const outcome = (kind, ok, error = null, late = 0) => {
+      if (options && typeof options.onOutcome === 'function') this._hook('onOutcome', where(), options.onOutcome, [{ ok, kind, error, faults, late }], undefined);
       return ok;
     };
     const batch = { failed: null, open: true, label, list, id: '', cur: 0, midFrame: false, whole: 0 };   // `whole`: frames sent whole so far   // `failed`: the earliest frame index a late error hit; `cur`: the frame sending now; `midFrame`: a frame is part-sent
@@ -1021,7 +1022,7 @@ export class BrxLink {
       }
       if (late) { this.lateAcks += late; this._log(`write answers slow: ${late} of ${chunks} chunk(s) past ${this.ackCapMs} ms, sent on without them`, 'le'); }
       if (lost) { this._log(`write: chunks still lost after ${LATE_RESENDS} re-send(s) -- the batch is sent but reports failure`, 'le'); return outcome('ble', false, 'chunks lost'); }
-      return outcome('sent', true);
+      return outcome('sent', true, null, late);
     }).catch(e => {
       batch.open = false; if (this._openBatch === batch) this._openBatch = null;
       if (e instanceof BleWriteError) {

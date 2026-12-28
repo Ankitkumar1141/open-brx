@@ -2562,6 +2562,9 @@ KNOWN_UNMIRRORED = {
     # F272: node/BrxLink liveness and locked-head recovery. The stage is itself the deterministic gun driver,
     # has no phone BLE connection to diagnose, and never models a batch resolving false after a radio-only link.
     "_sendGunProbe", "_gunLockTick", "_beginGunRecovery", "_gunRecoveryWrite", "_gunRecoveryTick",
+    # F731: the same detector run early, on a `$SPAWN` the phone's link reported delivered, and its late-answer clear. The
+    # stage has no write outcome to start it from and no lock state to clear.
+    "_spawnNetArm", "_spawnLockLate",
     # A47 (bench 2026-09-17): dispatches MC's operator `control` (match/player checks, relink hook). The stage has no
     # MC and no BrxLink; its RESYNC GUN and RESPAWN buttons call `_operator_resync` and `revive` directly
     "_operator",

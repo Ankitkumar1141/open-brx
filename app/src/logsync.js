@@ -6,6 +6,8 @@
 //
 //   - answer ONLY when the match cannot be hurt: not ARMED, not LIVE, and the store-and-forward fact
 //     ring empty (an unacked hit/death outranks any log, forever);
+//   - F731, the one exception: LIVE with a locked gun (`stopped`). That player cannot play until the power cycle,
+//     and the lock's evidence is lost if the app is force-closed first. The fact ring still outranks the log;
 //   - otherwise PARK the request and retry 5 s -> 60 s until it can be served. Nothing is dropped: a
 //     phone that was out of coverage at recap still delivers its log minutes later;
 //   - upload ONE chunk at a time and wait for the socket to drain before the next, so a 300 KB log
@@ -66,6 +68,8 @@ export class LogSync {
     this.now = now;
     this._offerAt = null;          // F157: when this phone's last upload sent its own `log_offer`
     this._transport = transport; this._snapshot = snapshot; this._phase = phase; this._log = log;
+    /** F731: true while the gun is locked and waits for a power cycle. app.js sets it. @type {() => boolean} */
+    this.stopped = () => false;
     // F-4: "MC now holds every line through <n>". The LOG RING needs this — it protects the previous
     // match's lines until they are safely off the phone (`logring.js pulled()`), and only an upload
     // that actually completed can say they are.
@@ -144,12 +148,18 @@ export class LogSync {
     catch (e) { this._log(`log snapshot failed: ${e && e.message || e}`, 'le'); return null; }
   }
 
+  /** The phase when the player is in a match the log must not disturb, else null. */
+  _inPlay() {
+    const ph = this._phase();
+    return ph === 'armed' || (ph === 'live' && !this.stopped()) ? ph : null;
+  }
+
   /** null when the log may go now, else the reason it is held. Game sync outranks the log, always. */
   _hold() {
     const t = this._transport();
     if (!t || t.state !== 'bound') return 'offline';
-    const ph = this._phase();
-    if (ph === 'armed' || ph === 'live') return ph;
+    const ph = this._inPlay();
+    if (ph) return ph;
     let pending = 0;
     try { pending = t.ring ? t.ring.pending().length : 0; } catch (_) { pending = 0; }
     if (pending > 0) return `${pending} facts pending`;
@@ -207,8 +217,9 @@ export class LogSync {
       // and half a log is worth less than a match. An abort leaves `uploadedThrough` where it was, so
       // the whole tail is re-sent later — MC only ever assembles a complete `last`-terminated stream.
       if (t.state !== 'bound') throw new Error('link dropped mid-upload');
-      const ph = this._phase();
-      if (ph === 'armed' || ph === 'live') throw new Error(`match went ${ph} mid-upload`);
+      const ph0 = this._phase(), ph = this._inPlay();
+      if (ph) throw new Error(`match went ${ph} mid-upload`);
+      if (ph0 === 'live' && t.ring && t.ring.pending().length) throw new Error('a fact is pending in play');   // F731
       if (t.report('log_data', { seq: i, chunk: chunks[i], last: i === chunks.length - 1 }) === false) {
         // This refusal can be DETERMINISTIC, and then the retry is an infinite loop. `chunkBytes`
         // measures the RAW text, but the envelope measures the JSON: a quote-dense chunk (the log

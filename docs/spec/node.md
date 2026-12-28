@@ -508,7 +508,7 @@ held a result for that `match_id` whose `winner` or `outcome` differs.
 
 ### 3.14 Background log sync (contracts A25) — game sync has priority
 
-`pull_log` is answered by the node only when **not ARMED and not LIVE** and **`ring.pending() === 0`** (no
+`pull_log` is answered by the node only when **not ARMED and not LIVE** (F731: LIVE with a locked gun is allowed) and **`ring.pending() === 0`** (no
 unacked fact in the store-and-forward ring, §5a). Otherwise the request is parked and retried on a 5 s → 60 s
 backoff until it can be served; a reconnect re-sends `log_offer` so MC asks again. The upload is the existing
 `log_offer` + `log_data` chunk stream (≤ 48 KB), one chunk in flight, the next only after the socket buffer
@@ -826,7 +826,7 @@ The panel is diagnostic-only — it must not be a path to arm/fire the gun in a 
   frames in/out, connect/disconnect + reason codes, state transitions, emitted Events, config/bundle applied,
   resync/reconcile actions, panic.
 - **Offer to MC:** on connect (or when MC asks) the node sends `log_offer{node_id, bytes, lines}`; MC replies
-  `pull_log{reason?}` (A25: gated on the node — never while ARMED/LIVE or with unacked facts, §3.14); the node uploads the buffer as **`log_data{seq, chunk, last}`** messages, chunks **≤ 48 KB**
+  `pull_log{reason?}` (A25: gated on the node — never while ARMED/LIVE or with unacked facts; the one exception is F731, LIVE while the node reports `gun_locked`, §3.14); the node uploads the buffer as **`log_data{seq, chunk, last}`** messages, chunks **≤ 48 KB**
   (under the 64 KB envelope cap).
 - **Share out:** a **Share** button in diagnostics uses the native share sheet to export the log as a text
   file — `brx-node-<gun_tail>-<ts>.log`.
