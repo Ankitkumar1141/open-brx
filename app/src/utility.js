@@ -13,7 +13,7 @@ import { Transport, PRIOR_UTILITY_KEY, ROLE_KEY, pubUrlKey } from './transport/t
 import { makeEnvelope, encode } from './transport/envelope.js';   // stage harness only: a real station_config ENVELOPE, not a bare function call (review 2026-09-11 lane-4)
 import { APP_VER, setDeviceModel } from './build.js';   // A29: the REAL build, baked by scripts/build.mjs
 import jsQR from 'jsqr';
-import { gameModel, paintGame } from './utility-game.js';
+import { gameModel, paintGame, secondRival } from './utility-game.js';
 import { reachStep, reachWord, setupModel } from './utility-setup.js';
 import { parseMcJoin, mcDialTarget, MC_URL_KEY } from './mcurl.js';
 import { TEAM_NAMES, TEAM_ABBRS, TEAM_KEYS, PRESENCE_ALPHA, PRESENCE_DWELL_MS, STATION_TICK_MS, STATION_TEAM_ANY, ADVERT_CONTROL_STATE, HILL_CAPTURE_S, HILL_NET_CAP,
@@ -1119,8 +1119,9 @@ function renderGame(isControl, v, heldBy, holderT, ended) {
   if (!game) return;
   const now = stationNow();
   const hn = isControl && settings.hillName && settings.hillName.id === settings.id ? settings.hillName : null;
-  const rival = point.lead != null && point.lead !== v.team ? point.lead
-    : Object.keys(point.counts || {}).map(Number).filter(t => t !== v.team && claimable(t)).sort((a, b) => point.counts[b] - point.counts[a])[0] ?? null;
+  const inRing = Object.keys(point.counts || {}).map(Number).filter(t => t !== v.team && claimable(t)).sort((a, b) => point.counts[b] - point.counts[a]);
+  const rival = point.lead != null && point.lead !== v.team ? point.lead : inRing[0] ?? null;
+  const rival2 = v.team === STATION_TEAM_ANY ? secondRival(inRing, rival) : null;   // a capture under 1% still belongs to its team
   const follows = isControl && follower.follows ? hillGame() : settings.kind === 'powerup' && puFollower.follows ? puGame() : null;
   let pup = null;
   if (settings.kind === 'powerup' && pu.item) {
@@ -1142,7 +1143,7 @@ function renderGame(isControl, v, heldBy, holderT, ended) {
   const nextGame = counting ? !follower.follows || armedNext : armedNext && ended && settings.hillStartsAt != null && !armedGameEnded(stationNow());
   paintGame(gameModel({
     kind: settings.kind, game: hn, STATION_TEAM_ANY, stationTeam: settings.team, holderT: isControl ? holderT : null,
-    heldBy, rival, value: v.value, dir: point.dir, contested: point.contested, ended: ended && !nextGame,
+    heldBy, rival, rival2, value: v.value, dir: point.dir, contested: point.contested, ended: ended && !nextGame,
     teamKey: t => TEAM_KEY_BY_TID[t] || 'any', teamName: t => TEAM_NAME_BY_TID[t] || `TEAM ${t}`,
     startsInMs: nextGame ? settings.hillStartsAt - now : null,
     untouched: !Object.keys(point.holdMs).length && !point.lastOwner, gameId: isControl ? hillGame() : 0,

@@ -11,7 +11,7 @@ const CALM_AFTER_MS = 120000;   // an unchanged screen dims after this long (bur
 
 /** @param {{ kind: string, game: ?{mode?: ?string, letter?: ?string}, teamKey: (tid: number) => string,
  *   teamName: (tid: number) => string, STATION_TEAM_ANY: number, stationTeam: number, holderT: ?number, heldBy: ?number,
- *   rival: ?number, value: number, dir: number, contested: boolean, ended: boolean, startsInMs: ?number, untouched: boolean,
+ *   rival: ?number, rival2?: ?number, value: number, dir: number, contested: boolean, ended: boolean, startsInMs: ?number, untouched: boolean,
  *   held: string, pup: ?{state: string, name: string, line: string, next: string, ring: number,
  *   item?: string, weapon?: string, refill?: number}, gameId?: ?number,
  *   advertising: boolean, canAdvertise: boolean, linked: boolean, follows: ?number, battery: ?number, id: number,
@@ -31,8 +31,10 @@ export function gameModel(s) {
     } else if (s.startsInMs != null) {
       m.state = 'WAITING'; m.fixed = true; m.sub = s.startsInMs > 0 ? `STARTS IN ${clock(s.startsInMs)}` : '';
     } else if (s.contested) {
-      m.tone = holder == null ? 'neutral' : key(holder); m.stripes = true; m.state = 'CONTESTED';
-      m.rest = s.rival == null ? 'none' : key(s.rival); m.fill = 100;
+      // nobody has any of it: both stripes are the teams in the ring, the lower team id first, so they never swap places
+      const [a, b] = holder != null || s.rival2 == null || s.rival == null ? [holder, s.rival] : [Math.min(s.rival, s.rival2), Math.max(s.rival, s.rival2)];
+      m.tone = a == null ? 'neutral' : key(a); m.stripes = true; m.state = 'CONTESTED';
+      m.rest = b == null ? 'none' : key(b); m.fill = 100;
       // the stripes are the contest, not progress: a part capture still names its figure
       if (s.value > 0 && s.value < 100) m.sub = `${s.value}%`;
     } else if (holder == null) {
@@ -73,6 +75,12 @@ export function gameModel(s) {
 function heroArt(pup) {
   if (pup.item === 'overshield' || pup.item === 'ammo') return { type: pup.item, id: '' };
   return pup.item === 'weapon' && pup.weapon && Object.hasOwn(WEAPON_BOXES, pup.weapon) ? { type: 'weapon', id: pup.weapon } : null;
+}
+/** The other team of a two-team contest. With three teams in the ring no pair is right, and the pair would change with
+ *  each step over the edge, so there is none.
+ *  @param {number[]} inRing @param {?number} rival @returns {?number} */
+export function secondRival(inRing, rival) {
+  return inRing.length === 2 ? inRing.find(t => t !== rival) ?? null : null;
 }
 const clock = ms => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 
