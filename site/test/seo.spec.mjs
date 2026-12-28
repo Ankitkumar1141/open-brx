@@ -87,6 +87,11 @@ test('a page two levels down names its section in the trail', async ({ page }) =
   expect(nodes(await tags(page), 'BreadcrumbList')[0].itemListElement.map(i => i.name)).toEqual(['Open BRX', 'Platform docs', 'Install']);
 });
 
+test('the home page keeps the tag that proves to Google who owns the site', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('head meta[name="google-site-verification"]')).toHaveAttribute('content', 'dqkeBO5eXf9f7VANfu2CLu-SRpkbxzj92F_EQl4XggY');
+});
+
 test('the home page names the site and the software, and claims no rating', async ({ page }) => {
   await page.goto('/');
   const t = await tags(page), [site] = nodes(t, 'WebSite'), [app] = nodes(t, 'SoftwareApplication');
