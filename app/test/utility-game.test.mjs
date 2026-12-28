@@ -1,7 +1,7 @@
 // A94: what the full-screen game view of an armed station says, state by state. Pure model (utility-game.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gameModel } from '../src/utility-game.js';
+import { gameModel, secondRival } from '../src/utility-game.js';
 
 const base = {
   kind: 'control', game: { mode: 'domination', letter: 'B' }, STATION_TEAM_ANY: 255, stationTeam: 255, holderT: null, heldBy: null, rival: null,
@@ -23,6 +23,21 @@ test('a hill: waiting, neutral, taking, held, losing, contested, over', () => {
   assert.deepEqual([c.state, c.tone, c.rest, c.stripes, c.sub], ['CONTESTED', 'blue', 'red', true, '55%']);
   const o = gameModel({ ...base, holderT: 1, heldBy: 1, value: 100, ended: true, held: 'HELD · BLU 3:03' });
   assert.deepEqual([o.state, o.sub, o.big, o.tone], ['MATCH OVER', 'BLUE HOLDS', 'HELD · BLU 3:03', 'over']);
+});
+
+test('a contested hill that nobody has started shows both teams in the ring, in a steady order', () => {
+  const see = (o) => { const m = gameModel({ ...base, contested: true, ...o }); return [m.tone, m.rest, m.state, m.sub]; };
+  assert.deepEqual(see({ rival: 1, rival2: 0 }), ['red', 'blue', 'CONTESTED', '']);
+  assert.deepEqual(see({ rival: 0, rival2: 1 }), ['red', 'blue', 'CONTESTED', ''], 'the other team in the lead: the same picture');
+  assert.deepEqual(see({ holderT: 1, value: 35, rival: 0, rival2: 3 }), ['blue', 'red', 'CONTESTED', '35%'], 'CONTROL: with a holder, as before');
+  assert.deepEqual(see({ rival: 0 }), ['neutral', 'red', 'CONTESTED', ''], 'one team known only');
+});
+
+test('the second team of a contest exists only when exactly two teams are in the ring', () => {
+  assert.equal(secondRival([0, 1], 0), 1);
+  assert.equal(secondRival([1, 0], 1), 0, 'team id 0 is a team');
+  assert.equal(secondRival([0, 1, 3], 0), null);
+  assert.equal(secondRival([0], 0), null);
 });
 
 test('KOTH names the game with no letter, and no screen carries a team score', () => {
