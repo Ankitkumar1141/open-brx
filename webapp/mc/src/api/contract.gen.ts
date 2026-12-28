@@ -378,7 +378,7 @@ export const T_MAX_MS = 4000000000000;
 export const PANIC_SEQUENCE = ['$CLEAR,*', '$SP,99,*'] as const;
 /** The powerup presets the ITEMS panel offers (powerups.py _PRESETS), in source order. A weapon row holds
  *  `weapon_id`; an overshield row holds `amount`; an ammo row holds `refill`. `charges` is not here: MC fills it from the catalogue. */
-export const POWERUP_PRESETS: readonly { readonly id: string; readonly kind: string; readonly weapon_id?: string; readonly name: string; readonly color: string; readonly spawn_every_s: number; readonly first_at_s: number; readonly amount?: number; readonly refill?: string }[] = [{"id": "rockets", "kind": "weapon", "weapon_id": "rocket_launcher", "name": "ROCKETS", "color": "#ff7a1a", "spawn_every_s": 120, "first_at_s": 120}, {"id": "rail_gun", "kind": "weapon", "weapon_id": "rail_gun", "name": "RAIL GUN", "color": "#22d3ee", "spawn_every_s": 120, "first_at_s": 120}, {"id": "overshield", "kind": "overshield", "amount": 75, "name": "OVERSHIELD", "color": "#ff4fd8", "spawn_every_s": 60, "first_at_s": 60}, {"id": "ammo", "kind": "ammo", "name": "AMMO", "color": "#9be22d", "refill": "spawn", "spawn_every_s": 60, "first_at_s": 60}];
+export const POWERUP_PRESETS: readonly { readonly id: string; readonly kind: string; readonly weapon_id?: string; readonly name: string; readonly color: string; readonly spawn_every_s: number; readonly first_at_s: number; readonly amount?: number; readonly refill?: string }[] = [{"id": "rockets", "kind": "weapon", "weapon_id": "rocket_launcher", "name": "ROCKETS", "color": "#ff7a1a", "spawn_every_s": 120, "first_at_s": 120}, {"id": "rail_gun", "kind": "weapon", "weapon_id": "rail_gun", "name": "RAIL GUN", "color": "#22d3ee", "spawn_every_s": 120, "first_at_s": 120}, {"id": "overshield", "kind": "overshield", "amount": 75, "name": "OVERSHIELD", "color": "#b8ff3a", "spawn_every_s": 60, "first_at_s": 60}, {"id": "ammo", "kind": "ammo", "name": "AMMO", "color": "#dfe8f2", "refill": "spawn", "spawn_every_s": 60, "first_at_s": 60}];
 /** The named starting-pool presets (compile.py HEALTH_PRESETS): one row per preset, in source order. */
 export const HEALTH_PRESETS = { standard: { max_hp: 45, max_armor: 70, max_shield: 0 }, shields: { max_hp: 45, max_armor: 0, max_shield: 105 }, hardcore: { max_hp: 45, max_armor: 0, max_shield: 0 } } as const;
 /** Modes whose objective is a control point on the field (types.py OBJECTIVE_MODES), sorted. */
@@ -1914,6 +1914,12 @@ export interface StationConfig {
   starts_in_ms?: number;
   /** A68: a timed match's length */
   duration_ms?: number;
+  /** A94: a control station's game, "koth" or "domination" (absent: an older MC) */
+  mode?: string;
+  /** A94: a Domination hill's name, the same letter the players' `config.stations` carries */
+  letter?: string;
+  /** A94: a night game: the phone station dims its game view */
+  night?: boolean;
 }
 
 /** A56: MC -> a powerup station, on a pickup and at each spawn time. `next_spawn_in_ms` is time REMAINING
@@ -2062,6 +2068,8 @@ export interface StationArmed {
   kind: StationKind;
   team: number;
   id: number;
+  /** A94: the hill letter that arming carried */
+  letter?: string;
 }
 
 /** A utility phone as MC sees it in the ITEMS panel. */
@@ -2077,6 +2085,8 @@ export interface StationView {
   online: boolean;
   attention: string[];
   game: number;
+  /** A94: a Domination hill's letter now (`station_ids`), for the ARMORY card */
+  letter?: string;
   /** A56 (S58): a powerup station's live item state as MC last told it: whether the item is there, and when it next spawns. */
   item_available?: boolean;
   next_spawn_at_ms?: number | null;

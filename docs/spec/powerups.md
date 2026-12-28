@@ -278,8 +278,8 @@ A player who runs dry has no way back in. The AMMO item tops the ammunition up.
 
 - **Effect:** the taker's held slots 0 and 1 rise to each slot's spawn reserve. A slot already above that value is
   not lowered. The magazine does not change. Slots 2 and 3 (pickup weapons) do not change.
-- **Item:** `{kind: "ammo", refill: "spawn", name: "AMMO", color: "#9be22d", spawn_every_s: 60, first_at_s: 60}`.
-  The colour is a lime, clear of the team colours and of the other presets. `refill` is `"spawn"` in every item MC
+- **Item:** `{kind: "ammo", refill: "spawn", name: "AMMO", color: "#dfe8f2", spawn_every_s: 60, first_at_s: 60}`.
+  The colour is white, clear of the team colours and of the other presets. The overshield is the HUD's overshield lime (`#b8ff3a`). `refill` is `"spawn"` in every item MC
   sends. The phone also reads `"reserve"` or an integer N, but MC does not set them.
 - **Timing:** every 60 s, first at 60 s (`AMMO_SPAWN_EVERY_S`, on the 30 s override grid). RESPAWN is overridable like the other items. CHARGES
   and AMOUNT do not apply: MC refuses both on an ammo item with a 400.
@@ -460,4 +460,4 @@ spawn signal (`docs/spec/powerups.md` "The spawn announcement", above) and stays
 station's own advert state/`taker`/countdown byte, `station_update`'s `next_spawn_in_ms`, `station_action
 {action: "taken", ...}` to MC) is unchanged: the station still decides and reports who took its item, MC's board
 still names the taker for the operator, and a station's own on-device screen (`utility.js`) still shows its own
-TAKEN/NEXT state -- none of that is the claiming player's phone HUD, which is the only surface this row touches.
+TAKEN/NEXT state, with no taker on a phone station (A94) -- none of that is the claiming player's phone HUD, which is the only surface this row touches.

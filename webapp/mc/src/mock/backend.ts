@@ -9,7 +9,7 @@ import { GAME_VOLUME_MAX, GAME_VOLUME_MIN, HILL_CAPTURE_S_MAX, HILL_CAPTURE_S_MI
 import {
   ECHO_FAULT, GUN_CONFIG_FAULT, GUN_LINK_LOST, HOLD_TARGET_MAX_S, OFFLINE_AFTER_MS, POOL_FAULT, POWERUP_STATION_ID_MAX, ADVERT_SCOPE_ID_BITS, STALE_ACK_FAULT, STATION_ARMED_OLDER,
   STALE_LIVE_RETELL_MS, STATION_BATTERY_LOW, STATION_BRING_BACK, STATION_FOLLOWS, STATION_NOT_ARMED, STATION_PACE_REARM, LIVE_BIT_MIN_APP, STATION_REARM, STATION_TEAM_ANY, TEAM_KEYS,
-  OBJECTIVE_MODES, STATION_NO_HILL, GUN_DID_NOT_TAKE_CONFIG,
+  OBJECTIVE_MODES, OWNERSHIP_SCORED_MODES, STATION_NO_HILL, GUN_DID_NOT_TAKE_CONFIG,
 } from '../api/contract.gen';
 import { chainConflict, withPolicy } from '../rules/loadoutPolicy';
 import { defaultModeParams, mergeModeParams } from '../rules/modeParams';
@@ -257,6 +257,13 @@ export class MockBackend implements Api {
       return v != null && older(v, floor) < 0;
     }).length;
   }
+  /** A94, as stations.py `station_ids`: a Domination hill's letter, its rank by id among the control points. */
+  private hillLetter(id: number): string | undefined {
+    if (!OWNERSHIP_SCORED_MODES.includes(this.config.mode)) return undefined;
+    const ids = Object.values(this.stations).flatMap(s => s.assigned?.kind === 'control' ? [s.assigned.id] : []).sort((a, b) => a - b);
+    const i = ids.indexOf(id);
+    return i < 0 ? undefined : String.fromCharCode(65 + i);
+  }
   private stationViews(): StationView[] {
     return Object.entries(this.stations).map(([node_id, st]) => {
       const attention: string[] = [];
@@ -297,6 +304,7 @@ export class MockBackend implements Api {
       attention.push(...(st.attention ?? []));   // A58 demo/test seed: STATION #N ... lines
       return { node_id, assigned: a, armed: down ? null : st.armed, arm_pending: !down && st.arm_pending, report: rep, app_ver: 'utility',
         last_seen_ms: now() - st.seen, online: !st.offline, attention, game: this.gameNo,
+        ...(a?.kind === 'control' && this.hillLetter(a.id) ? { letter: this.hillLetter(a.id) } : {}),
         ...(st.lockUntil ? { lock_until_ms: st.lockUntil } : {}), ...this.itemState(st),
         // A67: the range as the station applies it, with who set it (the mock's stations only ever take MC's)
         // (STRENGTH only as the station reports it, as `state.py _station_range_view`)
@@ -352,6 +360,17 @@ export class MockBackend implements Api {
   }
 
   /** `state.py all_acked()`: every rostered player with a node bound has answered for THIS config. */
+  /** `?mock&domhills=1`: a Domination game with three armed hill phones (A94 letters on the ITEMS cards). */
+  private seedDomination() {
+    this.config = { ...this.config, mode: 'domination', station_source: 'phone' };
+    this.stations = Object.fromEntries([['util-hill-1', 11], ['util-hill-2', 12], ['util-hill-3', 13]].map(([nid, id]) => [nid, {
+      assigned: { kind: 'control', team: 255, id: id as number, threshold: 0, at: now() },
+      armed: { game: this.gameNo, at: now(), kind: 'control', team: 255, id: id as number },
+      arm_pending: false, seen: now() + 1,
+      report: { kind: 'control', team: 255, station_id: id as number, threshold: -78, live: true, armed: true, battery: 82,
+                control: { owner: 255, progress: 0, contested: false } },
+    } as (typeof this.stations)[string]]));
+  }
   private allAcked() {
     return this.players.length > 0 && this.players.filter(p => p.node_id).every(p => {
       const a = this.acks[p.player_id];
@@ -761,6 +780,7 @@ export class MockBackend implements Api {
     }
     this.trying = { p4: 'suppressor' };   // was the SMG, hidden for F638
     this.browsing = { p6: now() };   // SABLE is browsing on the phone
+    if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('domhills') === '1') this.seedDomination();
     // F155 pass 1 (2026-09-12): GUN-F reported backhaul EARLIER this session, then dropped — `lastReach`
     // is what `readiness()` reads for the row's own `last_reach` (below), so it must be seeded before
     // the override forces the row red, or the row would show no history at all (this is what made the

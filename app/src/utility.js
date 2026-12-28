@@ -13,6 +13,8 @@ import { Transport, PRIOR_UTILITY_KEY, ROLE_KEY, pubUrlKey } from './transport/t
 import { makeEnvelope, encode } from './transport/envelope.js';   // stage harness only: a real station_config ENVELOPE, not a bare function call (review 2026-09-11 lane-4)
 import { APP_VER, setDeviceModel } from './build.js';   // A29: the REAL build, baked by scripts/build.mjs
 import jsQR from 'jsqr';
+import { gameModel, paintGame } from './utility-game.js';
+import { reachStep, reachWord, setupModel } from './utility-setup.js';
 import { parseMcJoin, mcDialTarget, MC_URL_KEY } from './mcurl.js';
 import { TEAM_NAMES, TEAM_ABBRS, TEAM_KEYS, PRESENCE_ALPHA, PRESENCE_DWELL_MS, STATION_TICK_MS, STATION_TEAM_ANY, ADVERT_CONTROL_STATE, HILL_CAPTURE_S, HILL_NET_CAP,
   HILL_CAPTURE_S_MIN, HILL_CAPTURE_S_MAX, HILL_NET_CAP_MIN, HILL_NET_CAP_MAX, ADVERT_TALLY_COMPANY } from './transport/contract.gen.js';
@@ -57,6 +59,10 @@ const DEFAULTS = { kind: 'respawn', team: 1, id: 1, tx: 'high', threshold: 0, th
 const DEMO = /[?&](stage|demo)\b/.test(typeof location !== 'undefined' ? location.search : '');   // the stage harness: no radio, fake players
 // F345: settings saved before thrV 2 hold the old -74 default as if chosen; migrateThreshold reads it as 0 once.
 const settings = (() => { try { return migrateThreshold({ ...DEFAULTS, ...JSON.parse(localStorage.getItem('brx.utility') || '{}') }); } catch (_) { return { ...DEFAULTS }; } })();
+// an old or hand-edited record must not put NaN or an unknown strength on the screen or in the advert
+if (!Number.isFinite(+settings.threshold)) settings.threshold = 0;
+if (!TX_TO_WIRE[settings.tx]) settings.tx = 'high';
+if (!Number.isFinite(settings.dwell)) settings.dwell = DEFAULTS.dwell;
 /** The threshold this station advertises (byte 14) and measures players by: the override, else the platform default. */
 /** F590 (3): the station's own clock for everything its 250 ms tick touches (sightings, the hill and its MC deadline, the
  *  powerup schedule, the advert and scan timers). It runs on the monotonic clock and never goes backwards, so a phone
@@ -113,6 +119,7 @@ function applyNativeInset() {
   const top = 'max(env(safe-area-inset-top, 0px), 28px)';
   document.body.style.paddingTop = top;
   const cfg = $('cfg'); if (cfg) cfg.style.paddingTop = top;
+  document.documentElement.style?.setProperty('--sat', top);   // A94: the game view and its (i) take the same floor
 }
 async function loadPlugins() {
   const tryImport = async (name, fn) => { try { plugins[name] = (await fn()).v; } catch (e) { log(`plugin ${name} unavailable: ${e && e.message || e}`); } };
@@ -252,7 +259,7 @@ async function startAdvert(quiet = false) {
   render();
 }
 // ---------- Mission Control: hello as a utility node, take `station_config` (A13.5) ----------
-let transport = null, mcState = 'offline', mcFormOpen = false, _wasLinked = false;   // mcFormOpen: CHANGE unfolded the linked MC panel
+let transport = null, mcState = 'offline', mcFormOpen = false, _wasLinked = false, _addrOpen = false, _mcNotice = '', _booted = false;   // mcFormOpen: CHANGE unfolded the linked MC panel; _addrOpen: ENTER ADDRESS with no link; _mcNotice: why the last scan or address did nothing
 function mcUrl() { const q = new URLSearchParams(location.search).get('mc'); if (q) return q; if (settings.mc) return settings.mc; try { return localStorage.getItem(MC_URL_KEY) || ''; } catch (_) { return ''; } }
 /** Apply MC's arming message: kind / team / id / threshold / game / valid_ids → the advert; mark MC-ARMED; come up live. */
 async function applyStationConfig(body) {
@@ -314,6 +321,10 @@ async function applyStationConfig(body) {
   if (cfg.kind === 'control' && cfg.capture_s != null) settings.captureS = cfg.capture_s;
   if (cfg.kind === 'control' && cfg.net_cap != null) settings.netCap = cfg.net_cap;
   settings.mcArmed = { game: settings.game, at: Date.now(), valid_ids: cfg.valid_ids };
+  // A94: the game's name and the Domination letter, kept with the id they were sent for. Screen only, so not in armKey:
+  // a renamed hill repaints without restarting its advert (F648).
+  settings.hillName = cfg.mode ? { id: cfg.id, mode: cfg.mode, letter: cfg.letter } : null;
+  settings.night = cfg.night === true;
   save();
   if (wasArmed && armKey() === before) {
     log(`MC re-sent the same arming (game ${settings.game}): advert and drawer left as they are`, 'li');
@@ -455,7 +466,7 @@ function connectMc(rawUrl, { wsFactory, trusted = true, pub, secret } = {}) {
       else if (cmd === 'clear_station') clearedByMc();   // F677: stop advertising, stay a station
     }
   });
-  candidate.onState(s => { const was = mcState; mcState = s; if (s === 'bound') _wasLinked = true;
+  candidate.onState(s => { const was = mcState; mcState = s; if (s === 'bound') { _wasLinked = true; _mcNotice = ''; }
     if (s === 'bound') { clearTimeout(_namedTimer); _namedTimer = null; _namedSearch = false; }   // F729
     else if (was === 'bound') waitForNamed();
     if (s === 'bound' || was === 'bound') { settings.mcLastBoundAt = Date.now(); save(); }   // round 2: the auto-join guard's clock if (s === 'bound' && flushTaken()) savePowerup();
@@ -533,9 +544,10 @@ function startUtilityLanSweep(over = {}) {   // `over`: the node test's sweep/ti
  *  (`http://<host>:8765/`) dials MC's node port rather than being saved and redialled as typed. */
 function connectTypedMc(text) {
   if (!mcLinkEditable()) return;
-  const r = resolveTypedMc(text);
+  const r = /** @type {any} */ (resolveTypedMc(text));
   if (!r) return;
-  if (r.refused !== undefined) { log(`MC address refused (${r.refused}): ${String(text).trim().slice(0, 60)}`, 'le'); return; }
+  _mcNotice = 'refused' in r ? 'That is not a Mission Control address. Check it, or scan the QR code.' : '';
+  if ('refused' in r) { render(); log(`MC address refused (${r.refused}): ${String(text).trim().slice(0, 60)}`, 'le'); return; }
   if (playLocked()) log(`MC link changed on the station in play: ${settings.mc || '(none)'} -> ${r.url}${a58Locked() ? ' (MC lock overridden)' : ''}`, 'lk');
   if (r.note) log(r.note, 'li');
   connectMc(r.url, r.join ? { trusted: true, pub: r.pub, secret: r.secret } : { trusted: true });   // a bare address keeps the held pub/secret, as before
@@ -550,23 +562,46 @@ function mcLinkEditable() {
   render();
   return false;
 }
+/** F365: the drawer's range controls obey the RANGE lock as the main screen's do. Refused, it says why, and the render
+ *  puts the slider back. Allowed, the edit keeps an open window open. */
+function rangeEditAllowed() {
+  if (!rangeLocked()) { rangeTouched(); return true; }
+  log(`RANGE IS LOCKED IN PLAY: HOLD RANGE ${a58Locked() ? '5 S (MC LOCK)' : '1.5 S'} TO CHANGE IT`, 'le');
+  render();
+  return false;
+}
+/** The camera did not open: say so on the setup view, and open the address form. */
+function noCamera() {
+  _mcNotice = 'The camera did not open. Type the address instead.';
+  _addrOpen = true; mcFormOpen = true; render();
+}
 async function scanUtilityQr() {
   if (!mcLinkEditable()) return;
-  if (!navigator.mediaDevices?.getUserMedia) { log('QR scan unavailable — enter the MC address below', 'le'); return; }
+  _mcNotice = '';
+  if (!navigator.mediaDevices?.getUserMedia) { log('QR scan unavailable — enter the MC address below', 'le'); noCamera(); return; }
   const panel = $('qrPanel');
   const video = $('qrVideo') || document.createElement('video'); video.setAttribute('playsinline', ''); video.muted = true;
   if (!video.parentNode && panel) panel.prepend(video);
   const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  const cancel = $('btnQrCancel'); if (panel) panel.hidden = false;
+  const cancel = $('btnQrCancel');
   let stream = null, done = false;
-  const stop = () => { done = true; if (stream) stream.getTracks().forEach(t => t.stop()); if (panel) panel.hidden = true; };
+  const release = () => { if (stream) stream.getTracks().forEach(t => t.stop()); };
+  // only the running scan owns the panel and the hold on the window: a cancelled one can still settle later
+  const stop = () => { done = true; release(); if (_qrStop !== stop) return; _qrStop = null; rangeTouched(); if (panel) panel.hidden = true; };
+  _qrStop?.(); _qrStop = stop; if (panel) panel.hidden = false;
   if (cancel) cancel.onclick = stop;
-  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); video.srcObject = stream; await video.play(); }
-  catch (e) { stop(); log('QR camera unavailable: ' + e.message, 'le'); return; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    if (done) { release(); return; }   // cancelled while the camera opened
+    video.srcObject = stream; await video.play();
+  } catch (e) { if (done) return; stop(); log('QR camera unavailable: ' + e.message, 'le'); noCamera(); return; }
+  const read = () => {
+    if (video.videoWidth) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; ctx.drawImage(video, 0, 0); const img = ctx.getImageData(0, 0, canvas.width, canvas.height); const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' }); const join = code && parseMcJoin(code.data); if (join) { stop(); if (!mcLinkEditable()) return; if (playLocked()) log(`MC link changed on the station in play (QR): ${settings.mc || '(none)'} -> ${join.url}`, 'lk'); connectMc(join.url, { trusted: true, pub: join.pub, secret: join.secret }); waitForNamed(); } }
+  };
   const tick = () => {
     if (done) return;
-    if (video.videoWidth) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; ctx.drawImage(video, 0, 0); const img = ctx.getImageData(0, 0, canvas.width, canvas.height); const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' }); const join = code && parseMcJoin(code.data); if (join) { stop(); if (!mcLinkEditable()) return; if (playLocked()) log(`MC link changed on the station in play (QR): ${settings.mc || '(none)'} -> ${join.url}`, 'lk'); connectMc(join.url, { trusted: true, pub: join.pub, secret: join.secret }); waitForNamed(); return; } }
-    requestAnimationFrame(tick);
+    try { read(); } catch (e) { stop(); log('QR scan stopped: ' + e.message, 'le'); return; }
+    if (!done) requestAnimationFrame(tick);
   };
   tick();
 }
@@ -770,7 +805,7 @@ function powerupTick(now) {
   }
   let { changed, events } = pu.tick(presence.players(), now);
   for (const e of events) {
-    // a burst with no word: the ring, AVAILABLE / TAKEN and BY PLAYER n already say what changed
+    // a burst with no word: the ring, AVAILABLE / TAKEN already say what changed. No screen names the taker (F425)
     if (e.type === 'spawned') { log(`${pu.item.name} SPAWNED`, 'lk'); flash(null, 'item'); }
     else if (e.type === 'taken') {
       log(`${pu.item.name} TAKEN by player ${e.player_num}`, 'lk'); flash(null, 'item');
@@ -897,7 +932,7 @@ function flash(word, teamKey) {
 /** Restart a one-shot CSS animation (.go) on an element, for a second crossing inside the first one's 2.6 s. */
 function restart(e) { if (!e || !e.classList) return; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
 /** A revive at a respawn station: one soft burst of the ring in the station's colour. */
-function ping() { const a = $('aura'); if (a && a.dataset) delete a.dataset.fteam; restart($('aburst')); }
+function ping() { const a = $('aura'); if (a && a.dataset) delete a.dataset.fteam; restart($('aburst')); if (settings.mcArmed) { const b = $('cburst'); if (b && b.dataset) delete b.dataset.fteam; restart(b); } }   // A94: the game view hides the ring
 /** "RED 2 · BLU 1 → +1 RED" (§5d.4). */
 function netLine() {
   const parts = Object.keys(point.counts).map(Number).sort((a, b) => point.counts[b] - point.counts[a] || a - b)
@@ -993,7 +1028,7 @@ function render() {
   if (mcj) {
     const linked = mcState === 'bound'; if (!linked) mcFormOpen = false;
     mcj.classList.toggle('linked', linked && !mcFormOpen);
-    const chg = $('btnMcChange'); if (chg) { chg.hidden = !linked; chg.setAttribute('aria-expanded', String(mcFormOpen)); (chg.firstElementChild || chg).textContent = mcFormOpen ? 'HIDE' : 'CHANGE'; }
+    const chg = $('btnMcChange'); if (chg) { chg.hidden = !linked; chg.setAttribute('aria-expanded', String(mcFormOpen)); (chg.firstElementChild || chg).textContent = mcFormOpen ? 'HIDE' : 'CHANGE MISSION CONTROL'; }
   }
   const mainInput = $('mcUrlMain'); if (mainInput && document.activeElement !== mainInput) mainInput.value = settings.mc || mcUrl() || '';
   if (document.activeElement !== $('mcUrl')) $('mcUrl').value = settings.mc || mcUrl() || '';
@@ -1031,6 +1066,78 @@ function render() {
     b.classList.toggle('sel', b.dataset.kind === settings.kind);
   }
   for (const b of document.querySelectorAll('[data-team]')) b.classList.toggle('sel', +b.dataset.team === settings.team);
+  renderSetup(isControl);
+  renderGame(isControl, v, heldBy, holderT, ended);
+}
+
+// ---------- the setup view (design A) ----------
+function renderSetup(isControl) {
+  const root = document.documentElement, linked = mcState === 'bound';
+  if (linked) _addrOpen = false;
+  const form = linked ? mcFormOpen : _addrOpen, live = advertising || !!settings.live;
+  root.dataset.form = form ? '1' : '0';
+  root.dataset.live = live ? '1' : '0';
+  // a hand-started hill or powerup keeps its ring: players read it, with no game view
+  root.dataset.ring = !settings.mcArmed && live && (isControl || settings.kind === 'powerup') ? '1' : '0';
+  // with no link the same button closes the form again: the form hides the range, and in play its hold unlocks the link
+  const addr = $('btnEnterAddr');
+  if (addr) { addr.hidden = linked; (addr.firstElementChild || addr).textContent = form ? 'BACK' : 'ENTER ADDRESS'; }
+  const qrPanel = $('qrPanel');
+  const m = setupModel({
+    live, linked, everLinked: _wasLinked || !!settings.mcLastBoundAt, kindLabel: KIND_LABEL[settings.kind] || settings.kind.toUpperCase(), id: settings.id,
+    teamName: isControl ? '' : (TEAM_NAME_BY_TID[settings.team] || `TEAM ${settings.team}`),
+    follows: live && isControl && follower.follows ? hillGame() : live && settings.kind === 'powerup' && puFollower.follows ? puGame() : null,
+    canAdvertise: !_booted || !!(plugins.beacon && support.advertising), form, qr: !!qrPanel && qrPanel.hidden === false, notice: _mcNotice,
+  });
+  for (const [id, text] of [['setupTitle', m.title], ['setupSub', m.sub], ['setupNext', m.next]]) { const el = $(id); if (el) el.textContent = text; }
+}
+
+// ---------- the full-screen game view (A94) ----------
+// Once MC has armed the phone, the whole screen is the item's state. The settings (RANGE, SHOW PLAYERS, the MC box) move
+// into the drawer behind the (i), and back to the setup screen when MC clears the station.
+function placeSide(inDrawer) {
+  const side = $('side'), cfg = $('cfg'); if (!side || !cfg || !side.parentNode || !cfg.insertBefore) return;
+  if (inDrawer && side.parentNode !== cfg) cfg.insertBefore(side, cfg.children[2] || null);
+  else if (!inDrawer && side.parentNode === cfg) document.body.insertBefore(side, $('cburst'));
+}
+function renderGame(isControl, v, heldBy, holderT, ended) {
+  const game = !!settings.mcArmed, root = document.documentElement;
+  root.dataset.view = game ? 'game' : 'setup';
+  root.dataset.night = game && settings.night ? '1' : '0';
+  const el = $('game'); if (el) el.hidden = !game;
+  placeSide(game);
+  if (!game) return;
+  const now = stationNow();
+  const hn = isControl && settings.hillName && settings.hillName.id === settings.id ? settings.hillName : null;
+  const rival = point.lead != null && point.lead !== v.team ? point.lead
+    : Object.keys(point.counts || {}).map(Number).filter(t => t !== v.team && claimable(t)).sort((a, b) => point.counts[b] - point.counts[a])[0] ?? null;
+  const follows = isControl && follower.follows ? hillGame() : settings.kind === 'powerup' && puFollower.follows ? puGame() : null;
+  let pup = null;
+  if (settings.kind === 'powerup' && pu.item) {
+    const pv = pu.view(now), ps = String($('pup')?.dataset.pstate || '');
+    // the countdown runs from the start of the match for the first drop, from the take for each later one
+    // Nobody has taken it and no more than first_at_s is left: this is the first drop's countdown (MC also says `false` then)
+    const firstMs = Number(pu.item.first_at_s) * 1000, first = !pv.taker && firstMs > 0 && (pv.nextInMs ?? 0) <= firstMs;
+    const span = first ? firstMs : Number(pu.item.spawn_every_s) * 1000;
+    pup = { state: ps, name: String(pu.item.name || 'POWERUP').toUpperCase(), line: $('pstate')?.textContent || '',
+      item: String(pu.item.kind || ''), weapon: String(pu.item.weapon_id || ''),
+      refill: span > 0 && pv.nextInMs != null ? Math.min(1, Math.max(0, 1 - pv.nextInMs / span)) : 0,
+      next: $('pnext')?.textContent || '',
+      ring: pv.ringAt != null ? Math.min(1, (now - pv.ringAt) / 1000) : 0 };
+  }
+  // F658: a following hill can still hold the last game's end while MC counts down the next one: the countdown wins
+  const counting = isControl && settings.hillStartsAt != null && now < settings.hillStartsAt;
+  const nextGame = counting && (!follower.follows || follower.current !== settings.game);
+  paintGame(gameModel({
+    kind: settings.kind, game: hn, STATION_TEAM_ANY, stationTeam: settings.team, holderT: isControl ? holderT : null,
+    heldBy, rival, value: v.value, dir: point.dir, contested: point.contested, ended: ended && !nextGame,
+    teamKey: t => TEAM_KEY_BY_TID[t] || 'any', teamName: t => TEAM_NAME_BY_TID[t] || `TEAM ${t}`,
+    startsInMs: nextGame ? settings.hillStartsAt - now : null,
+    untouched: !Object.keys(point.holdMs).length && !point.lastOwner, gameId: isControl ? hillGame() : 0,
+    held: ended ? tallyLine() : '', pup, id: settings.id, follows,
+    advertising, canAdvertise: !(plugins.beacon && !support.advertising), linked: mcState === 'bound',
+    battery: lastBattery, warn: isControl ? $('cwarn')?.textContent || '' : '',
+  }), $);
 }
 
 // ---------- the main screen's optional roster and its RANGE controls (round 3, 2026-09-24) ----------
@@ -1039,7 +1146,10 @@ let showPlayers = (() => { try { return localStorage.getItem(PLAYERS_KEY) === '1
 function renderPlayersToggle() {
   const panel = $('playersPanel'), btn = $('btnPlayers'); if (!panel || !btn) return;
   panel.hidden = !showPlayers;
-  btn.textContent = showPlayers ? 'HIDE PLAYERS' : 'SHOW PLAYERS';
+  document.documentElement.dataset.details = showPlayers ? '1' : '0';
+  btn.textContent = showPlayers ? 'HIDE DETAILS' : 'DETAILS';
+  const fig = $('figures');
+  if (fig) fig.textContent = `STATION ${settings.id} · STRENGTH ${String(settings.tx).toUpperCase()} · EDGE ${thr()} dBm · DWELL ${(settings.dwell / 1000).toFixed(1)} S`;
   if (btn.setAttribute) btn.setAttribute('aria-expanded', String(showPlayers));
 }
 /** The `-NN dBm` edge as the operator types it: digits only, no minus (Tony: "drop the - ... it just makes it harder to
@@ -1057,6 +1167,8 @@ function playLocked() { return !!settings.mcArmed || !!settings.live || advertis
 // Setting up, the panel is editable as before. On the field it is locked until a knock-safe hold opens it (1.5 s, or the
 // stronger 5 s while an MC tamper lock runs, A58), then it locks itself again after 10 s idle or on DONE.
 let _editOpen = false, _editIdleAt = 0, _rangeIdleMs = RANGE_IDLE_MS;
+/** @type {(() => void) | null} the running camera scan's stop. A scan holds an open window: it must still be open when the code is read. */
+let _qrStop = null;
 function rangeLocked() { return playLocked() && !_editOpen; }
 function rangeTouched() { if (_editOpen) _editIdleAt = Date.now(); }
 function closeRangeEdit(why) {
@@ -1092,7 +1204,7 @@ function stationEdit(field, next) {
 }
 function renderRange() {
   const box = $('range'); if (!box) return;
-  if (_editOpen && (!playLocked() || Date.now() - _editIdleAt > _rangeIdleMs)) {
+  if (_editOpen && (!playLocked() || (!_qrStop && Date.now() - _editIdleAt > _rangeIdleMs))) {
     const idle = playLocked();
     _editOpen = false; _edgeBad = false;
     const i0 = $('thrNum'); if (i0 && i0.blur && document.activeElement === i0) i0.blur();
@@ -1105,6 +1217,10 @@ function renderRange() {
   if (inp && inp.setAttribute) inp.setAttribute('aria-invalid', String(_edgeBad));
   const hint = $('rhint'); if (hint) { hint.textContent = _edgeBad ? `TYPE ${-THR_MAX} TO ${-THR_MIN}` : `${-THR_MAX} = TIGHT · ${-THR_MIN} = WIDE`; if (hint.classList) hint.classList.toggle('bad', _edgeBad); }
   if (inp) inp.disabled = locked;
+  const word = $('rWord'); if (word) word.textContent = reachWord(thr());
+  for (const [id, wider] of [['rMinus', false], ['rPlus', true]]) {
+    const step = /** @type {HTMLButtonElement | null} */ ($(id)); if (step) step.disabled = locked || reachStep(thr(), wider) === thr();
+  }
   for (const b of (box.querySelectorAll ? box.querySelectorAll('[data-tx]') : [])) b.disabled = locked || !support.txPowerControl;
   if (box.classList) { box.classList.toggle('locked', locked); box.classList.toggle('editing', onField && !locked); }
   if ($('rangeLock')) $('rangeLock').textContent = !onField ? '' : !locked ? ' · EDITING' : mcLock ? ' · LOCKED BY MC' : ' · LOCKED';
@@ -1222,7 +1338,6 @@ function renderPowerup() {
   $('pstate').textContent = v.available === true ? (v.ringAt != null ? 'HOLD STILL' : 'AVAILABLE') : v.available === false ? 'TAKEN'
     : Number.isFinite(firstAt) && firstAt > 0 ? `FIRST DROP AT ${mmss(firstAt * 1000)}` : 'NOT SPAWNED YET';
   $('pnext').textContent = v.available === false && v.nextInMs != null ? `NEXT ${mmss(v.nextInMs + 999)}` : '';
-  $('ptaker').textContent = v.available === false && v.taker ? `BY PLAYER ${v.taker}` : '';
   const ring = $('pring'); const p = v.ringAt != null ? Math.min(1, (now - v.ringAt) / 1000) : 0;
   ring.hidden = v.ringAt == null;
   ring.style.setProperty('--p', p.toFixed(3));
@@ -1286,22 +1401,34 @@ function wire() {
   $('btnHud').onclick = exitToHud;
   for (const b of document.querySelectorAll('[data-kind]')) b.onclick = () => { settings.kind = b.dataset.kind; save(); restartIfLive(); };
   for (const b of document.querySelectorAll('[data-team]')) b.onclick = () => { settings.team = +b.dataset.team; save(); restartIfLive(); };
-  // the main screen's chips obey the RANGE lock (F365); the drawer's sit behind the seven-tap gate. Both count as edits.
+  // every chip obeys the RANGE lock (F365), the drawer's too
   for (const b of document.querySelectorAll('[data-tx]')) b.onclick = () => {
-    if (b.closest && b.closest('#range') && rangeLocked()) return;
-    rangeTouched();
+    if (!rangeEditAllowed()) return;
     if (!support.txPowerControl) { log('this phone cannot set its transmit power: strength is fixed', 'le'); return; }
     if (TX_TO_WIRE[b.dataset.tx]) stationEdit('tx_power', b.dataset.tx);
   };
   if ($('range') && $('range').addEventListener) $('range').addEventListener('pointerdown', rangeTouched);
   if ($('rangeDone')) $('rangeDone').onclick = () => closeRangeEdit('DONE');
+  // the stepper: − tighter, + wider, one word a tap; the same lock as the typed number (F365)
+  for (const [id, wider] of [['rMinus', false], ['rPlus', true]]) {
+    const step = $(id);
+    if (step) step.onclick = () => { if (rangeLocked()) return; rangeTouched(); _edgeBad = false; stationEdit('threshold', reachStep(thr(), wider)); };
+  }
+  const enter = $('btnEnterAddr');
+  if (enter) enter.onclick = () => { _addrOpen = !_addrOpen; if (!_addrOpen) _mcNotice = ''; render(); if (_addrOpen) $('mcUrlMain')?.focus?.(); };
   wireRangeHold();
   $('idMinus').onclick = () => { settings.id = Math.max(1, settings.id - 1); save(); restartIfLive(); };
   $('idPlus').onclick = () => { settings.id = Math.min(65535, settings.id + 1); save(); restartIfLive(); };
   // the slider previews while it moves and records ONE edit on release, from where the drag began
   let sliderFrom = null;
-  $('thrRange').oninput = e => { if (sliderFrom == null) sliderFrom = settings.threshold; settings.threshold = +e.target.value; save(); render(); };
-  $('thrRange').onchange = e => { const to = +e.target.value; if (sliderFrom != null) settings.threshold = sliderFrom; sliderFrom = null; stationEdit('threshold', to); };
+  $('thrRange').oninput = e => { if (!rangeEditAllowed()) return; if (sliderFrom == null) sliderFrom = settings.threshold; settings.threshold = +e.target.value; save(); render(); };
+  $('thrRange').onchange = e => {
+    const to = +e.target.value, from = sliderFrom;
+    sliderFrom = null;
+    if (from != null) settings.threshold = from;   // a drag records one edit from its start; refused, it goes back there
+    if (!rangeEditAllowed()) { save(); return; }
+    stationEdit('threshold', to);
+  };
   $('capMinus').onclick = () => { settings.captureS -= 1; clampPace(); /* A77's bounds, as MC and the Stick read them */ point.captureS = settings.captureS; save(); render(); };
   $('capPlus').onclick = () => { settings.captureS += 1; clampPace(); point.captureS = settings.captureS; save(); render(); };
   $('capMinus2').onclick = () => { settings.netCap -= 1; clampPace(); point.netCap = settings.netCap; save(); render(); };
@@ -1313,6 +1440,7 @@ function wire() {
   // Calibration: stand where "at the station" should be, holding a player phone, press SET. The threshold
   // becomes that phone's smoothed reading minus 3 dB of slack, and goes out in the advert for every player.
   $('btnSet').onclick = () => {
+    if (!rangeEditAllowed()) return;
     const p = presence.players()[0];
     if (!p) { log('SET: no player phone in range to read', 'le'); return; }
     const to = Math.max(-100, Math.min(-30, Math.round(p.rssi) - 3));
@@ -1413,6 +1541,7 @@ function wireExit() {
   try { if (plugins.keepAwake) await plugins.keepAwake.keepAwake(); } catch (_) { /* ignore */ }
   try { if (plugins.beacon) support = await plugins.beacon.isSupported(); } catch (e) { log('isSupported: ' + (e && e.message || e)); }
   if (DEMO) support = { advertising: true, txPowerControl: true, platform: 'stage' };
+  _booted = true;
   log(`utility mode · ${support.platform} · advertise ${support.advertising ? 'yes' : 'NO'} · tx control ${support.txPowerControl ? 'yes' : 'no'}`);
   // Bench 2026-10-02: CDP found an empty `window.brx` here (that name is the player app's). Expose the same name,
   // and BEFORE the advert and the scan start (review 2026-10-03: `startAdvert` awaits the plugin too), so a call that

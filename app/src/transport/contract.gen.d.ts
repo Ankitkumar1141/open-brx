@@ -2077,6 +2077,12 @@ export interface StationConfig {
   starts_in_ms?: number;
   /** A68: a timed match's length */
   duration_ms?: number;
+  /** A94: a control station's game, "koth" or "domination" (absent: an older MC) */
+  mode?: string;
+  /** A94: a Domination hill's name, the same letter the players' `config.stations` carries */
+  letter?: string;
+  /** A94: a night game: the phone station dims its game view */
+  night?: boolean;
 }
 
 /** A56: MC -> a powerup station, on a pickup and at each spawn time. `next_spawn_in_ms` is time REMAINING
@@ -2225,6 +2231,8 @@ export interface StationArmed {
   kind: StationKind;
   team: number;
   id: number;
+  /** A94: the hill letter that arming carried */
+  letter?: string;
 }
 
 /** A utility phone as MC sees it in the ITEMS panel. */
@@ -2240,6 +2248,8 @@ export interface StationView {
   online: boolean;
   attention: string[];
   game: number;
+  /** A94: a Domination hill's letter now (`station_ids`), for the ARMORY card */
+  letter?: string;
   /** A56 (S58): a powerup station's live item state as MC last told it: whether the item is there, and when it next spawns. */
   item_available?: boolean;
   next_spawn_at_ms?: number | null;

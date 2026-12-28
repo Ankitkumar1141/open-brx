@@ -1148,19 +1148,19 @@ for (const view of VIEWS) {
     must(before && before.text === 'MC NOT JOINED' && !before.on && before.dotOff, `SET MY GUN must say MC is NOT joined by default, not stay silent: ${JSON.stringify(before)}`);
     must(after && after.text === 'MC JOINED' && after.on && !after.dotOff, `once MC binds, SET MY GUN must say so: ${JSON.stringify(after)}`);
   });
-  await step(`${view.name} #48 utility phone: status only; ⓘ ×7 opens the settings; START sticks across a reload`, async () => {
+  await step(`${view.name} #48 utility phone: status only; one ⓘ tap opens the settings out of play; START sticks across a reload`, async () => {
     const pg = await b.newPage({ viewport: { width: 411, height: 891 } }); const perr = []; pg.on('pageerror', e => perr.push(e.message));
     await pg.evaluate(() => { try { localStorage.removeItem('brx.utility'); } catch {} }).catch(() => {});
     await pg.goto(`http://127.0.0.1:${PORT}/utility.html?stage`); await until(pg, () => document.querySelectorAll('#players .row:not(.empty)').length === 4, null, 8000);
     const s1 = await pg.evaluate(() => ({ hidden: document.getElementById('cfg').hidden, rows: document.querySelectorAll('#players .row:not(.empty)').length, team: document.getElementById('team').textContent, status: document.getElementById('status').textContent }));
-    for (let i = 0; i < 6; i++) await pg.click('#info'); const six = await pg.evaluate(() => document.getElementById('cfg').hidden); await pg.click('#info'); await until(pg, () => !document.getElementById('cfg').hidden, null, 8000);
+    await pg.click('#info'); await until(pg, () => !document.getElementById('cfg').hidden, null, 8000);
     const s2 = await pg.evaluate(() => ({ hidden: document.getElementById('cfg').hidden, defaults: document.querySelectorAll('#cfg .def').length, pressed: document.querySelectorAll('#cfg .seg button[aria-pressed="true"]').length, rangeLabel: !!document.querySelector('label[for="thrRange"]') }));
     await pg.click('#btnStart'); await until(pg, () => document.getElementById('status').textContent === 'LIVE', null, 8000); await pg.click('#cfgClose'); await until(pg, () => document.getElementById('cfg').hidden, null, 8000);
     const s3 = await pg.evaluate(() => ({ status: document.getElementById('status').textContent, hidden: document.getElementById('cfg').hidden }));
     await pg.reload(); await until(pg, () => !!window.brxUtility && document.getElementById('status').textContent === 'LIVE', null, 8000); const s4 = await pg.evaluate(() => ({ status: document.getElementById('status').textContent, hidden: document.getElementById('cfg').hidden }));
     await pg.screenshot({ path: `${OUT}/${view.name}-utility.png` }); await pg.evaluate(() => { try { localStorage.removeItem('brx.utility'); } catch {} }); await pg.close();
     must(perr.length === 0, perr.join('|')); must(s1.hidden && s1.rows === 4 && s1.team === 'BLUE' && s1.status === 'NOT LIVE', 'status screen: ' + JSON.stringify(s1));   // four fake phones: three for the respawn demo + the opposing team a control point needs (F82 bars tid 2)
-    must(six, 'six taps opened the settings'); must(!s2.hidden && s2.defaults >= 6 && s2.pressed === 3 && s2.rangeLabel, 'settings: ' + JSON.stringify(s2));
+    must(!s2.hidden && s2.defaults >= 6 && s2.pressed === 3 && s2.rangeLabel, 'settings: ' + JSON.stringify(s2));
     must(s3.status === 'LIVE' && s3.hidden, 'after START + close: ' + JSON.stringify(s3)); must(s4.status === 'LIVE' && s4.hidden, 'after reload: ' + JSON.stringify(s4));
   });
   // F420 (bench 2026-09-26, green Pixel 5): Android 15's edge-to-edge WebView reported env(safe-area-inset-top)
@@ -1202,14 +1202,16 @@ for (const view of VIEWS) {
   await step(`${view.name} #66 A41: ⓘ shows tap progress and clears it; HOLD TO EXIT shows unassigned, hides once MC-armed`, async () => {
     const pg = await b.newPage({ viewport: { width: 411, height: 891 } }); const perr = []; pg.on('pageerror', e => perr.push(e.message));
     await pg.goto(`http://127.0.0.1:${PORT}/utility.html?stage`); await pg.evaluate(() => { try { localStorage.removeItem('brx.utility'); } catch {} }); await pg.reload(); await until(pg, () => !!window.brxUtility, null, 8000);
+    // the count and the seven taps belong to a station in play
+    const exitVisible = await pg.evaluate(() => !document.getElementById('exitHud').hidden);
+    await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'respawn', team: 1, id: 2 })); await until(pg, () => document.getElementById('exitHud').hidden, null, 8000);
+    const exitHiddenWhenArmed = await pg.evaluate(() => document.getElementById('exitHud').hidden);
     for (let i = 0; i < 3; i++) await pg.click('#info');
     const prog = await pg.evaluate(() => ({ hidden: document.getElementById('infoProg').hidden, text: document.getElementById('infoProg').textContent }));
     for (let i = 0; i < 4; i++) await pg.click('#info'); await until(pg, () => !document.getElementById('cfg').hidden, null, 8000);   // taps 4-7: the drawer opens
     const afterOpen = await pg.evaluate(() => ({ progHidden: document.getElementById('infoProg').hidden, cfgHidden: document.getElementById('cfg').hidden }));
+    await pg.waitForTimeout(750);   // fixed on purpose: CLOSE answers only after a quiet 700 ms
     await pg.click('#cfgClose'); await until(pg, () => document.getElementById('cfg').hidden, null, 8000);
-    const exitVisible = await pg.evaluate(() => !document.getElementById('exitHud').hidden);
-    await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'respawn', team: 1, id: 2 })); await until(pg, () => document.getElementById('exitHud').hidden, null, 8000);
-    const exitHiddenWhenArmed = await pg.evaluate(() => document.getElementById('exitHud').hidden);
     await pg.evaluate(() => { try { localStorage.removeItem('brx.utility'); } catch {} }); await pg.close();
     must(perr.length === 0, perr.join('|'));
     must(!prog.hidden && prog.text === '3', 'tap progress after 3 taps: ' + JSON.stringify(prog));
@@ -1356,7 +1358,7 @@ for (const view of VIEWS) {
     if (frozen) await pg.clock.setFixedTime(t0);
     await pinFakes(pg, at); if (mutate) await pg.evaluate(mutate);
     await pg.click('#btnPlayers');   // the roster is folded away by default (round 3); these steps read it
-    for (let i = 0; i < 7; i++) await pg.click('#info');
+    await pg.click('#info');
     await pg.click('[data-kind="control"]'); await pg.click('#btnStart'); await pg.click('#cfgClose'); await until(pg, () => !document.getElementById('control').hidden && document.getElementById('cfg').hidden, null, 8000);
     return { pg, perr, release: async () => { await pg.clock.setSystemTime(t0); await pg.clock.resume(); } };
   };
@@ -1519,7 +1521,7 @@ for (const view of VIEWS) {
     must(back.shown && Math.abs(parseInt(back.pct, 10) - parked) <= 2, `progress survived the restart: ${parked}% -> ${back.pct}`);
     must(back.painted >= parked - 3, `and the ring is filled to match (${back.painted}% vs ${back.pct})`);
     must(back.wire.kind === 5 && back.wire.value === parseInt(back.pct, 10), 'and it comes back up advertising it: ' + JSON.stringify(back.wire));
-    // every control on the new panel changes something a person can see
+    // every control on the new panel changes something a person can see (the station is live, so seven taps)
     for (let i = 0; i < 7; i++) await pg.click('#info');
     const cap = async () => pg.evaluate(() => [document.getElementById('capS').textContent, document.getElementById('netCap').textContent]);
     const c0 = await cap();
@@ -1598,7 +1600,7 @@ for (const view of VIEWS) {
   // whole config drawer -- and a bare `input[type=range]` is 16px tall on a phone.
   await step(`${view.name} #58 utility: no undersized tap target, and the roster's meaning-bearing text is >= 11px`, async () => {
     const { pg, perr } = await utilPage();
-    for (let i = 0; i < 7; i++) await pg.click('#info');
+    await pg.click('#info');
     await until(pg, () => !document.getElementById('cfg').hidden, null, 8000); await settled(pg);
     const a = await pg.evaluate(() => {
       const small = [];
@@ -1708,7 +1710,7 @@ for (const view of VIEWS) {
     must(day.present, 'no PICKUPS line on the pickups briefing');
     must(day.items.map(i => i.name).join(' · ') === 'ROCKETS · RAIL GUN · OVERSHIELD · AMMO', 'item names/order: ' + JSON.stringify(day.items));   // A76: AMMO
     must(!day.clipped && !day.wrapped && !day.overlapsFoot, 'the PICKUPS line does not fit cleanly: ' + JSON.stringify(day));
-    must(day.items[0].color === 'rgb(255, 122, 26)' && day.items[1].color === 'rgb(34, 211, 238)' && day.items[2].color === 'rgb(255, 79, 216)' && day.items[3].color === 'rgb(155, 226, 45)',
+    must(day.items[0].color === 'rgb(255, 122, 26)' && day.items[1].color === 'rgb(34, 211, 238)' && day.items[2].color === 'rgb(184, 255, 58)' && day.items[3].color === 'rgb(223, 232, 242)',
       'each item is not painted in its own day colour: ' + JSON.stringify(day.items));
 
     const nightPg = await open(view, 'briefing-pu', '&night'); const night = await read(nightPg); await nightPg.close();
@@ -4697,20 +4699,123 @@ for (const [kind, team, id] of UTIL_KINDS) {
     });
   }
 }
-await step('utility landscape fit: portrait is unchanged (.side keeps the original 14px flex rhythm)', async () => {
+await step('utility design A portrait: the status sits above the one controls panel, in one column', async () => {
   const pg = await openUtility({ width: 390, height: 844 }, 'respawn', 1, 1);
   const r = await pg.evaluate(() => {
     const side = document.getElementById('side'); const cs = getComputedStyle(side);
     const heroBottom = document.querySelector('.hero').getBoundingClientRect().bottom;
     // round 3: the roster is folded away and the exit hold comes first, so measure to whatever sits highest in #side
     const nextTop = Math.min(...[...side.children].map(e => e.getBoundingClientRect()).filter(r => r.height > 0).map(r => r.top));
-    return { display: cs.display, flexDirection: cs.flexDirection, gap: cs.rowGap || cs.gap, heroToPlayers: nextTop - heroBottom };
+    return { display: cs.display, flexDirection: cs.flexDirection, heroToSide: nextTop - heroBottom };
   });
   await pg.close();
-  must(r.display === 'flex' && r.flexDirection === 'column', `#side must stay a plain flex column outside the landscape gate: ${JSON.stringify(r)}`);
-  must(Math.round(parseFloat(r.gap)) === 14, `#side must keep the page's own 14px gap in portrait: ${JSON.stringify(r)}`);
-  must(Math.abs(r.heroToPlayers - 14) <= 1, `hero-to-next-section gap drifted from the original 14px in portrait: ${r.heroToPlayers}`);
+  must(r.display === 'flex' && r.flexDirection === 'column' && r.heroToSide >= 8, `portrait is one column, status above controls: ${JSON.stringify(r)}`);
 });
+// iPhone (bench 2026-12-27, XS): the page ran edge to edge, under the notch and over the home indicator. The browser has
+// no real insets, so the step sets the page's --sa* variables (utility.html) to each iPhone's landscape values and fakes
+// a native build for the 28px top floor. iOS gives both short sides the same inset, whichever way the notch points.
+const UTIL_IPHONES = [
+  { name: 'iphone-se-667x375', width: 667, height: 375, side: 0, bottom: 0 },
+  { name: 'iphone-xs-812x375', width: 812, height: 375, side: 44, bottom: 21 },
+  { name: 'iphone-15pro-852x393', width: 852, height: 393, side: 59, bottom: 21 },
+  { name: 'iphone-promax-932x430', width: 932, height: 430, side: 59, bottom: 21 },
+  { name: 'pixel5-851x393', width: 851, height: 393, side: 0, bottom: 0 },
+];
+const notch = (pg, v) => pg.evaluate(v => {
+  for (const [k, n] of [['--sat', 0], ['--sar', v.side], ['--sab', v.bottom], ['--sal', v.side]]) document.documentElement.style.setProperty(k, n + 'px');
+  window.Capacitor = { isNativePlatform: () => true }; window.brxUtility.applyNativeInset();
+}, v);
+const linkedColour = (pg, sel) => pg.evaluate(sel => { const e = document.querySelector(sel); const colour = getComputedStyle(e).color;
+  return { colour, text: e.textContent, green: colour === 'rgb(57, 224, 124)' && /LINKED/.test(e.textContent) }; }, sel);
+// Tony 2026-12-27: "mission control linked isn't green like in other places" (an iPhone with no role yet).
+await step('utility linked text: green folded, with CHANGE open and in the settings panel, not green offline', async () => {
+  const pg = await openUtility({ width: 812, height: 375 }, 'respawn', 1, 1);
+  const folded = await linkedColour(pg, '#mcstateMain'), drawer = await linkedColour(pg, '#mcstate');
+  await pg.click('#btnMcChange'); await settled(pg);
+  const unfolded = await linkedColour(pg, '#mcstateMain');
+  await pg.evaluate(() => window.brxUtility.transport.close()); await until(pg, () => /OFFLINE|SEARCHING/.test(document.getElementById('mcstateMain').textContent));
+  const off = [await linkedColour(pg, '#mcstateMain'), await linkedColour(pg, '#mcstate')];
+  await pg.close();
+  must(folded.green && drawer.green && unfolded.green, 'linked is green everywhere: ' + JSON.stringify({ folded, drawer, unfolded }));
+  must(off.every(o => o.colour !== 'rgb(57, 224, 124)'), 'offline is not green: ' + JSON.stringify(off));
+});
+// Tony 2026-12-27: out of play one tap opens the settings; in play seven taps, and the eighth must not close it again.
+await step('utility ⓘ: one tap out of play; in play seven taps with a note; CLOSE ignores a run of extra taps', async () => {
+  const pg = await openUtility({ width: 812, height: 375 }, 'respawn', 1, 1);
+  const state = () => pg.evaluate(() => ({ open: !document.getElementById('cfg').hidden, note: !document.getElementById('infoNote').hidden }));
+  const at = await pg.evaluate(() => Date.now());
+  const clock = ms => pg.clock.setFixedTime(at + ms);   // Date.now() is what the gesture and the guard read
+  await clock(0); await pg.click('#info'); const one = await state();
+  await clock(100); await pg.click('#cfgClose'); await clock(600); await pg.click('#cfgClose'); await clock(1200); await pg.click('#cfgClose'); const run = await state();
+  await clock(1901); await pg.click('#cfgClose'); const quiet = await state();
+  await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'respawn', team: 1, id: 1, game: 38, valid_ids: [1] })); await until(pg, () => document.getElementById('armed').textContent === 'MC ✓ GAME 38');
+  await clock(10000); await pg.click('#info'); const armed1 = await state();
+  for (let i = 1; i < 6; i++) { await clock(10000 + i * 100); await pg.click('#info'); }
+  const armed6 = await state();
+  await clock(10600); await pg.click('#info'); const armed7 = await state();
+  await clock(10700); await pg.click('#cfgClose'); const eighth = await state();
+  await clock(11400); await pg.click('#cfgClose'); const closed = await state();
+  await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'control', team: 255, id: 1, game: 38, valid_ids: [1], ends_in_ms: 0 })); await until(pg, () => window.brxUtility.hillEnded());
+  await clock(20000); await pg.click('#info'); const over = await state();
+  await pg.close();
+  must(one.open && !one.note, 'out of play one tap opens: ' + JSON.stringify(one));
+  must(run.open, 'taps 700 ms apart or closer never close it: ' + JSON.stringify(run));
+  must(!quiet.open, 'after a quiet 700 ms CLOSE closes: ' + JSON.stringify(quiet));
+  must(!armed1.open && armed1.note && !armed6.open && armed7.open && !armed7.note, 'in play it takes seven taps, with a note: ' + JSON.stringify({ armed1, armed6, armed7 }));
+  must(eighth.open && !closed.open, 'the eighth tap does not close it, a later one does: ' + JSON.stringify({ eighth, closed }));
+  must(over.open, 'match over: one tap opens: ' + JSON.stringify(over));
+});
+const safeFit = (pg, v) => pg.evaluate(v => {
+  const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden]'); };
+  const cfg = document.getElementById('cfg'), root = cfg.hidden ? document.body : cfg;
+  const out = [];
+  for (const e of root.querySelectorAll('button,input,video,.panel,.hero,.wm')) {
+    if (!vis(e) || (cfg.hidden && e.closest('#cfg'))) continue;
+    const r = e.getBoundingClientRect(), n = (e.id || e.className || e.tagName) + '';
+    if (r.left < v.side - 1 || r.right > innerWidth - v.side + 1) out.push(`${n} under a side inset: ${Math.round(r.left)}..${Math.round(r.right)} of ${innerWidth}`);
+  }
+  if (cfg.hidden) {
+    const hero = document.querySelector('.hero'), h = hero.getBoundingClientRect(), s = document.getElementById('side').getBoundingClientRect();
+    // nothing clipped: only DETAILS may make the right column scroll
+    const col = document.getElementById('side');
+    if (document.documentElement.dataset.details !== '1' && col.scrollHeight > col.clientHeight + 1) out.push(`the controls column is clipped: ${col.scrollHeight} in ${col.clientHeight}`);
+    for (const e of document.querySelectorAll('button')) if (vis(e) && !e.closest('#cfg') && !e.querySelector('.fill') && e.scrollWidth > e.clientWidth + 1) out.push(`${e.id} text clipped`);
+    if (hero.scrollHeight > hero.clientHeight + 1) out.push(`the status column overflows: ${hero.scrollHeight} in ${hero.clientHeight}`);
+    for (const [n, r] of [['hero', h], ['side column', s]]) if (r.bottom > innerHeight - v.bottom + 1) out.push(`${n} runs under the home indicator: bottom ${Math.round(r.bottom)} of ${innerHeight}`);
+    if (document.documentElement.scrollHeight > innerHeight) out.push('the page scrolls');
+  }
+  return out;
+}, v);
+for (const view of UTIL_IPHONES) {
+  await step(`utility iPhone safe area: ${view.name}: every state stays clear of the notch and the home indicator`, async () => {
+    const bad = [];
+    const check = async (pg, state) => { await settled(pg); for (const x of await safeFit(pg, view)) bad.push(`${state}: ${x}`); await pg.screenshot({ path: `${OUT}/util-notch-${view.name}-${state}.png` }); };
+    let pg = await openUtility(view, 'respawn', 1, 1); await notch(pg, view); await check(pg, 'respawn');
+    const line = await pg.evaluate(() => ({ bottom: document.getElementById('mcjoin').getBoundingClientRect().bottom, vh: innerHeight }));
+    if (line.bottom > line.vh - view.bottom + 1) bad.push(`respawn: the linked MC line is cut off: ${JSON.stringify(line)}`);
+    await pg.click('#btnPlayers'); await check(pg, 'details'); await pg.click('#btnPlayers');
+    await pg.evaluate(() => window.brxUtility.openRangeEdit()); await check(pg, 'range-open');
+    await pg.click('#btnMcChange'); await check(pg, 'mc-form');
+    const open = await linkedColour(pg, '#mcstateMain'); if (!open.green) bad.push(`mc-form: the linked text is not green: ${open.colour}`);
+    await pg.evaluate(() => { const p = document.getElementById('qrPanel'), q = document.getElementById('qrVideo'); p.hidden = false; q.width = 640; q.height = 480; q.scrollIntoView(); }); await check(pg, 'qr');
+    const qr = await pg.evaluate(() => ({ h: document.getElementById('qrVideo').getBoundingClientRect().height, vh: innerHeight }));
+    if (qr.h > qr.vh * 0.46) bad.push(`qr: the camera picture is ${Math.round(qr.h)}px on a ${qr.vh}px screen`);
+    await pg.evaluate(() => window.brxUtilityGate.open()); await until(pg, () => !document.getElementById('cfg').hidden); await check(pg, 'settings');
+    await pg.close();
+    pg = await openUtility(view, 'respawn', 1, 1); await notch(pg, view);
+    await pg.evaluate(() => window.brxUtility.transport.close()); await until(pg, () => !document.getElementById('mcjoin').classList.contains('linked')); await check(pg, 'searching');
+    await pg.click('#btnEnterAddr'); await check(pg, 'address'); await pg.close();
+    pg = await openUtility(view, 'respawn', 1, 1); await notch(pg, view);
+    await pg.evaluate(() => window.brxUtility.startAdvert()); await until(pg, () => /SET BY HAND/.test(document.getElementById('armed').textContent)); await check(pg, 'hand-set'); await pg.close();
+    pg = await openUtility(view, 'powerup', 2, 1); await notch(pg, view); await check(pg, 'powerup'); await pg.close();
+    pg = await openUtility(view, 'control', 255, 1); await notch(pg, view); await check(pg, 'control');
+    await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'control', team: 255, id: 1, threshold: -74, game: 38, valid_ids: [1], ends_in_ms: 0 }));
+    await until(pg, () => document.getElementById('cpct').textContent === 'MATCH OVER'); await check(pg, 'control-over');
+    await pg.close();
+    must(!bad.length, bad.join(' ; '));
+  });
+}
+
 // Utility visual QA (Tony, 0.4.11 on a Pixel 5, 2026-09-24): "some letters are leaning back, some overlapping UI, the
 // angles don't all line up", then "just do regular untilted". Per kind, Pixel 5 portrait and landscape, main screen and
 // drawer: nothing on the utility page is skewed or italic, no bordered box touches or crosses another, the ⓘ tap count
@@ -4741,7 +4846,7 @@ const utilQa = pg => pg.evaluate(() => {
   for (let c = 0; c < 5 && rows.length > 1; c++) { const L = rows.map(r => r.children[c].getBoundingClientRect().left); if (Math.max(...L) - Math.min(...L) > 2) cols.push(`column ${c + 1} starts at ${L.map(Math.round).join('/')}`); }
   const E = rows.map(r => r.querySelector('.rssi small').getBoundingClientRect().right); if (rows.length > 1 && Math.max(...E) - Math.min(...E) > 2) cols.push(`rssi ends at ${E.map(Math.round).join('/')}`);
   const mj = document.getElementById('mcjoin');
-  return { tilt, touch, badge, rows: rows.length, cols, folded: !!mj && mj.classList.contains('linked') && !vis(document.getElementById('mcUrlMain')) && vis(document.getElementById('btnMcChange')) };
+  return { tilt, touch, badge, rows: rows.length, cols, folded: !!mj && mj.classList.contains('linked') && !vis(document.getElementById('mcUrlMain')) && (vis(document.getElementById('btnMcChange')) || document.documentElement.dataset.details === '1') };
 });
 for (const kind of ['respawn', 'powerup', 'control']) {
   for (const view of [{ name: 'pixel5-portrait', width: 393, height: 851 }, { name: 'pixel5-landscape', width: 851, height: 393 }]) {
@@ -4749,8 +4854,10 @@ for (const kind of ['respawn', 'powerup', 'control']) {
       const pg = await openUtility(view, kind, 1, 1);
       if (kind === 'control') { await pg.evaluate(() => { window.brxUtility.point.capturing = 1; window.brxUtility.point.progress = 50; }); await until(pg, () => /^\d+%$/.test(document.getElementById('cpct').textContent)); const cp = await pg.evaluate(() => document.getElementById('cpct').textContent); must(/^\d+%$/.test(cp), `the control point draws a percentage for the layout QA: '${cp}'`); }   // T6 review r1: the wait alone decides nothing
       await pg.click('#btnPlayers');   // folded by default; the column check needs the roster on screen
+      await pg.evaluate(() => { window.brxUtility.settings.live = true; });   // in play, so three taps only count
       for (let i = 0; i < 3; i++) await pg.click('#info');
       const main = await utilQa(pg);
+      await pg.evaluate(() => { window.brxUtility.settings.live = false; });
       await pg.evaluate(() => window.brxUtilityGate.open()); await until(pg, () => !document.getElementById('cfg').hidden); await settled(pg);
       must(await pg.evaluate(() => !document.getElementById('cfg').hidden), 'the settings drawer opened');   // T6 review r1: else the drawer QA re-reads the main screen
       const drawer = await utilQa(pg);
@@ -4768,6 +4875,62 @@ for (const kind of ['respawn', 'powerup', 'control']) {
 
 // Round 3 (Tony, 2026-09-24): the roster is optional and folded away by default ("the debug player list taking up half
 // the screen"), the choice sticks per phone, and folded it takes no room at all.
+await step('utility design A: every control on the setup view does something you can see', async () => {
+  const pg = await openUtility({ width: 667, height: 375 }, 'respawn', 1, 1);
+  const see = () => pg.evaluate(() => { const vis = id => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    return { word: document.getElementById('rWord').textContent, thr: window.brxUtility.settings.threshold, sel: document.querySelector('#range [data-tx].sel')?.dataset.tx,
+      players: vis('playersPanel'), edge: vis('thrNum'), addr: vis('mcUrlMain'), range: vis('range'), next: document.getElementById('setupNext').textContent,
+      chg: document.getElementById('btnMcChange').textContent.trim(), linked: document.getElementById('mcjoin').classList.contains('linked'), cfg: !document.getElementById('cfg').hidden }; });
+  const act = async fn => { await fn(); await settled(pg); return see(); };
+  const start = await see();
+  const tight = await act(() => pg.click('#rMinus')), back = await act(() => pg.click('#rPlus'));
+  const low = await act(() => pg.click('#range [data-tx="low"]'));
+  const det = await act(() => pg.click('#btnPlayers')), undet = await act(() => pg.click('#btnPlayers'));
+  const chg = await act(() => pg.click('#btnMcChange')), hide = await act(() => pg.click('#btnMcChange'));
+  await pg.evaluate(() => Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => { throw new Error('denied'); } } }));
+  await pg.click('#btnMcChange');
+  const cam = await act(() => pg.click('#btnQrMain'));
+  await pg.fill('#mcUrlMain', 'not an address'); const bad = await act(() => pg.click('#btnMcMain'));
+  await pg.evaluate(() => window.brxUtility.transport.close()); await until(pg, () => !document.getElementById('mcjoin').classList.contains('linked'));
+  const off = await see();
+  const form = off.addr ? off : await act(() => pg.click('#btnEnterAddr'));
+  const shut = await act(() => pg.click('#btnEnterAddr')), again = await act(() => pg.click('#btnEnterAddr'));
+  const sent = await act(async () => { await pg.fill('#mcUrlMain', 'ws://mc.example:8766/ws'); await pg.click('#btnMcMain'); });
+  const saved = await pg.evaluate(() => window.brxUtility.settings.mc);
+  const panel = await act(() => pg.click('#info'));
+  await pg.close();
+  must(start.word === 'NORMAL' && tight.word === 'TIGHT' && tight.thr === -64 && back.word === 'NORMAL', 'the radius stepper: ' + JSON.stringify({ start, tight, back }));
+  must(low.sel === 'low', 'the strength chip: ' + JSON.stringify(low));
+  must(det.players && det.edge && !undet.players && !undet.edge, 'DETAILS opens and shuts: ' + JSON.stringify({ det, undet }));
+  must(chg.addr && !chg.range && chg.chg === 'HIDE' && !hide.addr && hide.range, 'CHANGE opens and shuts the address: ' + JSON.stringify({ chg, hide }));
+  must(/camera did not open/.test(cam.next) && cam.addr, 'a refused camera says so: ' + JSON.stringify(cam));
+  must(/not a Mission Control address/.test(bad.next), 'a bad address says so: ' + JSON.stringify(bad));
+  must(!off.linked && form.addr && /mc\.example/.test(saved) && !/not a Mission/.test(sent.next), 'ENTER ADDRESS then CONNECT dials it: ' + JSON.stringify([off.linked, form.addr, saved, sent.next]));
+  must(!shut.addr && shut.range && again.addr, 'BACK shuts the address form with no link: ' + JSON.stringify([shut.addr, shut.range, again.addr]));
+  // in play with no link, the form must not take away the hold that unlocks the link
+  const live = await openUtility({ width: 812, height: 375 }, 'respawn', 1, 1);
+  await live.evaluate(() => { window.brxUtility.startAdvert(); window.brxUtility.transport.close(); });
+  await until(live, () => !document.getElementById('mcjoin').classList.contains('linked'));
+  await live.click('#btnEnterAddr'); await settled(live);
+  const hold = await live.evaluate(() => document.getElementById('rangeHold').getBoundingClientRect().height > 0);
+  await live.close();
+  must(hold, 'the range hold stays on screen with the address form open in play');
+  must(panel.cfg, 'ⓘ opens the settings: ' + JSON.stringify(panel));
+});
+// A phone keeps its settings across app updates: an old record, and one with values no build can read.
+await step('utility design A: old and unreadable saved settings still give a readable setup view', async () => {
+  const bad = [];
+  for (const [name, saved] of [['empty', ''], ['old', JSON.stringify({ kind: 'respawn', team: 1 })], ['stale', JSON.stringify({ kind: 'extraction', team: 3, id: 7, tx: 'turbo', threshold: 'abc', dwell: null })], ['corrupt', '{not json']]) {
+    const pg = await b.newPage({ viewport: { width: 812, height: 375 } });
+    const errors = []; pg.on('pageerror', e => errors.push(e.message));
+    await pg.addInitScript(saved => { localStorage.setItem('brx.utility', saved); localStorage.setItem('brx.utility.players', 'yes please'); }, saved);
+    await pg.goto(`http://127.0.0.1:${PORT}/utility.html?stage`); await until(pg, () => !!window.brxUtility && document.getElementById('mcjoin').classList.contains('linked'), null, 8000); await settled(pg);
+    const r = await pg.evaluate(() => ({ text: ['setupTitle', 'setupSub', 'setupNext', 'rWord'].map(id => document.getElementById(id).textContent), thr: document.getElementById('thrNum').value }));
+    if (errors.length || r.text.some(t => !t || /undefined|NaN|null/.test(t)) || /NaN/.test(r.thr)) bad.push(`${name}: ${JSON.stringify({ ...r, errors })}`);
+    await pg.close();
+  }
+  must(!bad.length, bad.join(' ; '));
+});
 await step('utility roster: folded by default, SHOW/HIDE PLAYERS toggles it, and the choice survives a reload', async () => {
   const pg = await openUtility({ width: 393, height: 851 }, 'respawn', 1, 1);
   const read = () => pg.evaluate(() => { const p = document.getElementById('playersPanel'), b = document.getElementById('btnPlayers'); const r = p.getBoundingClientRect();
@@ -4781,11 +4944,13 @@ await step('utility roster: folded by default, SHOW/HIDE PLAYERS toggles it, and
   await pg.reload(); await pg.waitForFunction(() => !!window.brxUtility, null, { timeout: 8000 }); await settled(pg);
   const d = await read();
   await pg.close();
-  must(a.hidden && a.h === 0 && a.rows === 0 && a.btn === 'SHOW PLAYERS' && a.expanded === 'false', 'folded by default, taking no room: ' + JSON.stringify(a));
-  must(!b2.hidden && b2.rows >= 1 && b2.btn === 'HIDE PLAYERS' && b2.expanded === 'true' && b2.stored === '1', 'SHOW PLAYERS unfolds it: ' + JSON.stringify(b2));
+  must(a.hidden && a.h === 0 && a.rows === 0 && a.btn === 'DETAILS' && a.expanded === 'false', 'folded by default, taking no room: ' + JSON.stringify(a));
+  must(!b2.hidden && b2.rows >= 1 && b2.btn === 'HIDE DETAILS' && b2.expanded === 'true' && b2.stored === '1', 'DETAILS unfolds it: ' + JSON.stringify(b2));
   must(!c.hidden && c.rows >= 1, 'and it stays open across a reload: ' + JSON.stringify(c));
   must(d.hidden && d.stored === '0', 'HIDE PLAYERS folds it, and that sticks too: ' + JSON.stringify(d));
 });
+/** Design A: the typed edge is behind DETAILS. */
+const showEdge = pg => pg.evaluate(() => { if (document.documentElement.dataset.details !== '1') document.getElementById('btnPlayers').click(); });
 // Round 3 (Tony, 2026-09-24): the arming line is quiet when all is well and loud only when players may ignore the station.
 await step('utility arming line: waiting, then SET BY HAND when started without MC arming, a quiet MC OFFLINE after a drop, quiet once armed', async () => {
   const pg = await openUtility({ width: 393, height: 851 }, 'respawn', 1, 1);
@@ -4793,6 +4958,7 @@ await step('utility arming line: waiting, then SET BY HAND when started without 
   const wait = await read();
   await pg.evaluate(() => window.brxUtility.startAdvert()); await until(pg, () => /SET BY HAND/.test(document.getElementById('armed').textContent));
   const hand = await read();
+  const next = await pg.evaluate(() => { const e = document.getElementById('setupNext'); return { text: e.textContent, shown: e.getBoundingClientRect().height > 0 }; });
   await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'respawn', team: 1, id: 1, game: 38, valid_ids: [1] })); await until(pg, () => document.getElementById('armed').textContent === 'MC ✓ GAME 38');
   const armed = await read();
   await pg.close();
@@ -4801,7 +4967,7 @@ await step('utility arming line: waiting, then SET BY HAND when started without 
   const alone = await pg2.evaluate(() => { const e = document.getElementById('armed'); return { text: e.textContent, cls: e.className, shown: e.getBoundingClientRect().height > 0 }; });
   await pg2.close();
   must(wait.text === 'WAITING FOR MC TO ARM IT' && !/warn/.test(wait.cls), 'linked, not started: ' + JSON.stringify(wait));
-  must(hand.text === 'SET BY HAND · PLAYERS MAY IGNORE IT' && /warn/.test(hand.cls) && hand.shown, 'linked and on the air without arming: the warning: ' + JSON.stringify(hand));
+  must(hand.text === 'SET BY HAND · PLAYERS MAY IGNORE IT' && /warn/.test(hand.cls) && next.shown && /Players may ignore it/.test(next.text), 'linked and on the air without arming: the warning: ' + JSON.stringify(hand));
   // (the stage always links first, so a never-linked phone cannot be staged; a DROPPED link reads as a quiet note, not a warning)
   must(alone.text === 'MC OFFLINE' && !/warn/.test(alone.cls), 'after MC drops, a quiet note, never the SET BY HAND warning: ' + JSON.stringify(alone));
   must(armed.text === 'MC ✓ GAME 38' && !/warn/.test(armed.cls), 'armed: quiet: ' + JSON.stringify(armed));
@@ -4815,17 +4981,17 @@ await step('utility range: typing 70 stores -70 dBm, a number out of range is re
     disabled: document.getElementById('thrNum').disabled, txDisabled: [...document.querySelectorAll('#range [data-tx]')].every(b => b.disabled),
     visible: document.getElementById('range').getBoundingClientRect().height > 0, lock: document.getElementById('rangeLock').textContent, hint: document.getElementById('rhint').textContent }));
   const a = await read();
-  await pg.fill('#thrNum', ''); await pg.type('#thrNum', '70'); await pg.press('#thrNum', 'Enter'); await settled(pg);
+  await showEdge(pg); await pg.fill('#thrNum', ''); await pg.type('#thrNum', '70'); await pg.press('#thrNum', 'Enter'); await settled(pg);
   const b2 = await read();
-  await pg.fill('#thrNum', ''); await pg.type('#thrNum', '-62'); await pg.press('#thrNum', 'Enter'); await settled(pg);
+  await showEdge(pg); await pg.fill('#thrNum', ''); await pg.type('#thrNum', '-62'); await pg.press('#thrNum', 'Enter'); await settled(pg);
   const m = await read();
-  await pg.fill('#thrNum', ''); await pg.type('#thrNum', '12'); await pg.press('#thrNum', 'Enter'); await settled(pg);
+  await showEdge(pg); await pg.fill('#thrNum', ''); await pg.type('#thrNum', '12'); await pg.press('#thrNum', 'Enter'); await settled(pg);
   const bad = await read();
   await pg.evaluate(() => document.getElementById('thrNum').blur()); await settled(pg);
   const badBlur = await read();
-  await pg.fill('#thrNum', ''); await pg.type('#thrNum', '66'); await pg.press('#thrNum', 'Enter'); await settled(pg);
+  await showEdge(pg); await pg.fill('#thrNum', ''); await pg.type('#thrNum', '66'); await pg.press('#thrNum', 'Enter'); await settled(pg);
   const fixed = await read();
-  await pg.click('#range [data-tx="low"]'); await settled(pg);
+  await pg.click('#btnPlayers'); await pg.click('#range [data-tx="low"]'); await settled(pg);   // HIDE DETAILS brings the strength back
   const tx = await pg.evaluate(() => ({ tx: window.brxUtility.settings.tx, sel: document.querySelector('#range [data-tx="low"]').classList.contains('sel') }));
   await pg.evaluate(() => window.brxUtility.startAdvert()); await until(pg, () => document.getElementById('thrNum').disabled); await settled(pg);
   const live = await read();
@@ -4856,7 +5022,7 @@ const rangeScreen = pg => pg.evaluate(() => { const $ = id => document.getElemen
     thrSrc: $('thrSrc').textContent, txSrc: $('txSrc').textContent, fill: parseFloat($('rangeHoldFill').style.width) || 0, tx: window.brxUtility.settings.tx, thr: window.brxUtility.settings.threshold }; });
 await step('utility range hold (F365): a tap, a short press or a slide off does nothing; 1.5 s opens it; DONE and 10 s idle lock it', async () => {
   const pg = await openUtility({ width: 393, height: 851 }, 'respawn', 1, 1);
-  await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'respawn', team: 1, id: 1, threshold: -74, threshold_age_ms: 5000, game: 38, valid_ids: [1] })); await until(pg, () => document.getElementById('thrSrc').textContent === 'MC'); await settled(pg);
+  await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'respawn', team: 1, id: 1, threshold: -74, threshold_age_ms: 5000, game: 38, valid_ids: [1] })); await until(pg, () => document.getElementById('thrSrc').textContent === 'MC'); await pg.evaluate(() => window.brxUtilityGate.open()); await settled(pg);
   const armed = await rangeScreen(pg);
   await pg.locator('#rangeHold').click(); await pg.waitForTimeout(1800);   // fixed on purpose: a tap must open nothing in 1.8 s
   const tapped = await rangeScreen(pg);
@@ -4866,7 +5032,7 @@ await step('utility range hold (F365): a tap, a short press or a slide off does 
   await pg.locator('#range [data-tx="low"]').click({ force: true }); await pg.waitForTimeout(200);   // fixed on purpose: a locked chip must do nothing within it
   const chipLocked = await rangeScreen(pg);
   await rangeHold(pg, 1800); const open = await rangeScreen(pg);
-  await pg.fill('#thrNum', ''); await pg.type('#thrNum', '66'); await pg.press('#thrNum', 'Enter'); await settled(pg);
+  await showEdge(pg); await pg.fill('#thrNum', ''); await pg.type('#thrNum', '66'); await pg.press('#thrNum', 'Enter'); await settled(pg);
   const edited = await rangeScreen(pg);
   const adv = await pg.evaluate(() => ({ thr: (b => (b > 127 ? b - 256 : b))(parseInt(window.brxUtility.stationUuid().replace(/-/g, '').slice(28, 30), 16)) }));
   await pg.waitForFunction(() => document.getElementById('thrSrc').textContent === 'SET HERE', null, { timeout: 8000 }).catch(() => {});
@@ -4893,12 +5059,12 @@ await step('utility range hold (F365): a tap, a short press or a slide off does 
 });
 await step('utility range hold (F365): under an MC lock the cue changes, the 1.5 s hold does NOT open it, the 5 s hold does', async () => {
   const pg = await openUtility({ width: 393, height: 851 }, 'respawn', 1, 1);
-  await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'respawn', team: 1, id: 1, threshold: -74, game: 38, valid_ids: [1], lock_s: 3000 })); await until(pg, () => document.getElementById('rangeHold').classList.contains('a58')); await settled(pg);
+  await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'respawn', team: 1, id: 1, threshold: -74, game: 38, valid_ids: [1], lock_s: 3000 })); await until(pg, () => document.getElementById('rangeHold').classList.contains('a58')); await pg.evaluate(() => window.brxUtilityGate.open()); await settled(pg);
   const cue = await rangeScreen(pg);
   await rangeHold(pg, 1900); const normal = await rangeScreen(pg);
   await rangeHold(pg, 2600, { release: false }); const mid = await rangeScreen(pg); await pg.mouse.up(); await settled(pg);
   await rangeHold(pg, 5400); const over = await rangeScreen(pg);
-  await pg.fill('#thrNum', ''); await pg.type('#thrNum', '60'); await pg.press('#thrNum', 'Enter'); await settled(pg);
+  await showEdge(pg); await pg.fill('#thrNum', ''); await pg.type('#thrNum', '60'); await pg.press('#thrNum', 'Enter'); await settled(pg);
   const last = await pg.evaluate(() => window.brxUtility.statusBody().range_edits.at(-1));
   await pg.close();
   must(cue.hold && cue.a58 && cue.holdText === 'LOCKED BY MC · HOLD 5 S TO OVERRIDE' && /LOCKED BY MC/.test(cue.lock), 'the locked cue: ' + JSON.stringify(cue));
@@ -4922,12 +5088,14 @@ const ugLive = pg => pg.evaluate(() => window.brxUtility.startAdvert());
 const ugPu = async (pg, avail, item = UG_ITEM) => { await pg.evaluate(i => window.brxUtility.mcMessage('station_config', { kind: 'powerup', team: 255, id: 4, game: 38, item: i }), item); await ugW(200);
   if (avail) { await pg.evaluate(() => window.brxUtility.mcMessage('station_update', { id: 4, available: true, next_spawn_in_ms: 120000 })); await ugW(200); } };
 // [name, [kind, team, id], armed through the wire first?, drive]
+/** A94: an armed station keeps RANGE, SHOW PLAYERS and the MC box behind the (i): seven taps in play. */
+const ugDrawer = async pg => { await pg.evaluate(() => window.brxUtilityGate.open()); };
 const UG_STATES = [
   ['respawn-idle', ['respawn', 1, 1], false, async () => {}],
   ['respawn-offline', ['respawn', 1, 1], false, async pg => { await pg.evaluate(() => window.brxUtility.transport.close()); }],
   ['respawn-linked-change', ['respawn', 1, 1], false, async pg => { await pg.click('#btnMcChange'); }],
-  ['respawn-players-shown', ['respawn', 1, 1], true, async pg => { await pg.click('#btnPlayers'); }],
-  ['respawn-radius-invalid', ['respawn', 1, 1], false, async pg => { await pg.fill('#thrNum', ''); await pg.type('#thrNum', '12'); await pg.press('#thrNum', 'Enter'); }],
+  ['respawn-players-shown', ['respawn', 1, 1], true, async pg => { await ugDrawer(pg); await pg.click('#btnPlayers'); }],
+  ['respawn-radius-invalid', ['respawn', 1, 1], false, async pg => { await showEdge(pg); await pg.fill('#thrNum', ''); await pg.type('#thrNum', '12'); await pg.press('#thrNum', 'Enter'); }],
   ['respawn-hand-set-warning', ['respawn', 1, 1], false, async pg => { await ugLive(pg); }],
   ['respawn-armed', ['respawn', 1, 1], true, async () => {}],
   ['respawn-any-team', ['respawn', 255, 2], true, async () => {}],
@@ -4951,22 +5119,80 @@ const UG_STATES = [
   ['control-ended-capturing', ['control', 255, 1], true, async pg => { await ugFakes(pg, { 7: null, 19: null, 23: null, 31: null }); await ugCtl(pg, { capturing: 1, progress: 60 }); await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'control', team: 255, id: 1, threshold: -74, game: 38, valid_ids: [1, 2, 4], ends_in_ms: 0 })); await pg.waitForFunction(() => document.getElementById('cpct').textContent === 'MATCH OVER' && document.getElementById('team').textContent === 'NEUTRAL'); }],
   ['control-ended-neutral', ['control', 255, 1], true, async pg => { await ugFakes(pg, { 7: null, 19: null, 23: null, 31: null }); await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'control', team: 255, id: 1, threshold: -74, game: 38, valid_ids: [1, 2, 4], ends_in_ms: 0 })); await pg.waitForFunction(() => document.getElementById('cpct').textContent === 'MATCH OVER' && document.getElementById('team').textContent === 'NEUTRAL'); }],
   ['control-captured-flash', ['control', 255, 1], true, async pg => { await ugFakes(pg, { 7: -55, 19: null, 23: -55, 31: null }); await ugCtl(pg, { capturing: 1, progress: 97 }); await pg.waitForFunction(() => !document.getElementById('cflash').hidden, null, { timeout: 8000 }); await ugW(450); }],
-  ['control-players-warnings', ['control', 255, 1], true, async pg => { await pg.evaluate(() => { const f = window.brxUtilityFake[1]; f.alive = true; f.rssi = () => -55; const u = window.brxUtility; window.__ugTwin = setInterval(() => u.presence.observe([u.encodeUuid({ role: 'station', id: 1, kind: 'control', team: 1, state: 1, value: 0, seq: 0, game: u.settings.game, threshold: -74 })], -60, Date.now()), 250); }); await ugFakes(pg, { 7: null, 23: null, 31: null }); await pg.click('#btnPlayers'); }],
+  ['control-players-warnings', ['control', 255, 1], true, async pg => { await ugDrawer(pg); await pg.evaluate(() => { const f = window.brxUtilityFake[1]; f.alive = true; f.rssi = () => -55; const u = window.brxUtility; window.__ugTwin = setInterval(() => u.presence.observe([u.encodeUuid({ role: 'station', id: 1, kind: 'control', team: 1, state: 1, value: 0, seq: 0, game: u.settings.game, threshold: -74 })], -60, Date.now()), 250); }); await ugFakes(pg, { 7: null, 23: null, 31: null }); await pg.click('#btnPlayers'); }],
   ['drawer', ['respawn', 1, 1], false, async pg => { await pg.evaluate(() => window.brxUtilityGate.open()); }],
   // F365 / A67: the on-station range edit. Locked showing MC or SET HERE, the hold in progress, editing, waiting to sync,
   // and the stronger hold under an MC tamper lock.
-  ['range-locked-mc', ['respawn', 1, 1], true, async () => {}],
-  ['range-locked-set-here', ['respawn', 1, 1], true, async pg => { await pg.evaluate(() => window.brxUtility.stationEdit('threshold', -66)); await pg.waitForFunction(() => !window.brxUtility.range.pending('threshold'), null, { timeout: 8000 }); }],
-  ['range-hold', ['respawn', 1, 1], true, async pg => { await rangeHold(pg, 600, { release: false }); }],
-  ['range-editing', ['respawn', 1, 1], true, async pg => { await rangeHold(pg, 1800); }],
-  ['range-will-sync', ['respawn', 1, 1], true, async pg => { await pg.evaluate(() => { window.brxUtility.transport.close(); window.brxUtility.stationEdit('threshold', -62); window.brxUtility.stationEdit('tx_power', 'low'); }); }],
-  ['range-locked-by-mc', ['respawn', 1, 1], true, async pg => { await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'respawn', team: 1, id: 1, threshold: -74, game: 38, valid_ids: [1, 2, 4], lock_s: 3000 })); await ugW(200); }],
-  ['range-override-hold', ['respawn', 1, 1], true, async pg => { await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'respawn', team: 1, id: 1, threshold: -74, game: 38, valid_ids: [1, 2, 4], lock_s: 3000 })); await ugW(200); await rangeHold(pg, 2500, { release: false }); }],
+  ['range-locked-mc', ['respawn', 1, 1], true, async pg => { await ugDrawer(pg); }],
+  ['range-locked-set-here', ['respawn', 1, 1], true, async pg => { await ugDrawer(pg); await pg.evaluate(() => window.brxUtility.stationEdit('threshold', -66)); await pg.waitForFunction(() => !window.brxUtility.range.pending('threshold'), null, { timeout: 8000 }); }],
+  ['range-hold', ['respawn', 1, 1], true, async pg => { await ugDrawer(pg); await rangeHold(pg, 600, { release: false }); }],
+  ['range-editing', ['respawn', 1, 1], true, async pg => { await ugDrawer(pg); await rangeHold(pg, 1800); }],
+  ['range-will-sync', ['respawn', 1, 1], true, async pg => { await ugDrawer(pg); await pg.evaluate(() => { window.brxUtility.transport.close(); window.brxUtility.stationEdit('threshold', -62); window.brxUtility.stationEdit('tx_power', 'low'); }); }],
+  ['range-locked-by-mc', ['respawn', 1, 1], true, async pg => { await ugDrawer(pg); await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'respawn', team: 1, id: 1, threshold: -74, game: 38, valid_ids: [1, 2, 4], lock_s: 3000 })); await ugW(200); }],
+  ['range-override-hold', ['respawn', 1, 1], true, async pg => { await ugDrawer(pg); await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'respawn', team: 1, id: 1, threshold: -74, game: 38, valid_ids: [1, 2, 4], lock_s: 3000 })); await ugW(200); await rangeHold(pg, 2500, { release: false }); }],
 ];
+// A94 (Tony 2026-12-27): once MC has armed the phone, the whole screen is the item: the hill's letter, the state and the
+// progress, on every size, with the settings behind the (i).
+for (const view of [{ name: 'pixel5-851x393', width: 851, height: 393 }, { name: 'landscape-667x375', width: 667, height: 375 }, { name: 'portrait-393x851', width: 393, height: 851 }]) {
+  await step(`utility game view: ${view.name}: the letter and state fill the screen, settings move behind the (i)`, async () => {
+    const pg = await openUtility(view, 'control', 255, 1);
+    await pg.evaluate(() => window.brxUtility.mcMessage('station_config', { kind: 'control', team: 255, id: 1, threshold: -74, game: 38, valid_ids: [1, 2, 4], mode: 'domination', letter: 'B' }));
+    await until(pg, () => !document.getElementById('game').hidden && !document.getElementById('gletter').hidden);
+    await settled(pg);
+    const read = () => pg.evaluate(() => {
+      const el = id => document.getElementById(id), box = id => el(id).getBoundingClientRect(), size = e => parseFloat(getComputedStyle(e).fontSize);
+      const vis = id => { const r = box(id); return r.width > 0 && r.height > 0; };
+      return { title: el('gtitle').textContent, letter: el('gletter').textContent, state: el('gstate').textContent, size: size(el('gletter')), stateSize: size(el('gstate')),
+        game: box('game'), gl: box('gletter'), gs: box('gstate'), health: box('ghealth'), info: box('info'), healthText: el('ghealth').textContent,
+        setup: ['range', 'btnPlayers', 'mcjoin', 'exitHud'].filter(vis), docH: document.documentElement.scrollHeight, vw: innerWidth, vh: innerHeight };
+    });
+    const r = await read();
+    await pg.screenshot({ path: `${OUT}/util-game-${view.name}.png` });
+    must(r.title === 'DOMINATION' && r.letter === 'B' && r.state === 'WAITING', `the view must name the game, the hill and the state: ${JSON.stringify(r)}`);
+    must(r.size >= 180 && r.size > r.stateSize * 1.8 && r.stateSize >= 56, `the letter and state must be readable across a field: ${r.size}px, ${r.stateSize}px`);
+    if (r.vh > r.vw) must(r.size >= r.vw, `upright, the letter must use the width: ${r.size}px on ${r.vw}px`);
+    must(r.game.width >= r.vw && r.game.height >= r.vh, `the game view must fill the screen: ${JSON.stringify(r.game)}`);
+    must(r.setup.length === 0, 'setup controls stay on the game view: ' + r.setup.join());
+    must(r.gs.left >= 0 && r.gs.right <= r.vw && r.gl.left >= 0 && r.gs.bottom <= r.health.top + 1, `text leaves the screen or covers the health line: ${JSON.stringify(r)}`);
+    must(r.info.right <= r.vw && r.info.top >= 0 && r.docH <= r.vh, `the (i) is off screen or the page scrolls: ${JSON.stringify(r)}`);
+    must(r.healthText.startsWith('MC LINKED') && r.healthText.includes('STATION 1'), 'health line: ' + r.healthText);
+    for (let i = 0; i < 7; i++) await pg.evaluate(() => document.getElementById('info').click());
+    const drawer = await pg.evaluate(() => !document.getElementById('cfg').hidden && ['range', 'btnPlayers', 'mcjoin'].every(id => document.getElementById('cfg').contains(document.getElementById(id)) && document.getElementById(id).getBoundingClientRect().height > 0));
+    must(drawer, 'the RANGE, SHOW PLAYERS and Mission Control panels must be in the drawer');
+    await pg.close();
+  });
+  // A94 pickup heroes: a weapon's own art cut to its shape, or the overshield or ammo shape, large beside the state.
+  await step(`utility game view: ${view.name}: each pickup shows its picture, large, in every state`, async () => {
+    const items = [UG_ITEM, { kind: 'overshield', amount: 75, spawn_every_s: 90, first_at_s: 45, name: 'OVERSHIELD', color: '#b8ff3a' }, { kind: 'ammo', refill: 'spawn', spawn_every_s: 90, first_at_s: 45, name: 'AMMO', color: '#dfe8f2' }];
+    const read = pg => pg.evaluate(async () => {
+      const box = sel => document.querySelector(sel).getBoundingClientRect(), css = document.querySelector('#gart .gshape'), mask = getComputedStyle(css).maskImage;
+      const url = /url\("(.*)"\)/.exec(mask)?.[1] || '', loaded = url.startsWith('data:') || (await fetch(url)).ok;
+      return { art: document.getElementById('game').dataset.art, astate: document.getElementById('game').dataset.astate, state: document.getElementById('gstate').textContent,
+        pic: box('#gart .gbox'), shape: box('#gart .gshape'), text: box('#gstate'), health: box('#ghealth'), loaded, vw: innerWidth, vh: innerHeight };
+    });
+    for (const item of items) {
+      const pg = await openUtility(view, 'powerup', 255, 4);
+      for (const [want, drive] of [['taken', async () => { await ugPu(pg, false, item); }], ['available', async () => { await ugPu(pg, true, item); }]]) {
+        await drive();
+        await pg.waitForFunction(w => document.getElementById('game').dataset.astate === w, want);
+        await settled(pg);
+        const r = await read(pg), p = r.pic, t = r.text;
+        await pg.screenshot({ path: `${OUT}/util-game-${item.kind}-${want}-${view.name}.png` });
+        // a weapon's art keeps its own shape: cut to its box, never squashed into a square
+        if (item.kind === 'weapon') must(Math.abs(r.shape.width / r.shape.height - 640 / 350) < .05, `weapon art distorted: ${JSON.stringify(r.shape)}`);
+        must(r.art === item.kind && r.loaded, `${item.kind}: no picture: ${JSON.stringify(r)}`);
+        must(Math.max(p.width / r.vw, p.height / r.vh) >= .35, `${item.kind}: the picture is too small to read across a field: ${JSON.stringify(p)}`);
+        must(p.left >= 0 && p.right <= r.vw && p.top >= 0 && p.bottom <= r.health.top && (p.right <= t.left || p.bottom <= t.top), `${item.kind}: the picture covers the words or leaves the screen: ${JSON.stringify(r)}`);
+      }
+      await pg.close();
+    }
+  });
+}
 const ugRead = pg => pg.evaluate(() => {
   const vis = e => { const c = getComputedStyle(e); const r = e.getBoundingClientRect(); return c.display !== 'none' && c.visibility !== 'hidden' && parseFloat(c.opacity) > 0.05 && r.width > 0 && r.height > 0 && !e.closest('[hidden]'); };
   const nm = e => e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + String(e.className).trim().replace(/\s+/g, '.');
   const cfg = document.getElementById('cfg'), cfgOpen = !cfg.hidden;
+  const game = !cfgOpen && document.documentElement.dataset.view === 'game';   // A94: an armed station shows the game view
   const all = [...(cfgOpen ? cfg : document.body).querySelectorAll('*')].filter(e => vis(e) && (cfgOpen || !cfg.contains(e)) && !e.closest('.aura'));
   const texts = all.filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()));
   const out = { tilt: [], touch: [], clip: [], overlap: [], cols: [], land: [], taps: [], legible: [], honest: [] };
@@ -4986,8 +5212,10 @@ const ugRead = pg => pg.evaluate(() => {
     if (e.scrollWidth > e.clientWidth + 1 && c.overflow !== 'visible') out.clip.push(`${nm(e)} cut: ${e.scrollWidth} > ${e.clientWidth}`);
     if (c.overflowY === 'visible' && c.display !== 'inline' && e.scrollHeight > r.height + 2 + 0.3 * parseFloat(c.fontSize)) out.clip.push(`${nm(e)} squeezed: ${e.scrollHeight}px of text in ${Math.round(r.height)}px`);
   }
+  // a row scrolled out of its list (DETAILS) is not on screen, so it covers nothing
+  const scrolledOff = e => { const list = e.closest('#playersPanel'); if (!list) return false; const r = e.getBoundingClientRect(), L = list.getBoundingClientRect(); return r.bottom > L.bottom + 1 || r.top < L.top - 1; };
   for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
-    const a = texts[i], b = texts[j]; if (a.contains(b) || b.contains(a)) continue;
+    const a = texts[i], b = texts[j]; if (a.contains(b) || b.contains(a) || scrolledOff(a) || scrolledOff(b)) continue;
     const A = a.getBoundingClientRect(), B = b.getBoundingClientRect();
     if (Math.min(A.right, B.right) - Math.max(A.left, B.left) > 2 && Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top) > 2) out.overlap.push(`${nm(a)} "${a.textContent.trim().slice(0, 14)}" x ${nm(b)} "${b.textContent.trim().slice(0, 14)}"`);
   }
@@ -4995,31 +5223,49 @@ const ugRead = pg => pg.evaluate(() => {
   for (let c = 0; c < 5 && rows.length > 1; c++) { const L = rows.map(r => r.children[c].getBoundingClientRect().left); if (Math.max(...L) - Math.min(...L) > 2) out.cols.push(`column ${c + 1}`); }
   // H5: the page never scrolls sideways (a glow, a burst or a hit target used to widen it)
   if (document.documentElement.scrollWidth > innerWidth) out.clip.push(`the page is ${document.documentElement.scrollWidth}px wide on a ${innerWidth}px screen`);
-  if (!cfgOpen) {
+  if (!cfgOpen && !game && getComputedStyle(document.querySelector('.core')).display !== 'none') {
     // the ring sits inside the hero's border, and every line of the big word sits inside the ring's text box
     const hero = document.querySelector('.hero').getBoundingClientRect(), ring = document.querySelector('.aura .atrack').getBoundingClientRect();
     if (ring.left < hero.left + 1 || ring.right > hero.right - 1 || ring.top < hero.top + 1 || ring.bottom > hero.bottom - 1) out.touch.push('the ring crosses the hero border');
     const box = document.querySelector('.coretext').getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(document.getElementById('team'));
     for (const r of rg.getClientRects()) if (r.left < box.left - 2 || r.right > box.right + 2 || r.top < box.top - 2 || r.bottom > box.bottom + 2) { out.clip.push(`the big word "${document.getElementById('team').textContent}" runs out of the ring`); break; }
   }
-  if (innerWidth > innerHeight && !cfgOpen) {
+  if (innerWidth > innerHeight && !cfgOpen && !game) {
     const side = document.getElementById('side').getBoundingClientRect(), hero = document.querySelector('.hero').getBoundingClientRect();
     if (hero.right > side.left - 4) out.land.push('the hero runs into the side column');
     if (document.documentElement.scrollHeight > innerHeight) out.land.push(`the page scrolls: ${document.documentElement.scrollHeight} > ${innerHeight}`);
     for (const e of document.querySelector('.hero').querySelectorAll('*')) { if (!vis(e) || e.closest('.aura')) continue; const r = e.getBoundingClientRect(); if (r.bottom > hero.bottom + 1 || r.top < hero.top - 1) { out.land.push(`${nm(e)} spills out of the hero`); break; } }
   }
-  const controls = cfgOpen ? [...cfg.querySelectorAll('button, input')] : ['#btnPlayers', '#btnMcChange', '#thrNum', '#exitHud', '#btnMcMain', '#btnQrMain', '#mcUrlMain', '#rangeHold', '#rangeDone'].map(q => document.querySelector(q)).concat([...document.querySelectorAll('#range [data-tx]')]);
+  const controls = cfgOpen ? [...cfg.querySelectorAll('button, input')] : ['#btnPlayers', '#btnMcChange', '#thrNum', '#rMinus', '#rPlus', '#btnEnterAddr', '#exitHud', '#btnMcMain', '#btnQrMain', '#mcUrlMain', '#rangeHold', '#rangeDone'].map(q => document.querySelector(q)).concat([...document.querySelectorAll('#range [data-tx]')]);
   for (const e of controls) { if (!e || !vis(e)) continue; const r = e.getBoundingClientRect(); if (r.height < 44 - 0.5 || r.width < 44 - 0.5) out.taps.push(`${nm(e)} ${Math.round(r.width)}x${Math.round(r.height)}`); }
   const portrait = innerHeight > innerWidth;
   const px = id => { const e = document.getElementById(id); return e && vis(e) ? parseFloat(getComputedStyle(e).fontSize) : null; };
-  if (!cfgOpen) {
+  if (game) {
+    const st = px('gstate'), lt = px('gletter'), title = px('gtitle');
+    if (st == null || st < 44) out.legible.push(`game state ${st}px`);
+    if (title == null || title < 17) out.legible.push(`game title ${title}px`);
+    if (lt != null && lt < 180) out.legible.push(`hill letter ${lt}px`);
+  } else if (!cfgOpen && !vis(document.querySelector('.core'))) {
+    // design A: the setup view says what the phone is in one title; the ring and its word are for a hand-started hill or powerup
+    const title = px('setupTitle');
+    if (title == null || title < (portrait ? 32 : 28)) out.legible.push(`setup title ${title}px`);
+  } else if (!cfgOpen) {
     const team = px('team'), pct = px('cpct'), kind = px('kind');
     if (team == null || team < (portrait ? 40 : 28)) out.legible.push(`station word ${team}px`);
     if (pct != null && pct < (portrait ? 28 : 20)) out.legible.push(`% line ${pct}px`);
     if (kind == null || kind < 15) out.legible.push(`kind ${kind}px`);
   }
   const u0 = window.brxUtility;
-  if (!cfgOpen && u0.settings.kind === 'control') {
+  if (game && u0.settings.kind === 'control') {
+    const v = u0.point.advert(), p = u0.point, names = { 0: 'RED', 1: 'BLUE', 2: 'YELLOW', 3: 'PURPLE' };
+    const held = (v.state & 1) === 1, ended = u0.hillEnded(), holder = ended ? (held ? v.team : null) : v.team !== 255 && v.value > 0 ? v.team : null;
+    const word = document.getElementById('gstate').textContent, root = document.getElementById('game');
+    const ok = ended ? word === 'MATCH OVER' : p.contested ? word === 'CONTESTED' : holder == null ? /^(NEUTRAL|WAITING)$/.test(word) : word.startsWith(names[holder] + ' ');
+    if (!ok) out.honest.push(`game state "${word}" but the point is ${ended ? 'ended' : p.contested ? 'contested' : holder == null ? 'nobody' : names[holder] + ' ' + v.value + '%'}`);
+    const want = !ended && !p.contested && holder != null ? v.value / 100 : null;
+    if (want != null && Math.abs(parseFloat(root.style.getPropertyValue('--fill')) - want) > 0.011) out.honest.push(`fill ${root.style.getPropertyValue('--fill')} but the point is at ${v.value}%`);
+  }
+  if (!cfgOpen && !game && u0.settings.kind === 'control') {
     const v = u0.point.advert(), p = u0.point, names = { 0: 'RED', 1: 'BLUE', 2: 'YELLOW', 3: 'PURPLE' }, keys = { 0: 'red', 1: 'blue', 2: 'yellow', 3: 'purple' };   // F423: tid 3 paints purple, not green
     const held = (v.state & 1) === 1, ended = u0.hillEnded();   // F670: an ended hill names its owner (or NEUTRAL), as the Stick
     const holder = ended ? (held ? v.team : null) : v.team !== 255 && v.value > 0 ? v.team : null;
@@ -5037,7 +5283,7 @@ const ugRead = pg => pg.evaluate(() => {
   }
   if (!cfgOpen && u0.settings.mcArmed && /MISSION CONTROL/.test((document.getElementById('pstate') || {}).textContent || '')) out.honest.push('an armed powerup says it waits for Mission Control');
   // F365 / A67: the RANGE panel says who set each value and whether it waits to sync; the hold, the lock and editing agree
-  if (!cfgOpen) {
+  if (vis(document.getElementById('range'))) {
     const U = window.brxUtility, R = U.range, $ = id => document.getElementById(id);
     for (const [id, f] of [['thrSrc', 'threshold'], ['txSrc', 'tx_power']]) {
       const want = f === 'tx_power' && !U.support.txPowerControl ? "THIS PHONE CAN'T SET IT" : R.src(f) === 'mc' ? 'MC' : R.src(f) === 'station' ? (R.pending(f) ? 'SET HERE · WILL SYNC' : 'SET HERE') : ((f === 'threshold' ? !U.settings.threshold : U.settings.tx === 'high') ? 'DEFAULT' : '');
@@ -6556,11 +6802,12 @@ for (const view of VIEWS) for (const night of [false, true]) {
 // MC's `station_update`, then a fake player phone (utility.js `seedDemo`) that claims and turns claim_ready.
 const PU_ITEM = { kind: 'weapon', weapon_id: 'rocket_launcher', charges: 2, spawn_every_s: 120, first_at_s: 120, name: 'ROCKETS', color: '#ff7a1a' };
 const puStation = pg => pg.evaluate(() => { const t = id => { const e = document.getElementById(id); return e && !e.hidden && e.getBoundingClientRect().height > 0 ? e.textContent.trim() : null; };
-  const ring = document.getElementById('pring'); return { name: t('team'), kind: t('kind'), state: t('pstate'), next: t('pnext'), taker: t('ptaker'), pup: !!document.getElementById('pup') && !document.getElementById('pup').hidden,
+  const g = document.documentElement.dataset.view === 'game';   // A94: an armed station shows the game view
+  const ring = document.getElementById('pring'); return { name: t(g ? 'gtitle' : 'team'), kind: t(g ? 'gtitle' : 'kind'), state: t(g ? 'gstate' : 'pstate'), next: t(g ? 'gbig' : 'pnext'), sub: t(g ? 'gsub' : 'pstate'), screen: document.body.innerText, pup: !!document.getElementById('pup') && !document.getElementById('pup').hidden,
     ring: ring && !ring.hidden ? parseFloat(ring.style.getPropertyValue('--p')) : null, docH: document.documentElement.scrollHeight, vh: innerHeight,
-    px: (() => { const e = document.getElementById('pstate'); return e ? parseFloat(getComputedStyle(e).fontSize) : 0; })(), advert: window.brxUtility.advertFields() }; });
+    px: (() => { const e = document.getElementById(document.documentElement.dataset.view === 'game' ? 'gstate' : 'pstate'); return e ? parseFloat(getComputedStyle(e).fontSize) : 0; })(), advert: window.brxUtility.advertFields() }; });
 for (const view of UTIL_VIEWS) {
-  await step(`utility A56 powerup station @ ${view.name}: its item, AVAILABLE, the claim ring, then TAKEN BY PLAYER 7 with the countdown`, async () => {
+  await step(`utility A56 powerup station @ ${view.name}: its item, AVAILABLE, the claim ring, then TAKEN with the countdown and no taker`, async () => {
     const pg = await openUtility(view, 'powerup', 255, 4);
     await pg.evaluate(item => { window.brxUtility.mcMessage('station_config', { kind: 'powerup', team: 255, id: 4, game: 0, item }); }, PU_ITEM);
     await until(pg, () => (document.getElementById('pstate') || {}).textContent === 'FIRST DROP AT 2:00');
@@ -6577,8 +6824,8 @@ for (const view of UTIL_VIEWS) {
     must(before.name === 'ROCKETS' && before.pup && before.state === 'FIRST DROP AT 2:00', `before MC's first update: ${JSON.stringify(before)}`);
     must(before.advert.state === 0 && before.advert.value === 0 && before.advert.taker === 0, `the unknown advert pair: ${JSON.stringify(before.advert)}`);
     must(avail.state === 'AVAILABLE' && avail.advert.state === 1, `available: ${JSON.stringify(avail)}`);
-    must(claiming.state === 'HOLD STILL' && claiming.ring > 0, `the ring from the first claiming advert: ${JSON.stringify(claiming)}`);
-    must(taken.state === 'TAKEN' && taken.taker === 'BY PLAYER 7' && /^NEXT 1:5\d$/.test(taken.next || ''), `taken: ${JSON.stringify(taken)}`);
+    must(claiming.state === 'CLAIMING' && claiming.sub === 'HOLD STILL' && claiming.ring > 0, `the ring from the first claiming advert: ${JSON.stringify(claiming)}`);
+    must(taken.state === 'TAKEN' && !/BY PLAYER/i.test(taken.screen) && /^NEXT 1:5\d$/.test(taken.next || ''), `taken: ${JSON.stringify(taken)}`);
     must(taken.advert.state === 0 && taken.advert.taker === 7 && taken.advert.value >= 110, `the advert names the taker: ${JSON.stringify(taken.advert)}`);
     must(taken.px >= 11 && taken.docH <= taken.vh, `fits the landscape screen, labels >= 11 px: ${JSON.stringify(taken)}`);
   });

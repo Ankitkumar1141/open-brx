@@ -1,5 +1,5 @@
 # Use a spare phone as a station
-Last verified: 2026-12-26
+Last verified: 2026-12-27
 
 A spare Android phone can be a part of the field: a hill to capture, a place to respawn, or a powerup to
 pick up. The app calls this **utility mode**. The phone needs no tagger. The players' own phones find it
@@ -39,8 +39,13 @@ Do this before you start the match. Mission Control refuses a change while a mat
 5. Under **WHAT IS THIS PHONE?**, pick **CONTROL**, **RESPAWN** or **POWERUP**. Pick a team for a
    respawn station, or an item for a powerup. A hill needs no team.
 6. Tap **ASSIGN + ARM**. Wait until the card reads **MC-ARMED** and the phone reads **MC ✓ GAME** with a
-   number. If the phone reads **WAITING FOR MC TO ARM IT**, it is not ready: do not take it out yet.
+   number. If the phone still shows **UTILITY PHONE** and tells you what to do next, it is not ready: do
+   not take it out yet.
 7. Carry the phone to its place. Leave the app open.
+
+Before it is armed, the screen says what to do next. On the right, **HOW FAR IT REACHES** sets the
+station's range, and on Android its strength: **−** is tighter and **+** is wider. **DETAILS** shows the exact figures
+and the player phones it hears.
 
 You do this once. The station plays later games too, even if it stays out on the field. In a mode with no
 hill, a hill does nothing and Mission Control shows a warning. You can play on.
@@ -58,21 +63,32 @@ In Domination it waits longer if a player's phone is also out of Wi-Fi: tap **EN
 
 ## What players see
 
-- **Hill:** the station's screen takes the owner's colour and shows the capture as a ring. Players' phones
-  call out the hill. In Domination, their screen shows the three hills as A, B and C.
+Once Mission Control arms the station, its whole screen is for the players. It takes the owner's colour and
+shows the state in large letters. The settings are behind the **ⓘ**. One small line at the bottom shows the
+link to Mission Control, the battery and the station number. A red bar appears only when something needs you.
+A night game dims the screen.
+
+- **Hill:** the screen fills with the colour of the team that holds it, and the colour rises as a team takes
+  it. In Domination a very large letter (A, B or C) names the hill, the same letter the players see.
+  Players' phones also call out the hill.
 - **Respawn:** a downed player reads **HEAD TO YOUR TEAM'S RESPAWN STATION**, then **PULL THE TRIGGER TO
   RESPAWN**.
+- **Respawn station:** the screen reads **READY** and who can use it.
+- **Pickup picture:** a powerup station shows what it holds: the weapon itself, a shield for the overshield, or
+  rounds for ammo. The picture fills while you claim it, and fills back up while the next one is on its way.
 - **Powerup:** the station first reads **FIRST DROP AT** and a time, because the item is not there at the
   start. Then it reads **AVAILABLE** or **TAKEN**, with the time to the next one. A player near
   it reads **HOLD STILL** while the phone takes the item.
 
 ## Turn it back into a player's phone
 
-- **Before it is armed:** hold **STUCK? HOLD TO EXIT ▸ HUD** for about a second.
+- **Before it is armed:** hold **HOLD: BACK TO HUD** for about a second, or tap the **ⓘ** once
+  and tap **BACK TO HUD**.
 - **After it is armed**, that button is hidden so that nobody takes a station off the field by mistake.
   Use one of these:
   - In Mission Control, tap **RELEASE ▸ HUD** on its card, then tap it again. The phone must be on Wi-Fi.
-  - On the phone, tap the **ⓘ** seven times, then tap **BACK TO HUD**.
+  - On the phone, tap the **ⓘ** seven times, then tap **BACK TO HUD**. After the match is over, one tap
+    opens it.
 
 **CLEAR** on the card only removes the role. The phone stays in utility mode.
 

@@ -455,6 +455,10 @@ class StationRegistry:
                     frozen[r["id"]] = r["letter"]   # round 3: a hill added in play keeps the letter it was first given
         return rows
 
+    def hill_letter(self, sid: int) -> str | None:
+        """A94: the letter control point `sid` carries in `station_ids` (Domination only), or None."""
+        return next((r.get("letter") for r in self.station_ids() if r["id"] == sid), None)
+
     def _active_item(self, a: dict | None) -> StationItem | None:
         """The item a station assignment carries INTO THIS RUN: only with the flag on, only on a powerup station.
         Anything else (the flag off, a restored item on another kind) is inert, never sent and never compiled."""
@@ -1186,7 +1190,14 @@ class StationRegistry:
             body["tx_power_age_ms"] = _age("tx_power")
         if item := self._active_item(a):
             body["item"] = item                    # A56: an older Stick ignores it
+        if self.roster.config.get("night"):
+            body["night"] = True                   # A94: the station's game view dims
         if a["kind"] == "control":
+            # A94: the game's name and, in Domination, this hill's letter, from the same rows the players' bundle carries
+            if (mode := self.roster.config.get("mode")) in OBJECTIVE_MODES:
+                body["mode"] = mode
+            if letter := self.hill_letter(a["id"]):
+                body["letter"] = letter
             # F559: the game's hill tuning, when it names any; an absent key keeps the station's own value
             hill = self.roster.config.get("hill") or {}
             if (cs := _hill_value(hill.get("capture_s"), HILL_CAPTURE_S_MIN, HILL_CAPTURE_S_MAX)) is not None:
@@ -1229,7 +1240,8 @@ class StationRegistry:
                 st["arm_pending"] = True
             return False
         st["arm_pending"] = False
-        st["armed"] = {"game": body["game"], "at": self.now_ms(), "kind": a["kind"], "team": a["team"], "id": a["id"]}
+        st["armed"] = {"game": body["game"], "at": self.now_ms(), "kind": a["kind"], "team": a["team"], "id": a["id"],
+                       **({"letter": body["letter"]} if "letter" in body else {})}
         self._note_station_lock(st, body["game"], lock)
         # F658: an arming makes a powerup forget MC's last station_update, so the match in play's schedule follows it
         # on the wire (config, then update). Every caller gets it: a hello, UNLOCK, a range edit, a release, a handoff.
@@ -1418,7 +1430,9 @@ class StationRegistry:
         rep_follow = rep_control if a and a["kind"] == "control" else rep.get("powerup") if a and a["kind"] == "powerup" else None
         follows = isinstance(rep_follow, dict) and rep_follow.get("follows") is True
         # F658 review: following replaces only the GAME an arming carries. A missed kind, id or team still needs a re-arm.
-        no_rearm = follows and a is not None and armed is not None and all(armed.get(k) == a[k] for k in ("kind", "id", "team"))
+        letter = self.hill_letter(a["id"]) if a and a["kind"] == "control" else None
+        no_rearm = (follows and a is not None and armed is not None and all(armed.get(k) == a[k] for k in ("kind", "id", "team"))
+                    and armed.get("letter") == letter)   # A94: a renamed hill shows the old letter until it is re-armed
         if self.stood_down(a):
             attention.append(STATION_NO_HILL)               # F535: not armed on purpose, so no re-arm advice
         elif a and st.get("arm_pending"):
@@ -1571,6 +1585,8 @@ class StationRegistry:
                 "last_seen_ms": (now - seen) if seen else None,
                 "online": bool(seen) and not node_stale,
                 "attention": attention, "game": self.play._game_byte()}
+        if letter:
+            view["letter"] = letter
         if lock.get("s"):
             view["lock_until_ms"] = lock["at"] + lock["s"] * 1000
         if restarts:

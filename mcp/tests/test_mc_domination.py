@@ -15,6 +15,7 @@ from _domination import domination_live, own_fact
 from _session import assign_koth_hill, mc_session, mk_session, online, restart_session
 from brx_mcp.mc.state import default_config
 from brx_mcp.mc.stations import ownership_clock
+from brx_mcp.mc.types import STATION_BRING_BACK, STATION_FOLLOWS
 
 _sess = mc_session
 
@@ -621,3 +622,60 @@ def test_hills_added_in_play_keep_the_letters_they_were_first_given():
     reg.stations["util-d"]["assigned"] = {**reg.stations["util-c"]["assigned"], "id": 4}   # then id 4
     got = letters()
     assert got[5] == "C" and got[4] == "D", got
+
+
+def _hill_cfg(s, nid):
+    return [b for n, k, b in s.net.pushed if k == "station_config" and n == nid][-1]
+
+
+def test_every_hill_is_told_the_letter_the_players_bundle_names_it_and_a_removal_re_letters_them():
+    """A94 (Tony 2026-12-27: "the control points don't show it on device so you can't map the letters to points"): each
+    station_config carries the game and the letter, always the one `config.stations` gives the HUD. Adding or removing a
+    hill re-letters and re-sends; KOTH names the game and no letter; the ITEMS view carries the letter too."""
+    s = _sess("domination")
+    nids = ("util-a", "util-b", "util-c")
+    for nid in nids:
+        assign_koth_hill(s, nid)
+
+    def agree(present):
+        hud = {r["id"]: r.get("letter") for r in s._wire_config()["stations"]}
+        for nid in present:
+            cfg = _hill_cfg(s, nid)
+            assert cfg["mode"] == "domination" and cfg["letter"] == hud[cfg["id"]], (nid, cfg, hud)
+            assert s.station_registry.station_view(nid)["letter"] == cfg["letter"]
+        return sorted(hud.values())
+
+    assert agree(nids) == ["A", "B", "C"]
+    s.clear_station("util-a")
+    assert agree(("util-b", "util-c")) == ["A", "B"]
+    assert _hill_cfg(s, "util-b")["letter"] == "A", "the hill that moved up was told its new letter"
+    s.set_station("util-a", {"kind": "control"})
+    assert agree(nids) == ["A", "B", "C"]
+    s.set_config({"mode": "koth"})
+    cfg = _hill_cfg(s, "util-b")
+    assert cfg["mode"] == "koth" and "letter" not in cfg, cfg
+    assert "letter" not in s.station_registry.station_view("util-b")
+    s.set_config({"mode": "domination"})
+    assert _hill_cfg(s, "util-b")["letter"], "a mode picked before LOAD reaches the hill at once"
+
+
+def test_a_station_that_is_not_a_hill_gets_no_game_or_letter():
+    s = _sess("domination")
+    s.net.simulate_utility_hello("util-r")
+    s.set_station("util-r", {"kind": "respawn", "team": "any"})
+    cfg = _hill_cfg(s, "util-r")
+    assert "mode" not in cfg and "letter" not in cfg, cfg
+
+
+def test_a_following_hill_that_missed_its_new_letter_is_asked_back():
+    s = _sess("domination")
+    for nid in ("util-a", "util-b"):
+        assign_koth_hill(s, nid)
+    st = s.station_registry.stations["util-b"]
+    st["report"] = {"control": {"follows": True}}
+    st["arm_pending"] = True
+    view = s.station_registry.station_view("util-b")
+    assert STATION_FOLLOWS in view["attention"], view["attention"]
+    st["armed"]["letter"] = "C"     # it still shows C; the game calls it B
+    view = s.station_registry.station_view("util-b")
+    assert STATION_BRING_BACK in view["attention"], view["attention"]

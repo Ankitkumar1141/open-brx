@@ -15,29 +15,36 @@
 <style>
 /* Utility role: this phone is an ITEM on the field (a respawn station, a bomb site…). It is propped up where
    players walk past, so the screen is a STATUS DISPLAY only — the configuration lives behind the ⓘ in the corner:
-   seven taps within three seconds open it (Tony, 2026-09-04: "as an anticheat we can't offer the controls to the
-   station once MC has started it"). utility.js drives every id below; keep them. */
+   seven taps within three seconds open it while the station is in
+   play (Tony, 2026-09-04: "as an anticheat we can't offer the controls to the station once MC has started it"),
+   and one tap opens it otherwise. utility.js drives every id below; keep them. */
 :root{--team-blue:#3a86ff;--team-yellow:#ffd23f;--team-red:#f43f5e;--team-purple:#bf4ce6;--team-any:#9aa8b8;   /* F423: team 3 paints purple, not green; F427: lightened for 4.5:1 contrast (was #7b2cbf) */
   --team:var(--team-blue);--team-ink:#04121e;--num:#eef9ff;--glow:#5fd6ff;--mut:#7fa0b8;--ink:#e8eef5;
   --plate:rgba(12,28,44,.85);--plate2:rgba(4,12,20,.9);--edge:#2a4e6e;--ok:#39e07c;--warn:#ffb020;--bad:#ff5252;
-  --fd:'Saira Condensed',sans-serif;--fl:'Chakra Petch',sans-serif;--m:ui-monospace,Menlo,Consolas,monospace;
-  --bg:radial-gradient(ellipse 120% 90% at 50% 40%,#0b1220 0%,#05080d 60%,#02040a 100%)}
+  --fd:'Saira Condensed',sans-serif;--fl:'Chakra Petch',sans-serif;--m:'Chakra Petch',sans-serif;   /* the small figures too: a system monospace is a different face, with other widths, on iOS and on Android */
+  --bg:radial-gradient(ellipse 120% 90% at 50% 40%,#0b1220 0%,#05080d 60%,#02040a 100%);
+  /* the notch, the rounded corners and the home indicator, the HUD's #stage rule (index.html): every page padding goes
+     through these, so a gate can stand in for a notched iPhone by setting them */
+  --sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
 [data-team="blue"]{--team:var(--team-blue);--team-ink:#04121e}[data-team="yellow"]{--team:var(--team-yellow);--team-ink:#1a1400}
 [data-team="red"]{--team:var(--team-red);--team-ink:#1a0404}[data-team="purple"]{--team:var(--team-purple);--team-ink:#140a1c}[data-team="any"]{--team:var(--team-any);--team-ink:#0a0f14}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;min-height:100%;background:#02040a;color:var(--num);font-family:var(--fl);overscroll-behavior:none;overflow-x:clip}   /* H1: a glow or a hit target must never pan a propped-up phone sideways */
-body{background:var(--bg);padding:max(14px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;min-height:100vh}
+html,body{margin:0;min-height:100%;background:#02040a;color:var(--num);font-family:var(--fl);overscroll-behavior:none;overflow-x:clip;-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* H1: a glow or a hit target must never pan a propped-up phone sideways */
+body{background:var(--bg);padding:max(14px,var(--sat)) max(16px,var(--sar)) max(20px,var(--sab)) max(16px,var(--sal));display:flex;flex-direction:column;gap:14px;min-height:100vh}
 button{font-family:var(--fd);border:0;cursor:pointer;color:inherit;background:none;padding:0;user-select:none}
 /* No slant on this page (Tony, 2026-09-24: "just do regular untilted"): every box, button, badge and bar is a plain
    rectangle, and nothing is skewed, so a slanted edge can never cross a straight border. The HUD keeps its own slant.
    .unskew is only the label span inside a button now (utility.js writes START/STOP into it); it transforms nothing. */
 .unskew{display:inline-block}
 
-/* ---- header: wordmark + the ⓘ (single taps do nothing; seven within 3 s open the config) ---- */
-.top{display:flex;align-items:center;justify-content:space-between}
+/* ---- header: wordmark + the ⓘ (one tap opens the config; while the station is in play, seven within 3 s) ---- */
+.top{display:flex;align-items:center;justify-content:space-between;position:relative}
+.infonote{position:absolute;right:0;top:calc(100% + 6px);z-index:5;padding:10px 14px;background:#02040a;border-bottom:2px solid var(--warn);color:var(--warn);font:700 13px var(--fl);letter-spacing:.14em;white-space:nowrap;pointer-events:none}
+.infonote[hidden]{display:none}
+.infobtn,#cfgClose{touch-action:manipulation}
 .wm{font-family:var(--fd);font-weight:700;font-size:22px;letter-spacing:.14em}.wm b{color:var(--glow)}
 .wm small{font-family:var(--fl);font-style:normal;font-size:10px;letter-spacing:.34em;color:var(--mut);margin-left:10px;vertical-align:middle}
-.infobtn{width:40px;height:40px;border:1px solid var(--edge);color:var(--mut);font:600 15px var(--fl);display:flex;align-items:center;justify-content:center;position:relative}
+.infobtn{width:44px;height:44px;border:1px solid var(--edge);color:var(--mut);font:600 15px var(--fl);display:flex;align-items:center;justify-content:center;position:relative}
 .infobtn svg{width:20px;height:20px}   /* drawn, not the U+24D8 glyph: a font without it shows an empty box (the HUD's QA-28) */
 .infobtn::after{content:"";position:absolute;right:0;top:50%;transform:translateY(-50%);width:56px;height:56px}   /* the tap target, grown leftwards so it stays on screen at the right edge */
 /* the ⓘ gesture is 7 taps in 3 s with ZERO feedback on any single tap (field 2026-09-12) -- this is the
@@ -53,13 +60,12 @@ button{font-family:var(--fd);border:0;cursor:pointer;color:inherit;background:no
 .exitbtn{position:relative;overflow:hidden;align-self:center;padding:12px 18px;min-height:44px;box-sizing:border-box;border:1px solid var(--edge);color:var(--mut);font:600 11px var(--fl);letter-spacing:.16em;background:var(--plate2);-webkit-user-select:none;user-select:none;touch-action:none}
 .exitbtn[hidden]{display:none}
 /* first in its column in both orientations: the escape must be on screen without scrolling (the ring made the hero taller) */
-#exitHud{order:-1}
 .exitbtn .fill{position:absolute;inset:0;left:0;width:0;background:color-mix(in srgb, var(--warn) 34%, transparent)}
 .exitbtn .lbl{position:relative}
 .exitbtn.holding .lbl{color:var(--num)}   /* --mut on the amber fill measured 3.4:1 */
 
 /* ---- the status display ---- */
-.hero{position:relative;overflow:clip;border:1px solid var(--team);background:linear-gradient(180deg,color-mix(in srgb,var(--team) 26%,#04070c) 0%,var(--plate2) 100%);padding:22px 18px 18px;text-align:center;box-shadow:0 0 60px -20px var(--team)}
+[data-ring="1"] .hero{position:relative;overflow:clip;border:1px solid var(--team);background:linear-gradient(180deg,color-mix(in srgb,var(--team) 26%,#04070c) 0%,var(--plate2) 100%);padding:10px;box-shadow:0 0 60px -20px var(--team)}
 /* The hero is a plain box, like the panels under it (a skewed hero ran off the 16px gutter and into the landscape side column). */
 .hero .kind{font-family:var(--fd);font-weight:700;font-size:clamp(22px,6vw,34px);letter-spacing:.18em;color:var(--num)}
 .hero .sid{font-family:var(--m);color:var(--mut);letter-spacing:.24em;font-size:13px}
@@ -245,76 +251,130 @@ button{font-family:var(--fd);border:0;cursor:pointer;color:inherit;background:no
 .range.editing{border-color:var(--glow)}
 .ptoggle{align-self:flex-start;min-height:44px;padding:0 12px;font:700 11px var(--fl);letter-spacing:.2em;color:var(--mut);border:1px solid var(--edge);background:var(--plate2)}
 .players[hidden]{display:none}
-/* the MC panel, folded while linked: one line, the status and CHANGE */
-.mcline{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.mcchg{min-height:44px;padding:0 14px;font-size:12px;flex:none}.mcchg[hidden]{display:none}
-.mcform{margin-top:8px}   /* clear of CHANGE/HIDE above it */
-.mcjoin.linked h3,.mcjoin.linked .mcform{display:none}
-.mcjoin.linked #mcstateMain{color:var(--ok);font-weight:700;letter-spacing:.08em}
+/* linked is green wherever it is written: the status line, the line while CHANGE is open, and the settings panel. CHANGE
+   shows only while the link is bound (utility.js), so it is the state to read. */
+body:has(#btnMcChange:not([hidden])) :is(#mcstateMain,#mcstate){color:var(--ok);font-weight:700;letter-spacing:.08em}
 
-/* ---- QA-23 (2026-09-23): landscape fit. Propped-up-sideways is a normal way to leave this phone on the
-   field, and the portrait flow above ran 900-1130px tall at 844x390 / 667x375 -- the capture bar sat below
-   the fold, and a scrolled screenshot could crop out everything BETWEEN two unrelated facts (the advertise
-   badge and the MC-arm line; a contest banner and its own ETA sentence -- deliberately adjacent already,
-   see the .cflash comment above), reading as one contradictory sentence with nothing to show they weren't.
-   Both pairs are legitimate independent facts, so the fix is fitting the primary status (kind/team/status)
-   PLUS the capture bar above the fold with real separation, not hiding either one. Two columns: `.hero`
-   (identity + capture bar, the thing read from across the field) never scrolls on its own; `.side` (player
-   list, MC join, the exit hold, the footer) is secondary and gets the one scrollbar if it needs it, which
-   keeps the outer page itself always exactly one viewport tall. Scoped to this media query only --
-   portrait is the same flex column it always was. */
+/* ---- the setup view, design A (Tony 2026-12-27): what this phone is, whether it is linked and what to do next on the
+   left; the one panel of controls on the right. A phone not armed by MC shows this; an armed one shows the game view. */
+.hero{display:flex;flex-direction:column;gap:10px;justify-content:center;min-width:0}
+.hero > *{flex-shrink:0}
+.stitle{margin:0;font:700 40px/1 var(--fd);letter-spacing:.04em}
+.ssub{font:600 12px var(--fl);letter-spacing:.14em;color:var(--mut)}
+.hero .smc{display:flex;align-items:center;gap:8px;font:700 13px var(--fl);letter-spacing:.1em;color:var(--warn)}
+.hero .smc::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor;flex:none;box-shadow:0 0 8px currentColor}
+.snext{margin:0;font:600 17px/1.35 var(--fl);max-width:30em}
+.hero .kind,.hero .sid,.hero .armed,.hero .core,.hero .status{display:none}
+/* started by hand and not on the air is the one thing the title cannot say */
+[data-onair="0"] .hero .status.off{display:block}
+html:not([data-live="1"]) .hero .status.off{display:none}
+/* a hand-started hill or powerup: players read its ring */
+[data-ring="1"] .hero{align-items:center;text-align:center;gap:4px}
+[data-ring="1"] .hero .core{display:block}
+[data-ring="1"] .hero .armed{display:block}
+[data-ring="1"] .stitle{font-size:20px}
+[data-ring="1"] .ssub{display:none}
+[data-ring="1"] .snext{display:none}
+/* the next-step line already says what this warning says */
+html:not([data-ring="1"]) .hero .armed.warn{display:none}
+
+.side{display:flex;flex-direction:column;gap:8px;min-width:0;background:var(--plate);padding:10px}
+.side .panel{background:transparent;border:0;padding:0}
+.side .panel h3{margin:0 0 4px}
+.range .rrow{margin-top:8px}
+.range .rtx .rlab{flex-direction:row;align-items:baseline;gap:8px;min-height:0}
+.range .rrow .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%}
+.range .seg button{padding:0 2px;letter-spacing:.06em}
+.range .rrow.rtx .rctl{width:100%}
+.range .rrow.rstep{flex-direction:row;align-items:center;gap:8px}
+.rstep .btn{width:56px;min-height:44px;font-size:22px;padding:0}
+.rstep .rword{display:flex;flex-direction:column;align-items:center;min-width:104px;font:700 22px var(--fd);letter-spacing:.06em}
+.rstep .rword .rsrc{font-size:11px;white-space:nowrap}
+.range.locked .rstep .btn{opacity:.4;border-style:dashed}
+.range .redge,.figures{display:none}
+[data-details="1"] .range .redge{display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap}
+.side .players .row{grid-template-columns:24px 42px minmax(0,1fr) 40px 74px;padding-left:4px;padding-right:4px}   /* the column is narrow: the signal gets the room */
+[data-details="1"] .side:not(#cfg .side) .players{flex:1 1 0;min-height:76px;overflow-y:auto}   /* the list scrolls; HIDE DETAILS stays */
+[data-details="1"] .side:not(#cfg .side) .mcjoin.linked{display:none}
+[data-details="1"] .side:not(#cfg .side) .range:not(.locked) :is(.rtx,.rstep){display:none}   /* the list needs the room */
+[data-details="1"] .figures{display:block;font:600 12px var(--fl);letter-spacing:.1em;color:var(--mut);margin-bottom:4px}
+.mcjoin{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+[data-form="1"] .mcjoin{margin-bottom:auto}
+/* locked: nothing to step, so the word sits beside the hold and the column keeps its foot on screen */
+.range.locked{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px}
+.range.locked > h3,.range.locked > .rtx{flex:1 1 100%}
+.range.locked .rstep{flex:none}.range.locked .rstep .btn,.range.locked .rstep .rhint{display:none}
+.range.locked .rstep .rword{min-width:0}
+.range.locked .rhold{flex:1;min-width:200px;width:auto;margin-top:8px}
+.mcchg{min-height:44px;font-size:14px;align-self:flex-start;color:var(--mut)}.mcchg[hidden]{display:none}
+.mcform{display:flex;flex-wrap:wrap;gap:8px}
+.mcjoin.linked .mcform{display:none}
+.mcform .mcqr,.mcform #btnEnterAddr{flex:1;min-height:44px}
+.mcform #btnEnterAddr[hidden]{display:none}
+.mcaddr{display:none;flex:1 1 100%}
+[data-form="1"] .mcaddr{display:block}
+[data-form="1"] .mcform .mcqr{flex:1 1 100%;min-height:64px;font-size:20px}
+[data-form="1"] .mcform #btnEnterAddr{order:1;flex:1 1 100%}
+[data-form="1"] .side:not(#cfg .side) #range:not(.locked){display:none}   /* a locked range keeps its hold: the link unlocks with it */
+.mcaddr .hint{margin-bottom:6px;letter-spacing:.2em;font-weight:700}
+.mcaddr .rowc{flex-wrap:nowrap}
+.mcaddr input{flex:1;min-width:0;height:44px;background:var(--plate2);border:1px solid var(--edge);color:var(--num);font:14px var(--m);padding:0 10px}
+.mcaddr .btn{min-height:44px;flex:none}
+#qrPanel{flex:1 1 100%;display:flex;flex-direction:column;gap:8px}
+#qrPanel[hidden]{display:none}
+.mcform:has(#qrPanel:not([hidden])) > :not(#qrPanel),.side:has(#qrPanel:not([hidden])) :is(.mcchg,.sfoot){display:none}
+.side:has(#qrPanel:not([hidden])) .mcjoin{flex:1;min-height:0;margin:0}
+.side:has(#qrPanel:not([hidden])) .mcform{flex:1;min-height:0}
+#qrPanel #qrVideo{flex:1;min-height:0;margin:0}
+.side:has(#qrPanel:not([hidden])) #range{display:none}
+.sfoot{display:flex;gap:8px;flex:none}
+.sfoot > *{flex:1;margin:0;align-self:stretch;min-height:44px}
+.sfoot .exitbtn[hidden]{display:none}
+
+/* ---- QA-23 (2026-09-23): landscape fit. Propped up sideways is a normal way to leave this phone on the field. The page is
+   exactly one viewport tall; the right column is the only one that scrolls, when DETAILS makes it long. ---- */
 @media (orientation:landscape) and (max-height:520px){
   html,body{height:100%}
-  body{display:grid;grid-template-columns:minmax(190px,38%) 1fr;grid-template-rows:auto minmax(0,1fr);
-    grid-template-areas:"top top" "hero side";gap:8px;padding:8px 10px;min-height:0;overflow:hidden}
+  body{display:grid;grid-template-columns:44% minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);
+    grid-template-areas:"top top" "hero side";gap:8px 12px;padding:max(8px,var(--sat)) max(10px,var(--sar)) max(8px,var(--sab)) max(10px,var(--sal));min-height:0;overflow:hidden}
   .top{grid-area:top;margin:0}
-  .wm{font-size:15px}.wm small{letter-spacing:.24em;margin-left:6px}
-  .infobtn{width:28px;height:28px;font-size:11px}
-  .exitbtn[hidden]{display:none}
-  .hero{grid-area:hero;min-height:0;min-width:0;overflow-y:auto;display:flex;flex-direction:column;
-    justify-content:safe center;padding:8px 10px 6px;margin:0}
-  /* Type floor (decided): a label is >= 11px, whatever the vertical squeeze -- clamp()s below are bounded
-     at 11px, and every fixed size on this list is 11px or more. */
-  .hero .kind{font-size:clamp(15px,6vh,24px);letter-spacing:.1em}
-  .hero .sid{font-size:13px}
-  .hero .status{margin-top:4px;padding:3px 10px;font-size:14px}
-  .core{width:min(100%,50vh);margin:4px auto 2px}
-  /* an operator warning (twin ids, F82) takes room: the ring gives it up, so nothing is pushed out of the column */
-  .hero:has(.cwarn:not(:empty)) .core,.hero:has(.armed.warn) .core{width:min(100%,44vh)}
-  .hero > *{flex-shrink:0}   /* nothing in the column may be squeezed under its own text; the ring gives up room instead */
+  .hero{grid-area:hero;min-height:0;overflow-y:auto;justify-content:safe center}
+  .side{grid-area:side;min-height:0;overflow-y:auto}
   .control .cwarn{font-size:11px;margin-top:3px}
-  .hero .armed{margin-top:4px;font-size:12px}
-  .hero .ids{font-size:11px;min-height:0}
-  .hero .ids:empty{margin-top:0}
-
-  .side{grid-area:side;display:flex;flex-direction:column;gap:6px;min-height:0;min-width:0;overflow-y:auto}
-  /* visible first (when it is shown at all, `#exitHud{order:-1}` above): the one control that lets an accidentally-armed
-     phone escape without hunting through the column. Tap-target floor: 44px (the round-3 utility gate). */
-  #exitHud{margin:0;padding:8px 12px;min-height:44px;font-size:11px}
-  .side .panel{padding:7px 9px}
-  .side .panel h3{font-size:11px;margin-bottom:4px}
-  .range .rrow{flex-direction:row;align-items:flex-start;margin-top:4px}
-  .range .rlab{min-height:44px;justify-content:center}   /* level with the 44px controls beside it */
-  .rhold{margin-top:6px}.rdone{margin-top:6px}
+  .core{width:min(100%,calc(100vh - max(28px,var(--sat)) - var(--sab) - 200px));margin:0}
+  .hero:has(.cwarn:not(:empty)) .core{width:min(100%,calc(100vh - max(28px,var(--sat)) - var(--sab) - 228px))}
   .players .row{grid-template-columns:24px 42px minmax(0,112px) 40px 74px;gap:4px;padding:4px;font-size:11px}
   .players .rssi{font-size:15px}
-  /* branding only, no field meaning -- dropped here rather than shrunk under the label floor */
-  .side .foot{display:none}
-  .mcjoin .rowc input,.mcjoin .rowc .btn{min-height:44px;height:44px}
-  .mcjoin .hint{font-size:11px}
+}
+/* a short phone (iPhone SE, XS: 375pt, less 28px on top) */
+@media (orientation:landscape) and (max-height:380px){
+  .hero{gap:6px}
+  .stitle{font-size:32px}
+  .snext{font-size:15px}
+  .side{gap:6px;padding:8px}
+  .range .rrow{margin-top:4px}
 }
 
-/* ---- the config drawer: hidden until the ⓘ is tapped seven times ---- */
-#cfg{position:fixed;inset:0;z-index:10;background:#02040a;overflow:auto;padding:max(14px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+/* ---- the config drawer: behind the ⓘ ---- */
+#cfg{position:fixed;inset:0;z-index:10;background:#02040a;overflow:auto;padding:max(14px,var(--sat)) max(16px,var(--sar)) max(24px,var(--sab)) max(16px,var(--sal));display:flex;flex-direction:column;gap:12px}
 #cfg[hidden]{display:none}
 .cfghead{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .cfghead .t{font-family:var(--fd);font-weight:700;font-size:24px;letter-spacing:.12em}
 .cfghead .btn{flex:none;white-space:nowrap}   /* CLOSE ✕ on one line */
-.cfghead .s{font-size:11px;letter-spacing:.24em;color:var(--warn);font-weight:700}
+.cfgbtns{display:flex;gap:8px;flex-wrap:wrap}
+.cfghead{flex-wrap:wrap}
+@media (orientation:landscape){
+  #cfg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:start}
+  #cfg[hidden]{display:none}
+  #cfg > *{grid-column:1/-1}
+  #cfg > .cfg-what{grid-column:1;grid-row:2}
+  #cfg > .cfg-reach{grid-column:2;grid-row:2}
+}
+.cfghead .s{font-size:11px;letter-spacing:.12em;color:var(--warn);font-weight:700}
 .btn{min-height:48px;min-width:44px;padding:0 16px;background:var(--plate2);color:var(--num);border:1px solid var(--edge);font:700 14px var(--fd);letter-spacing:.14em}
 .btn.primary{background:var(--team);color:var(--team-ink);border-color:var(--team)}
 .btn.ghost{color:var(--mut)}
-.actions{display:flex;gap:10px}.actions .btn{flex:1;min-height:60px;font-size:18px}
+.actions{display:flex;gap:10px}.actions .btn{flex:1;min-height:48px}
 .seg{display:flex;flex-wrap:wrap;gap:8px}
 .seg button{position:relative;min-height:46px;padding:0 16px;background:var(--plate2);color:var(--ink);border:1px solid var(--edge);font:700 13px var(--fd);letter-spacing:.14em}
 .seg button > span{display:inline-block}
@@ -336,19 +396,128 @@ input[type=range]{width:100%;height:44px;accent-color:var(--team);margin:8px 0 0
 .pup[data-pstate="taken"] .pstate{color:var(--mut)}
 .pup[data-pstate="unknown"] .pstate{font-size:max(11px,4.4cqw);letter-spacing:.08em;color:var(--mut)}
 .pup .pnext{font-family:var(--fd);font-weight:700;font-size:11cqw;line-height:1;color:var(--num);min-height:0}
-.pup .ptaker{font:700 max(11px,4cqw) var(--fl);letter-spacing:.24em;color:var(--mut)}
-.pup .pnext:empty,.pup .ptaker:empty{display:none}
+.pup .pnext:empty{display:none}
+/* the scanner's picture at the camera's own 640x480 ran off a phone; it stays inside its panel */
+#qrVideo{display:block;width:100%;max-height:45vh;object-fit:cover;margin:8px 0}
 #log{font:11px/1.45 var(--m);color:var(--mut);white-space:pre-wrap;max-height:160px;overflow:auto;margin:0}
 .danger{border-color:var(--bad);color:var(--bad)}
+
+/* ---- A94: the game view. Once MC has armed this phone, the whole screen is the item: the owner's colour, the hill's
+   letter very large, the state word and the progress fill, readable by a running player. Tones are data attributes. */
+.game{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;overflow:hidden;background:var(--gbase);color:#fff;--gc:#9aa8b8;--gbase:#121b24;
+  padding:max(8px,var(--sat)) max(12px,var(--sar)) max(6px,var(--sab)) max(12px,var(--sal));container-type:size}
+.game[hidden]{display:none}
+.game[data-tone="blue"]{--gc:var(--team-blue)}.game[data-tone="red"]{--gc:var(--team-red)}.game[data-tone="yellow"]{--gc:var(--team-yellow)}
+.game[data-tone="purple"]{--gc:var(--team-purple)}.game[data-tone="any"]{--gc:#2f7fa8}.game[data-tone="item"]{--gc:var(--item,#2f7fa8)}
+.game[data-tone="over"]{--gbase:#05080d}
+.game[data-rest="blue"]{--gbase:color-mix(in srgb,var(--team-blue) 38%,#05080d)}.game[data-rest="red"]{--gbase:color-mix(in srgb,var(--team-red) 38%,#05080d)}
+.game[data-rest="yellow"]{--gbase:color-mix(in srgb,var(--team-yellow) 38%,#05080d)}.game[data-rest="purple"]{--gbase:color-mix(in srgb,var(--team-purple) 38%,#05080d)}
+.gfill{position:absolute;left:0;right:0;bottom:0;height:calc(var(--fill,0) * 100%);background:var(--gc);transition:height .35s linear}
+/* the moving edge: a bright line on the top of a part fill */
+.gfill::after{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:rgba(255,255,255,.85);animation:gedge 2.4s ease-in-out infinite}
+.game[style*="--fill: 1.000"] .gfill::after,.game[style*="--fill: 0.000"] .gfill::after{display:none}
+@keyframes gedge{0%,100%{opacity:1}50%{opacity:.35}}
+.game[data-stripes="1"] .gfill{background:repeating-linear-gradient(135deg,var(--gc) 0 46px,var(--grest,#05080d) 46px 92px);background-size:130px 130px;animation:gstripe 5s linear infinite}
+.game[data-rest="blue"]{--grest:var(--team-blue)}.game[data-rest="red"]{--grest:var(--team-red)}.game[data-rest="yellow"]{--grest:var(--team-yellow)}.game[data-rest="purple"]{--grest:var(--team-purple)}
+@keyframes gstripe{to{background-position:130px 0}}
+.gwrap{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:4cqw;animation:gdrift 96s steps(48) infinite}
+/* burn-in: the words walk a few pixels round a slow loop */
+@keyframes gdrift{0%,100%{transform:translate(0,0)}25%{transform:translate(1.2vmin,-1vmin)}50%{transform:translate(0,1.2vmin)}75%{transform:translate(-1.2vmin,-.6vmin)}}
+.game *{paint-order:stroke fill}
+.gletter{flex:none;font:700 min(100cqh,52cqw)/.8 var(--fd);-webkit-text-stroke:.035em rgba(0,0,0,.75);text-align:center;min-width:.8em}
+.gletter[hidden],.gtitle[hidden],.gstate[hidden],.gsub[hidden],.gbig[hidden],.gwarn[hidden],.ghealth[hidden]{display:none}
+.ginfo{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0;max-width:100%;container-type:inline-size;flex:0 1 auto;width:100%}
+.game[data-letter="1"] .ginfo{flex:1 1 0;width:auto}
+.gtitle{font:700 max(18px,6.5cqw) var(--fl);letter-spacing:.14em;-webkit-text-stroke:4px rgba(0,0,0,.75)}
+.gstate{font:700 min(34cqh,calc(185cqw / var(--len,8)))/1 var(--fd);letter-spacing:.02em;-webkit-text-stroke:.05em rgba(0,0,0,.75);text-wrap:balance;max-width:100%}
+.gsub{font:700 min(20cqh,17cqw)/1.05 var(--fd);letter-spacing:.06em;-webkit-text-stroke:.07em rgba(0,0,0,.75);font-variant-numeric:tabular-nums}
+.gbig{font:700 min(30cqh,26cqw)/1 var(--fd);-webkit-text-stroke:.05em rgba(0,0,0,.75);font-variant-numeric:tabular-nums}
+/* a hill's own held times sit small under the owner; a taken powerup's countdown is its biggest number */
+.game[data-kind="control"] .gbig{order:1;font-size:max(16px,7cqw);letter-spacing:.06em;margin-top:8px}
+.game[data-kind="powerup"] .gstate{font-size:min(22cqh,calc(185cqw / var(--len,8)))}
+.game[data-kind="powerup"] .gbig{font-size:min(28cqh,21cqw)}
+.game[data-kind="powerup"] .gsub{font-size:min(10cqh,8cqw)}
+.gfoot{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px}
+.gwarn{align-self:stretch;text-align:center;padding:6px 10px;background:var(--bad);color:#140404;font:700 max(15px,3.4cqw) var(--fl);letter-spacing:.1em}
+.ghealth{font:600 12px var(--fl);letter-spacing:.16em;background:rgba(2,4,10,.72);color:#cfe0ee;padding:3px 10px}
+.game[data-calm="1"] .gwrap,.game[data-calm="1"] .gfill{filter:brightness(.72)}
+[data-night="1"] .game{filter:brightness(.45)}
+/* portrait: the letter above the words */
+@media (orientation:portrait){.gwrap{flex-direction:column;gap:2vh}.gletter{font-size:min(132cqw,56cqh)}.game[data-letter="1"] .ginfo{flex:0 0 auto;width:100%}
+  .gstate{font-size:calc(185cqw / var(--len,8))}}
+/* the setup screen leaves, the (i) stays in its corner above the game view */
+[data-view="game"] body{display:block;padding:0;min-height:0;overflow:hidden}
+[data-view="game"] .top{position:fixed;z-index:3;top:max(8px,var(--sat));right:max(12px,var(--sar));margin:0}
+[data-view="game"] .wm,[data-view="game"] .hero{display:none}
+[data-view="game"] .infobtn{width:44px;height:44px;background:rgba(2,4,10,.7);color:#fff}
+[data-view="game"] body > .side{display:none}
+#cfg .side{overflow:visible;min-height:auto;flex:none;display:flex;grid-area:auto}
+#cfg .side #exitHud,#cfg .side .foot{display:none}
+/* A94 pickup heroes. The picture is one shape (--mask) with a face (--photo), a paint that claims it or refills it
+   (--fill) and a sweep. A weapon's shape is its own art cut out; the overshield and ammo shapes are drawn here. Only
+   opacity and transform move, so a station that stands for an hour stays cool. */
+.gart{flex:1.5 1 0;min-width:0;min-height:0;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqh;container-type:size}
+.gart[hidden],.gbar{display:none}
+/* the box defaults sit on .gart: paintArt sets a weapon's own there, and .gbox must inherit them */
+.gart{--bx:0;--by:0;--bw:1;--bh:1;--ar:1}
+.gbox{position:relative;width:min(100cqw,calc(100cqh * var(--ar)));aspect-ratio:var(--ar)}
+.gglow{position:absolute;inset:-6% -4%;background:radial-gradient(closest-side,color-mix(in srgb,var(--hue) 75%,transparent),transparent);animation:gglow 4s ease-in-out infinite}
+@keyframes gglow{0%,100%{opacity:.55}50%{opacity:1}}
+.gout{position:absolute;inset:0}
+.gshape{position:absolute;width:calc(100% / var(--bw));height:calc(100% / var(--bh));left:calc(var(--bx) / var(--bw) * -100%);top:calc(var(--by) / var(--bh) * -100%);
+  -webkit-mask:var(--mask) center/100% 100% no-repeat;mask:var(--mask) center/100% 100% no-repeat;background:#070b12}
+.gshape > i{position:absolute}
+.gphoto{inset:0;background:var(--photo) center/100% 100% no-repeat}
+/* the paint covers the shape's box, not the whole art */
+.gpaint{left:calc(var(--bx) * 100%);bottom:calc((1 - var(--by) - var(--bh)) * 100%);width:calc(var(--bw) * 100%);height:calc(var(--bh) * var(--fill,0) * 100%);background:var(--hue);transition:height .35s linear,width .35s linear}
+.gsweep{inset:0;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.6) 50%,transparent 58%);transform:translateX(-100%);animation:gsweep 6s ease-in-out infinite;display:none}
+@keyframes gsweep{0%,55%{transform:translateX(-100%)}85%,100%{transform:translateX(100%)}}
+/* the screen behind the picture: dark with a trace of the item's colour, so the shape carries it */
+.game[data-art]:not([data-art=""]) .gfill{display:none}
+.game[data-art]:not([data-art=""]){--gbase:color-mix(in srgb,var(--hue) 14%,#05080d)}
+.game[data-art]{--hue:var(--item,#2f7fa8)}
+.game[data-art="overshield"] .gbox,.game[data-art="ammo"] .gbox{--mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 0 96 16V48C96 74 76 91 50 100 24 91 4 74 4 48V16Z'/%3E%3C/svg%3E");--ar:1;width:min(92cqw,78cqh)}
+.game[data-art="ammo"] .gbox{--mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M4 96V40Q4 14 17 3Q30 14 30 40V96ZM37 96V40Q37 14 50 3Q63 14 63 40V96ZM70 96V40Q70 14 83 3Q96 14 96 40V96Z'/%3E%3C/svg%3E");width:min(80cqw,70cqh)}
+.game[data-art="overshield"] .gphoto{background:linear-gradient(180deg,color-mix(in srgb,var(--hue) 30%,#fff),var(--hue) 55%,color-mix(in srgb,var(--hue) 55%,#000))}
+.game[data-art="ammo"] .gphoto{background:linear-gradient(180deg,#fff,var(--hue) 40%,color-mix(in srgb,var(--hue) 55%,#000))}
+/* the overshield's own mark: the HUD's bar, the Halo-blue shield with the lime layer over it, no numbers */
+.game[data-art="overshield"] .gbar{display:block;position:relative;width:min(92cqw,100cqh);height:max(14px,7cqh);background:#030a16;border:2px solid #2f5f86}
+.game[data-art="overshield"] .gbar::before{content:"";position:absolute;inset:0;background:#3cb6ff}
+.game[data-art="overshield"] .gbar i{position:absolute;left:0;top:0;bottom:0;width:calc(var(--fill,0) * 100%);background:linear-gradient(180deg,color-mix(in srgb,var(--hue) 30%,#fff),var(--hue) 52%);box-shadow:0 0 14px var(--hue);transition:width .35s linear}
+.game[data-astate="available"] .gsweep{display:block}
+.game[data-astate="available"] .gpaint{display:none}
+/* claiming: the face goes dim and the colour runs along the shape, left to right for a gun, bottom up for the others */
+.game[data-astate="claiming"] .gphoto{opacity:.28;filter:grayscale(1)}
+.game[data-astate="claiming"] .gglow{animation:none}
+.game[data-art="weapon"][data-astate="claiming"] .gpaint{height:calc(var(--bh) * 100%);width:calc(var(--bw) * var(--fill,0) * 100%)}
+/* taken or not dropped yet: a dark shape with a bright outline that fills back up as the timer runs */
+.game[data-astate="taken"] .gphoto,.game[data-astate="taken"] .gglow{display:none}
+.game[data-astate="taken"] .gpaint{opacity:.55}
+/* a refill lasts a minute or more: whole steps, no tween, so the panel repaints about once a second */
+.game[data-astate="taken"] .gpaint,.game[data-astate="taken"] .gbar i{transition:none}
+.game[data-astate="taken"] .gout{filter:drop-shadow(2px 0 0 #8494a8) drop-shadow(-2px 0 0 #8494a8) drop-shadow(0 2px 0 #8494a8) drop-shadow(0 -2px 0 #8494a8)}
+.game[data-kind="powerup"] .gtitle{color:#fff}
+.game:not([data-art=""]) .ginfo{flex:1 1 0;width:auto}
+.game[data-calm="1"] .gart{filter:brightness(.72)}
+.game[data-calm="1"] .gsweep{display:none}
+@media (orientation:portrait){.gart{flex:1 1 0}.game:not([data-art=""]) .ginfo{flex:0 0 auto;width:100%}
+  .game:not([data-art=""]) .gstate{font-size:min(15cqw,calc(185cqw / var(--len,8)))}}
+@media (prefers-reduced-motion:reduce){.gwrap,.gfill,.gfill::after,.gglow,.gsweep{animation:none!important}.gsweep{display:none!important}}
 </style>
 </head>
 <body>
   <div class="top">
-    <span class="wm">BRX<b>/</b><small>UTILITY</small></span>
-    <button id="info" class="infobtn" aria-label="station settings (tap seven times)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7.6"/><path d="M10 8.8v5.4" stroke-linecap="round"/><circle cx="10" cy="6.1" r="1" fill="currentColor" stroke="none"/></svg><span class="infoprog" id="infoProg" hidden aria-hidden="true"></span></button>
+    <span class="wm">Open BRX<b>/</b><small>UTILITY</small></span>
+    <button id="info" class="infobtn" aria-label="station settings (tap seven times while in play)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7.6"/><path d="M10 8.8v5.4" stroke-linecap="round"/><circle cx="10" cy="6.1" r="1" fill="currentColor" stroke="none"/></svg><span class="infoprog" id="infoProg" hidden aria-hidden="true"></span></button>
+    <div class="infonote" id="infoNote" role="status" hidden>IN PLAY · TAP ⓘ 7 TIMES FOR SETTINGS</div>
   </div>
 
   <section class="hero">
+    <!-- design A (Tony 2026-12-27): what this phone is, whether it is linked, what to do next (utility-setup.js) -->
+    <h1 class="stitle" id="setupTitle">UTILITY PHONE</h1>
+    <div class="ssub" id="setupSub"></div>
+    <div class="hint smc" id="mcstateMain">SEARCHING THIS WI-FI…</div>
+    <p class="snext" id="setupNext"></p>
     <div class="kind" id="kind"></div>
     <!-- the CORE (round 3, 2026-09-24): the ring says the station is on and what it is doing; ONE big word inside it and
          ONE small line under the word (the capture %, or the flash word while a crossing plays). -->
@@ -362,7 +531,6 @@ input[type=range]{width:100%;height:44px;accent-color:var(--team);margin:8px 0 0
         <section class="pup" id="pup" hidden aria-live="polite">
           <div class="pstate" id="pstate"></div>
           <div class="pnext" id="pnext"></div>
-          <div class="ptaker" id="ptaker"></div>
         </section>
       </div>
     </div>
@@ -379,9 +547,10 @@ input[type=range]{width:100%;height:44px;accent-color:var(--team);margin:8px 0 0
        flow) or any element id utility.js drives. -->
   <div class="side" id="side">
     <section class="panel range" id="range" aria-label="station range">
-      <h3>RANGE<span class="rlock" id="rangeLock" aria-live="polite"></span></h3>
-      <div class="rrow"><span class="rlab">STRENGTH<span class="rsrc" id="txSrc"></span></span><div class="seg rctl" role="group" aria-label="transmit strength"><button data-tx="ultraLow"><span>ULTRA LOW</span></button><button data-tx="low"><span>LOW</span></button><button data-tx="medium"><span>MEDIUM</span></button><button data-tx="high"><span>HIGH</span></button></div></div>
-      <div class="rrow"><label class="rlab" for="thrNum">RADIUS<span class="rsrc" id="thrSrc"></span></label><span class="rctl stack"><span class="thrbox"><span class="neg" aria-hidden="true">−</span><input id="thrNum" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" aria-label="at-the-station edge in minus dBm: type 70 for −70 dBm"><span class="unit">dBm</span></span><span class="rhint" id="rhint" aria-live="polite">35 = TIGHT · 95 = WIDE</span></span></div>
+      <h3>HOW FAR IT REACHES<span class="rlock" id="rangeLock" aria-live="polite"></span></h3>
+      <div class="rrow rtx"><span class="rlab">STRENGTH<span class="rsrc" id="txSrc"></span></span><div class="seg rctl" role="group" aria-label="transmit strength"><button data-tx="ultraLow"><span>ULTRA LOW</span></button><button data-tx="low"><span>LOW</span></button><button data-tx="medium"><span>MEDIUM</span></button><button data-tx="high"><span>HIGH</span></button></div></div>
+      <div class="rrow rstep"><button class="btn" id="rMinus" aria-label="reach less far">−</button><span class="rword"><b id="rWord">NORMAL</b><span class="rsrc" id="thrSrc"></span></span><button class="btn" id="rPlus" aria-label="reach further">+</button><span class="rhint">TIGHTER · WIDER</span></div>
+      <div class="rrow redge"><label class="rlab" for="thrNum">EDGE</label><span class="rctl stack"><span class="thrbox"><span class="neg" aria-hidden="true">−</span><input id="thrNum" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" aria-label="at-the-station edge in minus dBm: type 70 for −70 dBm"><span class="unit">dBm</span></span><span class="rhint" id="rhint" aria-live="polite">35 = TIGHT · 95 = WIDE</span></span></div>
       <!-- F365: on the field the panel is a readout until this is HELD (1.5 s; 5 s under an MC tamper lock). A tap or a knock
            does nothing. utility.js wireRangeHold / renderRange drive it; DONE (or 10 s idle) locks it again. -->
       <button class="rhold" id="rangeHold" hidden aria-label="hold about one and a half seconds to edit the range"><span class="fill" id="rangeHoldFill"></span><span class="lbl" id="rangeHoldLbl">HOLD TO EDIT RANGE</span></button>
@@ -389,22 +558,22 @@ input[type=range]{width:100%;height:44px;accent-color:var(--team);margin:8px 0 0
     </section>
 
     <!-- the roster is for debugging, so it is folded away by default (Tony, 2026-09-24); the choice sticks per phone -->
-    <button class="ptoggle" id="btnPlayers" aria-expanded="false" aria-controls="playersPanel">SHOW PLAYERS</button>
     <section class="panel players" id="playersPanel" hidden>
+      <div class="figures" id="figures"></div>
       <h3 id="ptitle">PLAYER PHONES IN RANGE</h3>
       <div id="players"></div>
       <div class="ctally" id="ctally"></div>
     </section>
 
     <section class="panel mcjoin" id="mcjoin">
-      <h3>MISSION CONTROL CONNECTION</h3>
-      <!-- Linked, the panel folds to this one line (Tony, 2026-09-24: the address and QR controls stayed up after
-           LINKED). CHANGE unfolds it; losing the link unfolds it by itself. utility.js render() sets .linked. -->
-      <div class="mcline"><div class="hint" id="mcstateMain">AUTO-CONNECTING ON THIS WI-FI…</div><button class="btn mcchg" id="btnMcChange" hidden aria-expanded="false"><span class="unskew">CHANGE</span></button></div>
+      <!-- linked: CHANGE only (the line is in the left column). No link: SCAN QR, or ENTER ADDRESS for the form. -->
+      <button class="btn mcchg" id="btnMcChange" hidden aria-expanded="false"><span class="unskew">CHANGE MISSION CONTROL</span></button>
       <div class="mcform" id="mcform">
-      <div class="rowc"><input id="mcUrlMain" placeholder="ws://mission-control-ip:8766/ws" inputmode="url" aria-label="Mission Control address" style="flex:1;min-width:180px;height:44px;background:var(--plate2);border:1px solid var(--edge);color:var(--num);font:14px var(--m);padding:0 10px"><button class="btn" id="btnMcMain"><span class="unskew">CONNECT</span></button><button class="btn" id="btnQrMain"><span class="unskew">SCAN QR</span></button></div>
-      <div id="qrPanel" hidden><video id="qrVideo" playsinline></video><button class="btn" id="btnQrCancel"><span class="unskew">CANCEL SCAN</span></button></div>
-      <div class="hint">MC not found on this Wi-Fi? Enter its address or scan its QR.</div>
+        <button class="btn primary mcqr" id="btnQrMain"><span class="unskew">SCAN QR</span></button>
+        <button class="btn" id="btnEnterAddr"><span class="unskew">ENTER ADDRESS</span></button>
+        <div class="mcaddr"><div class="hint">OR TYPE THE ADDRESS</div>
+          <div class="rowc"><input id="mcUrlMain" placeholder="ws://mission-control-ip:8766/ws" inputmode="url" aria-label="Mission Control address"><button class="btn" id="btnMcMain"><span class="unskew">CONNECT</span></button></div></div>
+        <div id="qrPanel" hidden><video id="qrVideo" playsinline></video><button class="btn" id="btnQrCancel"><span class="unskew">CANCEL SCAN</span></button></div>
       </div>
     </section>
 
@@ -414,25 +583,39 @@ input[type=range]{width:100%;height:44px;accent-color:var(--team);margin:8px 0 0
          `utility.js render()` hides it once the phone is armed EITHER way -- an MC push, or the
          seven-tap drawer's own START button -- or once it is simply advertising (live), so a deployed
          station never keeps this one-hold exit sitting in the open. -->
-    <button id="exitHud" class="exitbtn" aria-label="hold about one second to leave utility mode and go back to your HUD"><span class="fill" id="exitFill"></span><span class="lbl unskew">STUCK? HOLD TO EXIT ▸ HUD</span></button>
+    <div class="sfoot">
+      <button class="ptoggle" id="btnPlayers" aria-expanded="false" aria-controls="playersPanel">DETAILS</button>
+      <button id="exitHud" class="exitbtn" aria-label="hold about one second to leave utility mode and go back to your HUD"><span class="fill" id="exitFill"></span><span class="lbl unskew">HOLD: BACK TO HUD</span></button>
+    </div>
 
-    <div class="foot">OPEN BRX · UTILITY ITEM</div>
   </div>
+
+  <!-- A94: the game view of an armed station (utility.js renderGame, utility-game.js). -->
+  <section class="game" id="game" hidden aria-live="polite">
+    <div class="gfill" id="gfill"></div>
+    <div class="gwrap">
+      <div class="gletter" id="gletter" hidden></div>
+      <!-- a pickup's picture: the weapon's art cut to its shape, or the overshield or ammo shape (utility-game.js paintArt) -->
+      <div class="gart" id="gart" hidden aria-hidden="true"><div class="gbox"><i class="gglow"></i><div class="gout"><div class="gshape"><i class="gphoto"></i><i class="gpaint"></i><i class="gsweep"></i></div></div></div><i class="gbar"><i></i></i></div>
+      <div class="ginfo">
+        <div class="gtitle" id="gtitle"></div>
+        <div class="gstate" id="gstate"></div>
+        <div class="gbig" id="gbig" hidden></div>
+        <div class="gsub" id="gsub" hidden></div>
+      </div>
+    </div>
+    <div class="gfoot"><span class="gwarn" id="gwarn" hidden></span><span class="ghealth" id="ghealth"></span></div>
+  </section>
 
   <!-- §5d.4: the crossing's burst of light over the whole screen (the word is inside the ring, #cflash). -->
   <div class="cburst" id="cburst" aria-hidden="true"></div>
   <!-- .cburst is position:fixed, so it stays OUTSIDE .hero: a transformed ancestor would make the hero its containing block. -->
 
-  <!-- the configuration: seven taps on ⓘ within 3 s. Everything in here keeps the ids utility.js drives. -->
+  <!-- the configuration: the ⓘ (seven taps within 3 s while in play). Everything in here keeps the ids utility.js drives. -->
   <section id="cfg" hidden aria-label="station settings">
-    <div class="cfghead"><span><span class="t">STATION SETTINGS</span><br><span class="s">HIDDEN FROM PLAYERS · CLOSES ITSELF AFTER 90 S</span></span><button class="btn ghost" id="cfgClose"><span class="unskew">CLOSE ✕</span></button></div>
+    <div class="cfghead"><span><span class="t">SETTINGS</span><br><span class="s">HIDDEN FROM PLAYERS · CLOSES ITSELF AFTER 90 S</span></span><span class="cfgbtns"><button class="btn primary" id="btnStart"><span class="unskew">START</span></button><button class="btn" id="btnHud"><span class="unskew">BACK TO HUD</span></button><button class="btn ghost" id="cfgClose"><span class="unskew">CLOSE ✕</span></button></span></div>
 
-    <div class="actions">
-      <button class="btn primary" id="btnStart"><span class="unskew">START</span></button>
-      <button class="btn" id="btnHud"><span class="unskew">BACK TO HUD</span></button>
-    </div>
-
-    <section class="panel">
+    <section class="panel cfg-mc">
       <h3>MISSION CONTROL</h3>
       <div class="hint" id="mcstate"></div>
       <!-- operator facts that are not for players (round 3: "fewer labels"): the arming allow-list and the revive count -->
@@ -442,7 +625,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--team);margin:8px 0 0
       <div class="rowc" style="margin-top:8px"><input id="mcUrl" placeholder="ws://mission-control-ip:8766/ws" inputmode="url" aria-label="Mission Control address" style="flex:1;min-width:180px;height:44px;background:var(--plate2);border:1px solid var(--edge);color:var(--num);font:14px var(--m);padding:0 10px"><button class="btn" id="btnMc"><span class="unskew">CONNECT</span></button></div>
     </section>
 
-    <section class="panel">
+    <section class="panel cfg-what">
       <h3>WHAT THIS PHONE IS</h3>
       <div class="seg" role="group" aria-label="station kind">
         <button data-kind="respawn"><span>RESPAWN<span class="def">DEFAULT</span></span></button><button data-kind="powerup"><span>POWERUP</span></button><button data-kind="extraction" hidden><span>EXTRACTION</span></button><button data-kind="bomb" hidden><span>BOMB</span></button><button data-kind="control"><span>CONTROL</span></button>
@@ -456,8 +639,8 @@ input[type=range]{width:100%;height:44px;accent-color:var(--team);margin:8px 0 0
       <div class="rowc"><button class="btn" id="idMinus" aria-label="station id down"><span class="unskew">−</span></button><span class="big" id="sidn"></span><button class="btn" id="idPlus" aria-label="station id up"><span class="unskew">+</span></button><span class="hint">must be unique on the field; MC lists the valid ids per game</span></div>
     </section>
 
-    <section class="panel">
-      <h3>RADIUS</h3>
+    <section class="panel cfg-reach">
+      <h3>HOW FAR IT REACHES</h3>
       <div class="hint">Transmit power (Android only): the smaller, the smaller the bubble.</div>
       <div class="seg" style="margin:8px 0" role="group" aria-label="transmit power">
         <button data-tx="ultraLow"><span>ULTRA LOW</span></button><button data-tx="low"><span>LOW</span></button><button data-tx="medium"><span>MEDIUM</span></button><button data-tx="high"><span>HIGH<span class="def">DEFAULT</span></span></button>
@@ -486,12 +669,21 @@ input[type=range]{width:100%;height:44px;accent-color:var(--team);margin:8px 0 0
   <script src="utility.js"></script>
   <script>
   // The gate + the drawer live in the page (utility.js owns the station; this owns who may see its settings).
+  // Out of play (no role armed, or the match is over) one tap opens it. In play it is a tamper guard: seven taps.
   (() => {
     const $ = id => document.getElementById(id); const cfg = $('cfg'), info = $('info'), infoProg = $('infoProg');
-    let taps = [], idle = null;
-    const IDLE_MS = 90000;
+    let taps = [], idle = null, guard = false, lastTap = 0;
+    const IDLE_MS = 90000, QUIET_MS = 700;
     const arm = () => { clearTimeout(idle); idle = setTimeout(close, IDLE_MS); };
-    const open = () => { cfg.hidden = false; arm(); };
+    // the run of taps that opened the panel may go on, and CLOSE sits where ⓘ was: CLOSE answers only after a quiet 700 ms
+    const open = () => { cfg.hidden = false; guard = true; lastTap = Date.now(); arm(); };
+    // armed by Mission Control or started by hand, and the match not over. Unknown (still booting) reads as in play.
+    const inPlay = () => {
+      const u = window.brxUtility; if (!u) return true;
+      return !!(u.settings.mcArmed || u.settings.live || document.documentElement.dataset.onair === '1') && !u.hillEnded();
+    };
+    const note = $('infoNote'); let noteIdle = null;
+    const showNote = on => { clearTimeout(noteIdle); note.hidden = !on; if (on) noteIdle = setTimeout(() => { note.hidden = true; }, 3000); };
     const close = () => { cfg.hidden = true; clearTimeout(idle); };
     // Field 2026-09-12: a single tap gave ZERO feedback, so a player mid-gesture could not tell it was
     // working at all. `infoProg` is that feedback ONLY -- it shows the running count and fades on a 3 s
@@ -502,12 +694,20 @@ input[type=range]{width:100%;height:44px;accent-color:var(--team);margin:8px 0 0
       if (infoProg) { infoProg.hidden = n <= 0; infoProg.textContent = n > 0 ? String(n) : ''; }
       if (n > 0) progIdle = setTimeout(() => { taps = []; if (infoProg) { infoProg.hidden = true; infoProg.textContent = ''; } }, 3000);
     };
-    info.addEventListener('click', () => {                 // seven taps within three seconds; a lone tap does nothing at all
+    info.addEventListener('click', () => {                 // in play: seven taps within three seconds, a lone tap only says so
+      if (!inPlay()) { taps = []; showProg(0); showNote(false); open(); return; }
       const now = Date.now(); taps = taps.filter(t => now - t < 3000); taps.push(now);
-      if (taps.length >= 7) { taps = []; showProg(0); if (cfg.hidden) open(); else close(); }
-      else showProg(taps.length);
+      if (taps.length >= 7) { taps = []; showProg(0); showNote(false); if (cfg.hidden) open(); else close(); }
+      else { showProg(taps.length); showNote(true); }
     });
     $('cfgClose').addEventListener('click', close);
+    cfg.addEventListener('click', e => {
+      if (!guard) return;
+      const now = Date.now(), closing = !!e.target.closest('#cfgClose');
+      // a tap on any other control says the run of taps is over
+      if (now - lastTap >= QUIET_MS || (!closing && e.target.closest('button,input'))) { guard = false; return; }
+      lastTap = now; if (closing) e.stopPropagation();
+    }, true);
     cfg.addEventListener('pointerdown', arm);                // any touch inside keeps it open a little longer
     $('cfgReset').addEventListener('click', () => {         // back to the labelled defaults: forget the saved settings and reload
       try { localStorage.removeItem('brx.utility'); } catch (_) { /* ignore */ }

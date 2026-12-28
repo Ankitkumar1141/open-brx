@@ -301,13 +301,32 @@ The phone applies it to its advert, sets MC-ARMED, and locks the config drawer. 
 the allow-list echoed for the station's own display; the authoritative allow-list players enforce is
 `config.stations` in the game bundle. Absent `game` = 0 (any). This is a **contracts A13.5** addition.
 
+**The game view (A94).** Once MC arms a phone station, its screen is the item's state, full screen (`#game`,
+`utility-game.js`). A hill takes the owner's colour, the capture fills the screen from the bottom, a contest shows both
+colours in slow stripes (5 s a cycle), and MATCH OVER shows the owner and this station's own held times. A control station's arming
+also carries `mode` (`koth`|`domination`) and, in Domination, `letter`, the one the HUD shows for that station id: the
+letter is by far the largest text, with the game's name beside it. KOTH shows the name only, and without the fields (an
+older MC) the view says CONTROL POINT. A respawn station shows READY and who can use it; a powerup shows its item, its
+state and the time to the next one. A pickup has a picture: a weapon's own art cut to its shape (the masks in
+`app/www/assets/weapons/mask/`, built by `app/tools/weapon-masks.py`; run it again when an art file changes), a shield
+with the HUD's shield bar for the overshield, or three rounds for ammo. A claim says CLAIMING and fills the shape;
+a taken item is a dark outline that refills until the next drop. A weapon with no art keeps the text layout. No team score shows, because the station does not get one. A health line names the MC
+link (or the followed game), the battery and the station id; a red bar says when the station is not on the air, two hills
+share an id, or the battery is at 20% or less. `night` in the arming dims the view, an unchanged view dims after two
+minutes, and the words drift a few pixels (burn-in). A live state stays on the view for at least 1 s, so a player on the edge of the ring cannot make it flicker; the point, its score and its advert are not held. The settings (HOW FAR IT REACHES, DETAILS, the MC box) move into the drawer
+behind the (i). A cleared or unarmed phone shows the setup view (Tony 2026-12-27): on the left what the phone is, the MC link and
+the next step; on the right one column with HOW FAR IT REACHES (strength, and a range stepper whose stops read VERY
+TIGHT to VERY WIDE), the MC controls, DETAILS (the typed dBm edge, the figures, the roster) and HOLD: BACK TO HUD. A
+hill or powerup started by hand keeps its ring on the left. A hill out of Wi-Fi keeps the letter of its last arming.
+The StickS3 does not show the letter yet (F676).
+
 **A hill's pace from MC (A77, F559).** `station_config` may carry `capture_s` (3-60 s) and `net_cap` (1-6) for a control station.
 MC's value wins on every arming that carries it; absent keeps the station's own. Unlike the range below there are no ages:
 the station keeps no edit record for these two, so a phone station's +/- edit holds only until the next arming that carries a value.
 A Stick has no +/- for them: its own value is the default or the last one MC pushed, which it saves and restores.
 
 **Range edited on the station, last edit wins (A67, F365).** An operator can change a station's RANGE (threshold)
-and STRENGTH (`tx_power`: `ultra_low`, `low`, `medium`, `high`) on the Stick itself behind a long hold, only while its station lock is unlocked. A phone station keeps its existing behaviour. The station applies it at once and reports it on every heartbeat: `threshold`/`tx_power` (applied now; a phone
+and STRENGTH (`tx_power`: `ultra_low`, `low`, `medium`, `high`) on the Stick itself behind a long hold, only while its station lock is unlocked. A phone station has the same hold on its main screen, and in play the drawer's range controls obey it too. The station applies it at once and reports it on every heartbeat: `threshold`/`tx_power` (applied now; a phone
 that cannot set its power, iOS, sends no `tx_power` and records no STRENGTH edit),
 `<field>_src` (`station` or `mc`), `<field>_edit_age_ms` (src station only) and `range_edits` (the last 8 edits,
 `seq` persisted across a reboot). MC keeps who set each value and when. A station edit newer than MC's value is
@@ -595,7 +614,7 @@ sentences are gone. ONE ring around ONE big word carries the meaning; the only o
 | **neutral / held** | neutral: a dim ring turning slowly. Held: the full ring in the owner's colour, breathing |
 | **the transition** | a one-shot burst of the new owner's colour over the whole screen, and a word inside the ring in place of the % line: **NEUTRAL** when the drain completes, **CAPTURED BY <team>** when the build completes |
 | **the % line** | the one small line under the word, readable from 2 m. The seconds-to-flip sentence, the arrow, the rate and the CONTESTED band are retired (the ring shows each of them) |
-| **who is contributing** | the roster (P-id · team · RSSI · ALIVE/DOWN · ON POINT), folded away by default behind SHOW PLAYERS: living + present = counted, team colour; **DOWN** = struck through; in range but not present = dimmed; tid 2 = CAN'T HOLD |
+| **who is contributing** | the roster (P-id · team · RSSI · ALIVE/DOWN · ON POINT), folded away by default behind DETAILS: living + present = counted, team colour; **DOWN** = struck through; in range but not present = dimmed; tid 2 = CAN'T HOLD |
 | **the tally** | possession seconds per team, persisted (§5d.6), at the foot of the roster, so the screen is still the recap sheet |
 | **motion rules** | transform and opacity only (compositor work, no per-frame JS); `prefers-reduced-motion` gets a static glow |
 
