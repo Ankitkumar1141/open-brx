@@ -64,7 +64,7 @@ jobs:
           test "$($PB -c 'Print :UIDeviceFamily' "$APP/Info.plist" | tr -d ' \n')" = "Array{1}"   # iPhone only
           SCENE=:UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0
           test "$($PB -c "Print $SCENE:UISceneDelegateClassName" "$APP/Info.plist")" = "App.SceneDelegate"
-          if $PB -c "Print $SCENE:UISceneStoryboardFile" "$APP/Info.plist" 2>/dev/null; then echo "a second web view per launch"; exit 1; fi
+          if $PB -c "Print $SCENE:UISceneStoryboardFile" "$APP/Info.plist" 2>/dev/null; then echo "a second view controller per launch"; exit 1; fi
           test -f "$APP/PrivacyInfo.xcprivacy"
           test -f "$APP/public/index.html"
           $PB -c 'Print :CFBundleDisplayName' "$APP/Info.plist"
