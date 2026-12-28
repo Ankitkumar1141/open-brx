@@ -205,7 +205,31 @@ test('F731: a freeze after the second read starts the pair again, so a slow answ
   const h = rig(); await h.arm(); h.gun.lose = () => h.netProbes() < 3;
   while (h.netProbes() < 2 && h.t < 1_020_000) await h.run(50);
   h.gun.answerMs = 700; await h.step(8000); await h.run(6000);
-  assert.ok(h.netProbes() >= 3, 'control: it asked again after the freeze'); assert.equal(h.locks.length, 0);
+  assert.equal(h.netProbes(), SPAWN_NET_PROBES, 'it asked again after the freeze, and the cap held'); assert.equal(h.locks.length, 0);
+});
+
+test('F731: the cap holds after a clock step voids a pair, and F272 finds the hang', async () => {
+  const h = rig(); await h.arm(); h.gun.hung = true;
+  while (h.netProbes() < 2 && h.t < 1_020_000) await h.run(50);
+  h.skew += 500; await h.run(16000);
+  assert.equal(h.netProbes(), SPAWN_NET_PROBES);
+  assert.equal(h.eng.state().gunLocked, true); assert.equal(h.eng.gunLocked.spawn, undefined);
+});
+
+test('F731: a void second read ends the pair, so the next read is not judged by the first one', async () => {
+  const h = rig(); await h.arm(); h.gun.lose = () => h.netProbes() < 3; h.gun.answerMs = 700;
+  while (h.netProbes() < 1 && h.t < 1_020_000) await h.run(50);
+  h.link.late = 1; while (h.netProbes() < 2 && h.t < 1_020_000) await h.run(50);
+  h.link.late = 0; await h.run(6000);
+  assert.equal(h.netProbes(), 3, 'control: the third read went out'); assert.equal(h.locks.length, 0);
+});
+
+test('F731: an answer heard before the write settled still counts after a clock step back', async () => {
+  const h = rig(); await h.arm(); h.link.settleMs = 400;
+  while (!h.spawnAt() && h.t < 1_020_000) await h.run(50);
+  await h.run(200); h.skew = -60000;
+  h.gun.hung = true; await h.run(3000);
+  assert.equal(h.netProbes(), 0); assert.equal(h.locks.length, 0);
 });
 
 test('F731: a spawn answer and the first read both lost on the air is still a healthy gun', async () => {
