@@ -1710,6 +1710,9 @@ class StationConfig(TypedDict):
     end_age_ms: NotRequired[int]      # F674: with ends_in_ms 0, how long ago MC's whistle was (an older station ignores it)
     starts_in_ms: NotRequired[int]    # A68: go-live from receipt (negative once live)
     duration_ms: NotRequired[int]     # A68: a timed match's length
+    mode: NotRequired[str]            # A94: a control station's game, "koth" or "domination" (absent: an older MC)
+    letter: NotRequired[str]          # A94: a Domination hill's name, the same letter the players' `config.stations` carries
+    night: NotRequired[bool]          # A94: a night game: the phone station dims its game view
 
 
 class StationUpdate(TypedDict):
@@ -1840,6 +1843,7 @@ class StationArmed(TypedDict):
     kind: StationKind
     team: int
     id: int
+    letter: NotRequired[str]       # A94: the hill letter that arming carried
 
 
 class StationView(TypedDict):
@@ -1855,6 +1859,7 @@ class StationView(TypedDict):
     online: bool
     attention: list[str]
     game: int
+    letter: NotRequired[str]       # A94: a Domination hill's letter now (`station_ids`), for the ARMORY card
     # A56 (S58): a powerup station's live item state as MC last told it: whether the item is there, and when it next spawns.
     item_available: NotRequired[bool]
     next_spawn_at_ms: NotRequired[int | None]

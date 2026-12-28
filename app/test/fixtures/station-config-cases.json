@@ -63,7 +63,7 @@
           "kind": "overshield",
           "amount": 75,
           "name": "OVERSHIELD",
-          "color": "#ff4fd8",
+          "color": "#b8ff3a",
           "spawn_every_s": 60,
           "first_at_s": 60
         }
@@ -88,7 +88,7 @@
           "kind": "overshield",
           "amount": 75,
           "name": "OVERSHIELD",
-          "color": "#ff4fd8",
+          "color": "#b8ff3a",
           "spawn_every_s": 60,
           "first_at_s": 60
         }

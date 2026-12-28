@@ -2660,6 +2660,7 @@ class Session:
         cfg = self._candidate_config(patch, mode)
         cfg["config_id"] = uuid.uuid4().hex[:8]
         prev_teams = list(self.teams)
+        prev_mode = self.config["mode"]
         self.config = cfg
         self.teams = list(cfg["teams"])
         self._reteam_for_config(prev_teams)
@@ -2712,6 +2713,8 @@ class Session:
                 self.lobby_pushed = False
                 self.acks = {}
                 self.station_registry.arm_stations(relock=True)   # F337 (d): no pushed game any more, so the LOAD lock goes too
+        elif mode != prev_mode:
+            self.station_registry.arm_stations()   # A94: a hill names the game, so a mode picked before LOAD reaches it now
         self._sync_game_pick_from_config()   # H2 (polish round 1): PLAY never shows a config KIT/LOBBY already moved past
         self._changed()
         return {"ok": res["ok"], "errors": res["errors"], "config": self.config}

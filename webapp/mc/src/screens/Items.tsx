@@ -291,8 +291,16 @@ function StationCard({ s, pu, departure }: { s: StationView; pu: PowerupsState; 
       {/* M3 (visual QA 2026-09-24): the name owns its row. With LOCKED and the status beside it, the name was
           cut to "RESP…" and the station id was lost, so the tags wrap on a row of their own. */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span data-station-title={s.node_id} style={{ font: F.osw(700, 18), letterSpacing: '.08em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {a ? `${KIND_SHORT[a.kind]} ${a.id}` : stick ? 'STICKS3' : 'UTILITY PHONE'}
+        {/* A94: in Domination the hill's letter leads the card, so the host carries A, B and C out to the right places. It is
+            the letter the station and the players' HUD show. */}
+        <span style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0 }}>
+          {s.letter && <span data-station-letter={s.node_id} aria-label={`Hill ${s.letter}`} style={{ font: F.osw(700, 44), lineHeight: '60px', width: 60, height: 60, flexShrink: 0, textAlign: 'center', color: T.ink, border: `2px solid ${T.acc}`, background: 'rgba(57,180,255,.12)' }}>{s.letter}</span>}
+          <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+            <span data-station-title={s.node_id} style={{ font: F.osw(700, 18), letterSpacing: '.08em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {s.letter ? `HILL ${s.letter}` : a ? `${KIND_SHORT[a.kind]} ${a.id}` : stick ? 'STICKS3' : 'UTILITY PHONE'}
+            </span>
+            {s.letter && a && <Micro>{KIND_SHORT[a.kind]} {a.id}</Micro>}
+          </span>
         </span>
         <span data-station-tags={s.node_id} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {statusAlertId ? <AlertTag id={statusAlertId}>{status}</AlertTag> : <Tag color={T.ok} ink={T.accInk}>{status}</Tag>}

@@ -13,7 +13,9 @@ import { makeEl } from './_helpers.mjs';
 const elements = new Map();
 function elFor(id) { if (!elements.has(id)) elements.set(id, makeEl(id)); return elements.get(id); }
 
-global.document = { getElementById: elFor, querySelectorAll: () => [], documentElement: { dataset: {} }, activeElement: null };
+// one strength chip as the drawer draws it: outside #range, so no `closest` match
+const drawerChip = Object.assign(makeEl('drawerTxLow'), { dataset: { tx: 'low' }, closest: () => null });
+global.document = { getElementById: elFor, querySelectorAll: sel => (sel === '[data-tx]' ? [drawerChip] : []), documentElement: { dataset: {} }, activeElement: null };
 global.window = {};
 // Node >=21 already defines a read-only `navigator` global (its own, unrelated `userAgent` object), so a
 // plain assignment throws -- redefine the property instead of setting it.
@@ -54,6 +56,15 @@ const { decodeUuid } = await import('../src/beacon.js');
 const arm = { kind: 'respawn', team: 1, id: 3, game: 9, valid_ids: [3] };
 const advertThr = () => decodeUuid(api.stationUuid()).threshold;
 const src = f => api.range.src(f);
+
+test('a station that linked to MC before a restart does not say it has no Mission Control', () => {
+  const was = { live: api.settings.live, at: api.settings.mcLastBoundAt };
+  api.settings.live = true; api.settings.mcLastBoundAt = 1; elFor('qrPanel').hidden = true;
+  try {
+    api.render();
+    assert.doesNotMatch(elFor('setupNext').textContent, /with no Mission Control/);
+  } finally { api.settings.live = was.live; api.settings.mcLastBoundAt = was.at; api.render(); }
+});
 
 test('A67: MC\'s threshold 0 is the station\'s own default, and MC is the source', async () => {
   await api.applyStationConfig({ ...arm, threshold: -60, threshold_age_ms: 1000 });
@@ -183,4 +194,84 @@ test('A67: an edit made offline waits to sync, and the first beat after reconnec
   const again = api.statusBody().range_edits;
   assert.deepEqual(again.map(e => e.seq), first.body.range_edits.map(e => e.seq), 'the whole list is restated on the next beat');
   api.transport.close();
+});
+
+test('F365: in play the drawer\'s range controls change nothing until the hold opens editing', async () => {
+  await api.applyStationConfig({ ...arm, threshold: -60, threshold_age_ms: 0, tx_power: 'high', tx_power_age_ms: 0 });
+  api.settings.mcArmed = true;
+  const slider = elFor('thrRange'), seq = api.range.st.seq;
+  const drag = to => { slider.oninput({ target: { value: String(to) } }); slider.onchange({ target: { value: String(to) } }); };
+  try {
+    drag(-40);
+    assert.equal(api.settings.threshold, -60, 'the slider is refused');
+    drawerChip.onclick();
+    assert.equal(api.settings.tx, 'high', 'a strength chip is refused');
+    api.presence.players = () => [{ id: 1, rssi: -50 }];
+    elFor('btnSet').onclick();
+    assert.equal(api.settings.threshold, -60, 'SET FROM NEAREST PLAYER is refused');
+    assert.equal(api.range.st.seq, seq, 'nothing is recorded');
+
+    api.openRangeEdit();
+    drag(-40);
+    assert.equal(api.settings.threshold, -40, 'open: the slider edits');
+    drawerChip.onclick();
+    assert.equal(api.settings.tx, 'low');
+  } finally { api.settings.mcArmed = false; delete api.presence.players; }
+});
+
+test('F365: a QR scan in the edit window holds the window open until the scan ends', async () => {
+  const stream = { getTracks: () => [] };
+  navigator.mediaDevices = { getUserMedia: async () => stream };
+  Object.assign(elFor('qrVideo'), { parentNode: {}, play: async () => {} });
+  document.createElement = () => ({ getContext: () => null });
+  global.requestAnimationFrame = () => 0;   // one frame: the camera never shows a code here
+  const idle = async () => { await new Promise(r => realSetTimeout(r, 40)); api.render(); };
+  api.settings.mcArmed = true;
+  try {
+    api.setRangeIdleMs(20);
+    api.openRangeEdit();
+    await elFor('btnQrMain').onclick();
+    await idle();
+    assert.equal(api.rangeEditing, true, 'still open while the camera looks');
+    elFor('btnQrCancel').onclick();
+    api.render();
+    assert.equal(api.rangeEditing, true, 'the 10 s starts again when the scan ends');
+    await idle();
+    assert.equal(api.rangeEditing, false, 'then it locks as usual');
+  } finally { api.settings.mcArmed = false; delete navigator.mediaDevices; api.setRangeIdleMs(10_000); api.render(); }
+});
+
+const tickIdle = async () => { await new Promise(r => realSetTimeout(r, 40)); api.render(); };
+
+test('F365: a cancelled scan that fails late does not end the scan after it', async () => {
+  let failFirst, calls = 0;
+  navigator.mediaDevices = { getUserMedia: () => (++calls === 1 ? new Promise((_, no) => { failFirst = no; }) : Promise.resolve({ getTracks: () => [] })) };
+  api.settings.mcArmed = true;
+  try {
+    api.setRangeIdleMs(20);
+    api.openRangeEdit();
+    const first = elFor('btnQrMain').onclick();
+    elFor('btnQrCancel').onclick();
+    await elFor('btnQrMain').onclick();
+    failFirst(new Error('denied'));
+    await first;
+    assert.equal(elFor('qrPanel').hidden, false, 'the second scan keeps its panel');
+    await tickIdle();
+    assert.equal(api.rangeEditing, true);
+    elFor('btnQrCancel').onclick();
+  } finally { api.settings.mcArmed = false; delete navigator.mediaDevices; api.setRangeIdleMs(10_000); api.render(); }
+});
+
+test('F365: a scan that cannot read a frame ends, so the window can lock', async () => {
+  navigator.mediaDevices = { getUserMedia: async () => ({ getTracks: () => [] }) };
+  elFor('qrVideo').videoWidth = 1;   // a frame to read, and the harness canvas has no context
+  api.settings.mcArmed = true;
+  try {
+    api.setRangeIdleMs(20);
+    api.openRangeEdit();
+    await elFor('btnQrMain').onclick();
+    assert.equal(elFor('qrPanel').hidden, true);
+    await tickIdle();
+    assert.equal(api.rangeEditing, false);
+  } finally { api.settings.mcArmed = false; delete navigator.mediaDevices; delete elFor('qrVideo').videoWidth; api.setRangeIdleMs(10_000); api.render(); }
 });
