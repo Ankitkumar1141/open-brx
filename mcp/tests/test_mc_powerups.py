@@ -13,6 +13,7 @@ from _session import head_of
 import argparse
 import random
 import re
+from pathlib import Path
 
 from brx_mcp.mc import envelope as E
 from brx_mcp.mc import powerups as PU
@@ -1030,13 +1031,20 @@ def test_the_ledger_follows_a_clock_and_a_push_replaced_on_a_live_session():
 # --------------------------------------------------------------------------- the AMMO item (Tony, field 2026-10-17)
 def test_the_ammo_preset_is_a_refill_item_with_its_own_schedule():
     item = PU.expand("ammo", WeaponCatalog())
-    assert item == {"kind": "ammo", "name": "AMMO", "color": "#9be22d", "refill": "spawn",
+    assert item == {"kind": "ammo", "name": "AMMO", "color": "#dfe8f2", "refill": "spawn",
                     "spawn_every_s": PU.AMMO_SPAWN_EVERY_S, "first_at_s": PU.AMMO_SPAWN_EVERY_S}
     assert PU.AMMO_SPAWN_EVERY_S == 60
     assert PU.invalid_reason(item) is None
     assert PU.preset_of(item) == "ammo"
     # CONTROL: the other presets still map to themselves
     assert PU.preset_of(PU.expand("overshield", WeaponCatalog())) == "overshield"
+
+
+def test_the_overshield_is_the_hud_overshield_lime():
+    """A94: one colour for the overshield on the station, the HUD pickup card and the HUD shield bar (`--svos`)."""
+    hud = (Path(__file__).resolve().parents[2] / "app" / "www" / "index.html").read_text(encoding="utf-8")
+    lime = re.search(r"\.svm\{[^}]*--svos:(#[0-9a-f]{6})", hud).group(1)
+    assert PU.expand("overshield", WeaponCatalog())["color"] == lime
 
 
 def test_the_ammo_colour_is_clear_of_the_team_colours_and_the_other_presets():

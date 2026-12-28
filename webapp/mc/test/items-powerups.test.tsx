@@ -284,7 +284,7 @@ describe('ITEMS — the ?mock backend speaks A56', () => {
     const pv = await api.getPowerups();
     expect(pv.enabled).toBe(true);
     expect(pv.presets.map(p => p.preset)).toEqual(['rockets', 'rail_gun', 'overshield', 'ammo']);
-    expect(pv.presets[3].item).toEqual({ kind: 'ammo', refill: 'spawn', name: 'AMMO', color: '#9be22d', spawn_every_s: 60, first_at_s: 60 });
+    expect(pv.presets[3].item).toEqual({ kind: 'ammo', refill: 'spawn', name: 'AMMO', color: '#dfe8f2', spawn_every_s: 60, first_at_s: 60 });
     await expect(api.putStation(NODE, { kind: 'powerup', team: 'any', id: 4, item_preset: 'ammo', charges: 2 })).rejects.toThrow(/CHARGES ONLY APPLIES TO A WEAPON/);
     await expect(api.putStation(NODE, { kind: 'powerup', team: 'any', id: 4, item_preset: 'ammo', amount: 50 })).rejects.toThrow(/AMOUNT ONLY APPLIES TO AN OVERSHIELD/);
     expect(pv.presets[0].item).toMatchObject({ kind: 'weapon', weapon_id: 'rocket_launcher', spawn_every_s: 120, first_at_s: 120 });
@@ -598,7 +598,7 @@ describe('polish round 1: the lows on the ITEMS card', () => {
 describe('ITEMS — the AMMO item detail', () => {
   it('reads as a reserve top-up, never a charge count', async () => {
     const { itemDetail } = await import('../src/ui/powerupData');
-    expect(itemDetail({ kind: 'ammo', refill: 'spawn', name: 'AMMO', color: '#9be22d', spawn_every_s: 60, first_at_s: 60 })).toBe('TOPS UP RESERVE');
-    expect(itemDetail({ kind: 'overshield', amount: 75, name: 'O', color: '#ff4fd8', spawn_every_s: 60, first_at_s: 60 })).toBe('+75 SHIELD');
+    expect(itemDetail({ kind: 'ammo', refill: 'spawn', name: 'AMMO', color: '#dfe8f2', spawn_every_s: 60, first_at_s: 60 })).toBe('TOPS UP RESERVE');
+    expect(itemDetail({ kind: 'overshield', amount: 75, name: 'O', color: '#b8ff3a', spawn_every_s: 60, first_at_s: 60 })).toBe('+75 SHIELD');
   });
 });

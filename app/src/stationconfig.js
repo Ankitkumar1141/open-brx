@@ -16,7 +16,7 @@ const isInt = v => typeof v === 'number' && Number.isSafeInteger(v);   // the St
  * @returns {{ok: false, refused: string} | {ok: true, kind: string, team: number, id: number, game: number,
  *   valid_ids: number[]|null, lock_s: number, item: object|null, threshold: unknown, threshold_age_ms: unknown,
  *   tx_power: unknown, tx_power_age_ms: unknown, starts_in_ms: number|null, ends_in_ms: number, end_age_ms: number, capture_s: number|null,
- *   net_cap: number|null}}
+ *   net_cap: number|null, mode: 'koth'|'domination'|null, letter: string|null, night?: boolean}}
  */
 export function parseStationConfig(body) {
   const no = refused => ({ ok: /** @type {false} */ (false), refused });
@@ -45,5 +45,10 @@ export function parseStationConfig(body) {
     // F559: a hill's pace from MC, integers in 3-60 s and 1-6; anything else is null and the station keeps its own
     capture_s: isInt(b.capture_s) && b.capture_s >= HILL_CAPTURE_S_MIN && b.capture_s <= HILL_CAPTURE_S_MAX ? b.capture_s : null,
     net_cap: isInt(b.net_cap) && b.net_cap >= HILL_NET_CAP_MIN && b.net_cap <= HILL_NET_CAP_MAX ? b.net_cap : null,
+    // A94: a control station's game name and, in Domination, its letter (the players' HUD shows the same one). Absent from
+    // an older MC, and on any other kind: null, and the screen is as before. The Stick does not read them (F676).
+    mode: b.kind === 'control' && (b.mode === 'koth' || b.mode === 'domination') ? b.mode : null,
+    letter: b.kind === 'control' && b.mode === 'domination' && typeof b.letter === 'string' && /^[A-Z0-9]{1,3}$/.test(b.letter) ? b.letter : null,
+    ...(b.night === true ? { night: true } : {}),
   };
 }

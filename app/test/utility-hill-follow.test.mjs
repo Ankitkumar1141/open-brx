@@ -292,3 +292,15 @@ test('F677: clear_station stops the advert and unarms the station, and it stays 
   await api.applyStationConfig({ ...hill, game: 100 });   // a new role arms it again, for the tests after this one
   assert.equal(api.statusBody().armed, true);
 });
+
+test('A94: a following hill whose game MC ended shows the next game\'s countdown, not MATCH OVER', async () => {
+  await api.applyStationConfig({ ...hill, id: 9, game: 70 });
+  stand(3000, [{ id: 3, team: RED, game: 70, live: true }]);
+  await api.applyStationConfig({ ...hill, game: 70, ends_in_ms: 0 });
+  api.render();
+  assert.equal(elFor('gstate').textContent, 'MATCH OVER');
+  await api.applyStationConfig({ ...hill, game: 71, starts_in_ms: 9000, ends_in_ms: 60_000 });
+  api.render();
+  assert.equal(elFor('gstate').textContent, 'WAITING');
+  assert.match(elFor('gsub').textContent, /^STARTS IN 0:0\d$/);
+});
