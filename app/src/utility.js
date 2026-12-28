@@ -1316,9 +1316,9 @@ function wireRangeHold() {
   });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture']) btn.addEventListener(ev, e => { if (activePointer === e.pointerId) stop(); });
   btn.addEventListener('keydown', e => {
-    if ((e.key !== ' ' && e.key !== 'Enter') || e.repeat) return;
-    e.preventDefault();
-    if (start()) activeKey = e.key;
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    e.preventDefault();   // the repeats of a held Enter too: each would send a `detail === 0` click and skip the hold
+    if (!e.repeat && start()) activeKey = e.key;
   });
   btn.addEventListener('keyup', e => { if (e.key !== activeKey) return; e.preventDefault(); stop(); });
   btn.addEventListener('blur', stop);
@@ -1530,9 +1530,9 @@ function wireExit() {
     btn.addEventListener(ev, e => { if (activePointer === e.pointerId) stop(); });
   }
   btn.addEventListener('keydown', e => {
-    if ((e.key !== ' ' && e.key !== 'Enter') || e.repeat) return;
-    e.preventDefault();
-    if (start()) activeKey = e.key;
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    e.preventDefault();   // the repeats of a held Enter too: each would send a `detail === 0` click and skip the hold
+    if (!e.repeat && start()) activeKey = e.key;
   });
   btn.addEventListener('keyup', e => {
     if (e.key !== activeKey) return;

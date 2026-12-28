@@ -230,6 +230,11 @@ test('F365: a screen reader\'s click opens the range in play; a tap does not', (
   try {
     click(1);
     assert.equal(api.rangeEditing, false, 'a tap is no hold');
+    let stopped = 0; global.requestAnimationFrame = () => 0; global.cancelAnimationFrame = () => {};
+    for (const repeat of [false, true, true]) holdOn.keydown({ key: 'Enter', repeat, preventDefault() { stopped++; } });
+    holdOn.keyup({ key: 'Enter', preventDefault() {} });
+    assert.equal(stopped, 3, 'a held key sends no click of its own: it needs the full hold');
+    assert.equal(api.rangeEditing, false);
     click(0);
     assert.equal(api.rangeEditing, true);
   } finally { close(); api.settings.mcArmed = false; api.render(); }
