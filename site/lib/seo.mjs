@@ -19,11 +19,11 @@ export function describe(body) {
 
 // The questions on a page: each h3 and everything up to the next heading, taken from the HTML that the page shows.
 // Links become absolute, because a reader of the markup has no page to resolve them against.
-export function questions(html, base) {
+export function questions(html, pageUrl) {
   return [...html.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>([\s\S]*?)(?=<h[1-6][ >]|$)/g)].map(([, name, answer]) => ({
     '@type': 'Question',
     name: unescapeHtml(name.replace(/<[^>]+>/g, '')).trim(),
-    acceptedAnswer: { '@type': 'Answer', text: answer.trim().replace(/href="(?=\/)/g, `href="${base}`) },
+    acceptedAnswer: { '@type': 'Answer', text: answer.trim().replace(/href="([^"]*)"/g, (_, to) => `href="${new URL(to, pageUrl)}"`) },
   }));
 }
 const unescapeHtml = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
@@ -38,15 +38,15 @@ export const jsonLd = nodes => nodes.length
   ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': nodes }).replace(/</g, '\\u003c')}</script>`
   : '';
 
-// The day each source file last changed, from git: { 'platform/faq.md': '2026-12-28' }. A shallow clone gives every
+// The day each source file last changed, from git: { 'docs/platform/faq.md': '2026-12-28' }. A shallow clone gives every
 // file the date of its newest commit, so it gives no dates at all: a sitemap with no date is better than a false one.
-export function changedDays(docs) {
-  const git = (...args) => execFileSync('git', ['-C', docs, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 });
+export function changedDays(repo) {
+  const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 });
   const days = {};
   try {
     if (git('rev-parse', '--is-shallow-repository').trim() !== 'false') return days;
     let day;
-    for (const line of git('log', '--format=@%cs', '--name-only', '--relative', '--', 'platform', 'manual').split('\n')) {
+    for (const line of git('log', '--format=@%cs', '--name-only', '--', 'docs/platform', 'docs/manual', 'webapp/download/build.json').split('\n')) {
       if (line.startsWith('@')) day = line.slice(1);
       else if (line) days[line] ??= day;
     }

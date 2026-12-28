@@ -19,7 +19,7 @@ If something is not on this page, it is not a feature. Adopted 2026-09-09 (see `
 | `docs/platform/leds.md` | `/docs/leds` | What the lights mean in a game |
 | `docs/platform/download.md` | `/download` | Download |
 | `docs/platform/faq.md` | `/faq` | Questions and answers |
-| `docs/platform/privacy.md` | `/privacy` | Privacy policy (the store listings link it) |
+| `docs/platform/privacy.md` | `/privacy` | Privacy policy (for the store listings) |
 | `docs/manual/index.md` | `/manual` | Everything known about the Battle Company BRX. One place. |
 | `docs/manual/hardware.md` | `/manual/hardware` | Meet the BRX |
 | `docs/manual/operate.md` | `/manual/operate` | Operating the BRX |
@@ -147,7 +147,8 @@ For each file: `<slug>/index.html` and `<slug>.md` (a byte-for-byte copy of the 
   showing FAQ results on 7 May 2026, so this markup is for other readers.
 - **Left out on purpose.** Ratings, because none exist. `Article`, because these pages are not news or blog posts.
   `VideoObject`, because Google shows a video result only for a page that is mainly about one video.
-- **Sitemap dates.** `lastmod` is the day of the last commit to the page's source, not `Last verified`. A shallow clone
+- **Sitemap dates.** `lastmod` is the day of the last commit to the page's source, not `Last verified`, or of the last app
+  release on a page that shows its version. A shallow clone
   cannot know that day, so a build in one writes no `lastmod`.
 - **Markdown copies.** `_headers` names the HTML page as the canonical one for each `.md` copy, and keeps
   `llms-full.txt` and the HUD demo out of search. The 404 page has `noindex`, because Cloudflare serves `/404` with a

@@ -1,10 +1,11 @@
 // What search engines and AI tools read: titles, descriptions, share cards, JSON-LD, the sitemap, response headers and
 // llms.txt. Every page in the sitemap gets the same checks, so a new page cannot ship without its tags.
 import { test, expect } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { changedDays, describe, questions } from '../lib/seo.mjs';
+import { describe, questions } from '../lib/seo.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const WEB = path.join(REPO, 'webapp');
@@ -91,7 +92,6 @@ test('the home page names the site and the software, and claims no rating', asyn
   const t = await tags(page), [site] = nodes(t, 'WebSite'), [app] = nodes(t, 'SoftwareApplication');
   expect([site.name, site.url]).toEqual(['Open BRX', `${SITE}/`]);
   expect([app.name, app.url, app.offers.price]).toEqual(['Open BRX', `${SITE}/`, '0']);
-  await expect(page.locator('main')).toContainText(`v${app.softwareVersion}`);   // the version that the page shows
   expect(app.aggregateRating ?? app.review).toBeUndefined();
 });
 
@@ -131,9 +131,15 @@ test('the error page stays out of search', async ({ page }) => {
 test('the sitemap lists every page, dated by its last change', () => {
   const rows = [...read('sitemap.xml').matchAll(/<url><loc>([^<]+)<\/loc>(?:<lastmod>([^<]+)<\/lastmod>)?<\/url>/g)];
   expect(rows.map(r => r[1].slice(SITE.length))).toEqual(urls());
-  const days = changedDays(path.join(REPO, 'docs'));   // {} in a shallow clone, and then no page has a date
-  const files = Object.values(manifest().twins);
-  expect(rows.map(r => r[2])).toEqual(files.map(f => days[f]));
+  // the same dates from git, one file at a time. A shallow clone cannot know them, and then no page has a date.
+  const git = (...args) => execFileSync('git', ['-C', REPO, ...args], { encoding: 'utf8' }).trim();
+  const shallow = git('rev-parse', '--is-shallow-repository') !== 'false';
+  const day = (...files) => shallow ? undefined : git('log', '-1', '--format=%cs', '--', ...files);
+  const twins = manifest().twins;
+  for (const [i, file] of Object.values(twins).entries()) {
+    const release = ['/index.md', '/platform.md', '/download.md'].includes(Object.keys(twins)[i]) ? ['webapp/download/build.json'] : [];
+    expect(rows[i][2], file).toBe(day(`docs/${file}`, ...release));
+  }
   expect(read('robots.txt')).toContain(`Sitemap: ${SITE}/sitemap.xml`);
 });
 
@@ -162,7 +168,7 @@ test('a description is whole sentences from the opening prose', () => {
 });
 
 test('question markup keeps the text of a heading and ends at the next one', () => {
-  const [a, b, ...rest] = questions('<h3 id="a">A &amp; <code>b</code>?</h3>\n<p>See <a href="/x/">x</a>.</p>\n<h2>Next</h2><p>no</p><h3>C?</h3><p>c</p>', 'https://s');
-  expect(a).toEqual({ '@type': 'Question', name: 'A & b?', acceptedAnswer: { '@type': 'Answer', text: '<p>See <a href="https://s/x/">x</a>.</p>' } });
+  const [a, b, ...rest] = questions('<h3 id="a">A &amp; <code>b</code>?</h3>\n<p>See <a href="/x/">x</a>, <a href="#y">y</a>, <a href="//e.org/z">z</a>.</p>\n<h2>Next</h2><p>no</p><h3>C?</h3><p>c</p>', 'https://s.org/faq/');
+  expect(a).toEqual({ '@type': 'Question', name: 'A & b?', acceptedAnswer: { '@type': 'Answer', text: '<p>See <a href="https://s.org/x/">x</a>, <a href="https://s.org/faq/#y">y</a>, <a href="https://e.org/z">z</a>.</p>' } });
   expect([b.name, b.acceptedAnswer.text, rest]).toEqual(['C?', '<p>c</p>', []]);
 });

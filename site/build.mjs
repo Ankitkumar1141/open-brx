@@ -37,16 +37,17 @@ const REPO_PUBLIC = true;
 // search description when the opening paragraph does not describe the page. `faq` marks up each ### as a question.
 const PAGES = [
   { file: 'platform/index.md', slug: '/', section: 'root', nav: null, layout: 'landing', seo: 'Open BRX: free laser tag software for Battle Company BRX',
-    desc: 'Free, open-source software that runs laser tag matches on stock Battle Company BRX taggers. A laptop sets up the match, and a phone rides each tagger.' },
+    desc: 'Free, open-source software that runs laser tag matches on Battle Company BRX taggers (Gen2 and Gen3). A laptop sets up the match, and a phone rides each tagger.' },
   { file: 'platform/platform.md', slug: '/platform', section: 'platform', nav: null, layout: 'landing', seo: 'The Open BRX platform: Mission Control, app and brx-mcp',
-    desc: "Run laser tag matches on stock Battle Company BRX taggers: Mission Control on a laptop, the Open BRX app on each player's phone, and brx-mcp underneath." },
-  { file: 'platform/arsenal.md', slug: '/arsenal', section: 'platform', nav: null, layout: 'landing', seo: 'BRX weapons and loadouts | Open BRX' },
+    desc: "Run laser tag matches on Battle Company BRX taggers (Gen2 and Gen3): Mission Control on a laptop, an app on each player's phone, and brx-mcp underneath." },
+  { file: 'platform/arsenal.md', slug: '/arsenal', section: 'platform', nav: null, layout: 'landing', seo: 'Weapons and loadouts in Open BRX' },
   { file: 'platform/docs.md', slug: '/docs', section: 'docs', nav: 'Overview', layout: 'doc',
     desc: 'How to install Open BRX, run a match on Battle Company BRX taggers, set up modes and stations, and read the lights.' },
   { file: 'platform/features.md', slug: '/docs/features', section: 'docs', nav: 'Features', layout: 'doc', seo: 'Features and how well each is tested | Open BRX' },
   { file: 'platform/install.md', slug: '/docs/install', section: 'docs', nav: 'Install', layout: 'doc', seo: 'Install the app and Mission Control | Open BRX',
     desc: 'Install the Open BRX app on a phone and Mission Control on a Windows, macOS or Linux laptop, then make first contact with your BRX tagger.' },
-  { file: 'platform/run.md', slug: '/docs/run-a-game', section: 'docs', nav: 'Run a match', layout: 'doc', seo: 'How to run a BRX laser tag match | Open BRX' },
+  { file: 'platform/run.md', slug: '/docs/run-a-game', section: 'docs', nav: 'Run a match', layout: 'doc', seo: 'How to run a BRX laser tag match | Open BRX',
+    desc: 'How to get from a bag of taggers to a finished game with a scoreboard: with a phone on each tagger, or with one laptop and no player phones.' },
   { file: 'platform/stations.md', slug: '/docs/stations', section: 'docs', nav: 'Stations', layout: 'doc' },
   { file: 'platform/modes.md', slug: '/docs/modes', section: 'docs', nav: 'Modes and setup', layout: 'doc' },
   { file: 'platform/leds.md', slug: '/docs/leds', section: 'docs', nav: 'The lights', layout: 'doc' },
@@ -180,7 +181,7 @@ function readPage(p) {
   const cut = pick.slice(0, 160);
   const clause = Math.max(cut.lastIndexOf(','), cut.lastIndexOf(':'), cut.lastIndexOf(';'));
   const blurb = pick.length <= 160 ? pick : (clause > 60 ? cut.slice(0, clause) : cut.replace(/\s+\S*$/, '')) + '.';
-  return { ...p, title, lastVerified: lv ? lv[1] : null, body, source: raw, blurb, desc: p.desc || describe(body) || blurb };
+  return { ...p, title, lastVerified: lv ? lv[1] : null, body, source: raw, blurb, desc: p.desc || describe(body) || (/^[A-Z]/.test(blurb) ? blurb : '') };
 }
 
 // ---- render (doc layout) ------------------------------------------------------------------------
@@ -317,14 +318,14 @@ function schemaFor(page, content) {
     { '@type': 'WebSite', '@id': `${SITE}/#website`, name: 'Open BRX', url: `${SITE}/`, description: page.desc, inLanguage: 'en' },
     { '@type': 'SoftwareApplication', '@id': `${SITE}/#software`, name: 'Open BRX', applicationCategory: 'GameApplication',
       operatingSystem: 'Android, Windows, macOS, Linux', description: page.desc, url: `${SITE}/`, image: SITE + SHARE.href,
-      softwareVersion: facts.release.version, downloadUrl: `${SITE}/download/`, license: 'https://opensource.org/licenses/MIT',
+      installUrl: `${SITE}/download/`, license: 'https://opensource.org/licenses/MIT',
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, sameAs: [GITHUB] },
   ];
   const label = p => (PLACES.find(([href]) => href === url(p.slug)) || [])[1] || p.title;
   const trail = pages.filter(p => p.slug === '/' || page.slug === p.slug || page.slug.startsWith(p.slug + '/'));
   return [
     breadcrumbs(trail.map(p => ({ name: label(p), url: at(p) }))),
-    ...(page.faq ? [{ '@type': 'FAQPage', '@id': `${at(page)}#faq`, url: at(page), name: page.title, mainEntity: questions(content, SITE) }] : []),
+    ...(page.faq ? [{ '@type': 'FAQPage', '@id': `${at(page)}#faq`, url: at(page), name: page.title, mainEntity: questions(content, at(page)) }] : []),
   ];
 }
 
@@ -419,6 +420,7 @@ for (const p of pages) {
   const bm = p.source.match(BLOCK_MARKER);
   if (bm) problems.push(`${p.file}: leftover block marker ${bm[0]}`);
   for (const g of p.source.match(/[✅📖🔍👥🧪📐🚧]/gu) || []) problems.push(`${p.file}: provenance mark ${g}`);
+  if (!p.desc) problems.push(`${p.file}: no opening paragraph to describe the page in search: set desc on its row in PAGES`);
   if (/^src:/m.test(p.source)) problems.push(`${p.file}: src: citation`);
   // A visitor does not care which repo file a fact came from; the footer links the repository.
   if (/^##+ Sources\b/m.test(p.source)) problems.push(`${p.file}: per-page Sources section`);
@@ -611,8 +613,10 @@ for (const p of pages.filter(p => p.layout === 'doc')) {
 write('data/search.json', JSON.stringify(index));
 
 write('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
-const changed = changedDays(DOCS);
-write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${built.map(p => `<url><loc>${SITE}${url(p.slug)}</loc>${changed[p.file] ? `<lastmod>${changed[p.file]}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
+const changed = changedDays(REPO);
+// a new app release changes the pages that show its version, with no edit to their Markdown
+const lastmod = p => [changed[`docs/${p.file}`], /```data\n(release|download)\n/.test(p.body) && changed['webapp/download/build.json']].filter(Boolean).sort().at(-1);
+write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${built.map(p => `<url><loc>${SITE}${url(p.slug)}</loc>${lastmod(p) ? `<lastmod>${lastmod(p)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
 write('_headers', headersFile(built.map(p => ({ md: twinOf(p.slug), html: SITE + url(p.slug) }))));
 write('llms.txt', llmsTxt({ site: SITE, github: GITHUB, pages: built.map(p => ({ name: p.title, md: twinOf(p.slug), desc: p.desc })) }));
 write('llms-full.txt', built.map(p => `<!-- ${SITE}${url(p.slug)} -->\n\n${p.source}`).join('\n\n---\n\n'));
