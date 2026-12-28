@@ -132,7 +132,7 @@ def _slow_start(*, stop=False, fail=False):
     import threading
     from brx_mcp.mc.__main__ import _advertise
     from brx_mcp.mc.net import NetServer
-    out, got, release = io.StringIO(), {}, threading.Event()
+    out, got, entered, release = io.StringIO(), {}, threading.Event(), threading.Event()
 
     def go():
         net = got["net"] = NetServer()
@@ -141,6 +141,7 @@ def _slow_start(*, stop=False, fail=False):
         real = _FakeZeroconf.register_service
 
         def register(self, info):
+            entered.set()
             assert release.wait(20)
             if fail:
                 raise OSError("no multicast")
@@ -149,6 +150,7 @@ def _slow_start(*, stop=False, fail=False):
         async def run():
             try:
                 got["first"] = await _advertise(net.advertise_mdns, timeout=0)
+                assert await asyncio.to_thread(entered.wait, 20)
                 if stop:
                     net._server = None
                     await net.stop()
