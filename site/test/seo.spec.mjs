@@ -87,6 +87,13 @@ test('a page two levels down names its section in the trail', async ({ page }) =
   expect(nodes(await tags(page), 'BreadcrumbList')[0].itemListElement.map(i => i.name)).toEqual(['Open BRX', 'Platform docs', 'Install']);
 });
 
+test('every icon that a page names is there, for browsers, search and a phone home screen', async ({ page, request }) => {
+  await page.goto('/faq/', { waitUntil: 'domcontentloaded' });
+  const icons = await page.locator('head link[rel="icon"], head link[rel="apple-touch-icon"]').evaluateAll(ls => ls.map(l => l.getAttribute('href')));
+  expect(icons).toEqual(['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png']);
+  for (const href of icons) expect((await request.get(href)).headers()['content-type'], href).toMatch(/^image\//);
+});
+
 test('the home page keeps the tag that proves to Google who owns the site', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('head meta[name="google-site-verification"]')).toHaveAttribute('content', 'dqkeBO5eXf9f7VANfu2CLu-SRpkbxzj92F_EQl4XggY');

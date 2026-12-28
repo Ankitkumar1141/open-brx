@@ -145,6 +145,8 @@ For each file: `<slug>/index.html` and `<slug>.md` (a byte-for-byte copy of the 
   `BreadcrumbList`. A row with `faq: true` also gets a `FAQPage`: each `###` is a question, and the text up to the next
   heading is its answer. The build takes both from the page's own HTML, so never write an answer twice. Google stopped
   showing FAQ results on 7 May 2026, so this markup is for other readers.
+- **Icons.** `webapp/favicon.svg` is the source: the blue slash on a dark tile. `site/public/favicon.ico` (16, 32 and 48
+  pixels) and `site/public/apple-touch-icon.png` (180 pixels, square corners) are renders of it: change all three together.
 - **Google tag.** The home page carries the `google-site-verification` tag for Search Console. Do not remove it: Google
   checks it again later.
 - **Left out on purpose.** Ratings, because none exist. `Article`, because these pages are not news or blog posts.
