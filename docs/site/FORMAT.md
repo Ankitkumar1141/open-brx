@@ -18,6 +18,7 @@ If something is not on this page, it is not a feature. Adopted 2026-09-09 (see `
 | `docs/platform/modes.md` | `/docs/modes` | Modes and game setup |
 | `docs/platform/leds.md` | `/docs/leds` | What the lights mean in a game |
 | `docs/platform/download.md` | `/download` | Download |
+| `docs/platform/faq.md` | `/faq` | Questions and answers |
 | `docs/platform/privacy.md` | `/privacy` | Privacy policy (the store listings link it) |
 | `docs/manual/index.md` | `/manual` | Everything known about the Battle Company BRX. One place. |
 | `docs/manual/hardware.md` | `/manual/hardware` | Meet the BRX |
