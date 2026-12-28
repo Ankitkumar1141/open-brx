@@ -283,11 +283,11 @@ passive beacon: it needs **no** MC contact for the rest of the game (same island
 **A utility phone finds MC again (F443, F729).** Its sweep takes the phone's own /24 first (F696). An address that discovery remembered gives way to a sweep hit once
 its dial has had no open socket for 3 s. An address the operator named (typed or scanned) has 20 s to welcome the
 phone; after that, with the station out of play, the sweep and mDNS run beside its redial and may join another MC.
-A station is **in play** for this and for the MC-link lock (one rule) when its RANGE panel is locked, the match it
-follows has not ended, and it is bound, was bound in the last 10 minutes, has heard a player advert with the live bit in
+A station is **in play** for this and for the MC-link lock (one rule) when it is armed or on the air, the match that MC
+armed has not ended (the end of an older game it still follows does not count), and it is bound, was bound in the last 10 minutes, has heard a player advert with the live bit in
 the last 10 minutes (a hill is out of Wi-Fi for a whole match), or holds an MC tamper lock (A58). The live-advert sign
 needs a station that was bound at least once. `mcArmed` alone does not count: it persists across sessions. The RANGE
-lock itself does not use this rule.
+lock itself does not use this rule. An open RANGE window lets the operator change the MC link in play; discovery stays off.
 
 ## 5c. `station_config` (M-NET, MC → utility phone) — the arming message
 
@@ -326,7 +326,7 @@ the station keeps no edit record for these two, so a phone station's +/- edit ho
 A Stick has no +/- for them: its own value is the default or the last one MC pushed, which it saves and restores.
 
 **Range edited on the station, last edit wins (A67, F365).** An operator can change a station's RANGE (threshold)
-and STRENGTH (`tx_power`: `ultra_low`, `low`, `medium`, `high`) on the Stick itself behind a long hold, only while its station lock is unlocked. A phone station has the same hold on its main screen, and in play the drawer's range controls obey it too. The station applies it at once and reports it on every heartbeat: `threshold`/`tx_power` (applied now; a phone
+and STRENGTH (`tx_power`: `ultra_low`, `low`, `medium`, `high`) on the Stick itself behind a long hold, only while its station lock is unlocked. A phone station has the same hold on its main screen, and in play the drawer's range controls obey it too. A screen reader's click (`detail === 0`) opens it in place of the hold; a tap does not. The station applies it at once and reports it on every heartbeat: `threshold`/`tx_power` (applied now; a phone
 that cannot set its power, iOS, sends no `tx_power` and records no STRENGTH edit),
 `<field>_src` (`station` or `mc`), `<field>_edit_age_ms` (src station only) and `range_edits` (the last 8 edits,
 `seq` persisted across a reboot). MC keeps who set each value and when. A station edit newer than MC's value is

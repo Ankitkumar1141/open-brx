@@ -48,6 +48,15 @@ sed -i '' -E 's/platforms: \[\.iOS\([^)]*\)\]/platforms: [.iOS("16.2")]/' "$SPM_
 
 echo "==> patching $PLIST"
 
+# --- One view controller per launch ---------------------------------------------
+# SceneDelegate.swift makes the window in code. The template's scene entry also names Main.storyboard, so iOS made a
+# second, unused Capacitor view controller at each launch (Capacitor 8.5 update guide). It loaded no page: one web process
+# with or without it (simulator, iOS 26.5, two launches each, 2026-12-27), so this is a tidy-up, not a fix of a seen fault.
+SCENE=":UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0"
+if grep -q 'UIWindow(windowScene:' ios/App/App/SceneDelegate.swift; then
+  $PB -c "Delete $SCENE:UISceneStoryboardFile" "$PLIST" 2>/dev/null || true
+fi
+
 # --- Fullscreen HUD: no status bar ---------------------------------------------
 # The clock / battery / signal strip sat on top of the HUD's top-right corner (the ⓘ button) on device
 # (Tony, 2026-09-04). A rail-mounted game HUD is fullscreen; the web layer also insets by the safe area.

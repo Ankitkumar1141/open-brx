@@ -447,7 +447,13 @@ export class HillListener {
         r.saidAt = raw; r.spoken = owner; said = true;
         this.say(kind, spokenOwner === prevOwner ? `control point ${site}: team ${prevOwner} -> ${owner}`
           : `control point ${site}: it changed hands while we were down (team ${spokenOwner} -> ${owner})`, site, heard);
-      } else if (kind) r.pending = { from: spokenOwner, to: owner, kind, since: at };
+      } else if (kind) {
+        r.pending = { from: spokenOwner, to: owner, kind, since: at };
+        // the older line about this point that still waits is false now, and a shared one speaks for its other hills only
+        this._leaveShared(site);
+        const old = this.host._ann.queue.find(i => i.key === `hill:${site}`);
+        if (old) this.host._ann.remove(old);
+      }
     }
     r.owner = owner; r.at = at;
     r.silenced = audio ? undefined : (r.silenced === undefined ? prevOwner : r.silenced);

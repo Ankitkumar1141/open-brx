@@ -12,7 +12,7 @@ import { encodeUuid, PLAYER_STATE } from '../src/beacon.js';
 const elements = new Map();
 function elFor(id) { if (!elements.has(id)) elements.set(id, makeEl(id)); return elements.get(id); }
 
-global.document = { getElementById: elFor, querySelectorAll: () => [], documentElement: { dataset: {} }, activeElement: null };
+global.document = { getElementById: elFor, querySelectorAll: () => [], documentElement: { dataset: {}, style: { setProperty() {} } }, activeElement: null };
 global.window = {};
 Object.defineProperty(global, 'navigator', { value: {}, configurable: true });
 const DEAD = 'ws://10.0.0.9:8766/ws', LIVE = 'ws://192.168.0.3:8766/ws';
@@ -180,5 +180,47 @@ test('a finished hill match is not locked, even with a live player heard', async
   const other = 'ws://10.0.0.61:8766/ws';
   type(other);
   assert.equal(api.settings.mc, other);
+  stop();
+});
+
+/** Heard live in game 5 and then ended there, as a station that follows it knows; MC then armed game 6. */
+async function followedEndThenArmed(kind) {
+  api.pu.item = { kind: 'overshield', amount: 50, spawn_every_s: 60, first_at_s: 60, name: 'OVERSHIELD', color: '#3cf' };
+  if (api.transport) api.transport.close();
+  Object.assign(api.settings, { kind, live: true, game: 5, mcArmed: { game: 5 }, hillStartsAt: null, hillEndsAt: null, lockUntil: 0, mc_auto: true, mcLastBoundAt: Date.now(), liveHeardAt: 0 });
+  const say = async (live, n) => { for (let i = 0; i < n; i++) {
+    api.presence.observe([encodeUuid({ role: 'player', id: 7, team: 0, state: PLAYER_STATE.alive | (live ? PLAYER_STATE.live : 0), game: 5, scopeKinds: 7, scope: 0xffff })], -50, api.stationNow());
+    api.tick(); await advance(300);
+  } };
+  await say(true, 4); await say(false, 4);
+  assert.equal(api.statusBody()[kind].follows, true, 'setup: it follows game 5');
+}
+for (const kind of ['control', 'powerup']) {
+  test(`review 2026-12-27: the end of the last game does not free a ${kind} station that MC armed for the next one`, async () => {
+    await followedEndThenArmed(kind);
+    const n = kind === 'control' ? 1 : 2, free = `ws://10.0.1.${n}:8766/ws`, other = `ws://10.0.2.${n}:8766/ws`;
+    api.joinFromMdns(free);
+    assert.ok(sockets.some(s => s.url === free), 'CONTROL: game 5 is over and nothing else is armed, so it may join');
+    api.transport.close(); stop();
+    Object.assign(api.settings, { game: 6, mcArmed: { game: 6 }, hillStartsAt: api.stationNow() + 30_000, hillEndsAt: null, mcLastBoundAt: Date.now() });
+    const held = api.settings.mc;
+    api.joinFromMdns(other);
+    assert.ok(!sockets.some(s => s.url === other), 'discovery does not take it to another MC');
+    type(other);
+    assert.equal(api.settings.mc, held, 'and the link lock holds');
+    stop();
+  });
+}
+
+test('review 2026-12-27: an open range edit does not let discovery join another MC in play; a typed address still works', async () => {
+  if (api.transport) api.transport.close();
+  Object.assign(api.settings, { kind: 'control', game: 9, mcArmed: { game: 9 }, hillStartsAt: null, hillEndsAt: null, lockUntil: 0, mc_auto: true, mcLastBoundAt: Date.now(), liveHeardAt: 0 });
+  api.openRangeEdit();
+  assert.equal(api.rangeEditing, true);
+  const other = 'ws://10.0.0.64:8766/ws', typed = 'ws://10.0.0.65:8766/ws';
+  api.joinFromMdns(other);
+  assert.ok(!sockets.some(s => s.url === other), 'the open window (or a camera scan that holds it) is for the operator only');
+  type(typed);
+  assert.equal(api.settings.mc, typed, 'the operator can still name an address');
   stop();
 });

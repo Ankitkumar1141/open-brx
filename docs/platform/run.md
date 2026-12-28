@@ -270,6 +270,12 @@ it back on. That phone then reaches Mission Control over mobile
 data by itself, and its row reads BACKHAUL. A phone with no mobile data at all has no internet route to lose, but it can
 still drop off the game Wi-Fi: use the steps above.
 
+**No phone finds Mission Control on a home router.** Some routers keep their Wi-Fi bands apart, so a laptop on
+6 GHz and a phone on 5 GHz cannot reach each other, although both have internet. Move the laptop, not the phones. On a
+newer MacBook, open System Settings, Wi-Fi, *Details* beside the network, and set *Wi-Fi 6E Mode* to *Off*. On any other
+laptop, join the router's 5 GHz or 2.4 GHz network. A guest network blocks this traffic too. A travel router that only the
+game uses avoids both.
+
 **A tagger will not connect, or connects and drops straight away.** A tagger left powered all day
 starts doing this: power-rest the taggers between sessions. Establishing a Bluetooth link succeeds
 roughly one attempt in three anyway, and the automatic retry is the fix, so give it a moment. If a

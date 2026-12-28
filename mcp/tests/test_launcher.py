@@ -445,6 +445,21 @@ def _firewall(state: dict, python: str) -> str:
     return _node_eval(code, json.dumps(state), python)
 
 
+def _band(current: str, nearby: str = "Channel: 37 (6GHz, 160MHz)") -> str:
+    text = (f"        en0:\n          Current Network Information:\n            Field:\n              PHY Mode: 802.11ax\n              {current}\n"
+            f"          Other Local Wi-Fi Networks:\n            Next door:\n              {nearby}\n")
+    return _node_eval("import {bandWarning} from './scripts/lib/launcher.mjs'; console.log(bandWarning(process.argv[1]))", text).strip()
+
+
+def test_the_mac_start_warns_on_the_6_ghz_band_only_for_the_network_in_use():
+    needs(NODE, "node")
+    assert "Wi-Fi 6E Mode to Off" in _band("Channel: 37 (6GHz, 160MHz)")
+    assert _band("Channel: 36 (5GHz, 160MHz)") == ""   # the real line of a MacBook, 2026-12-27; a 6 GHz neighbour does not count
+    assert _band("Channel: 6 (2GHz, 20MHz)") == ""
+    assert _band("Security: WPA2/WPA3 Personal") == ""
+    assert _node_eval("import {bandWarning} from './scripts/lib/launcher.mjs'; console.log(bandWarning(''))").strip() == ""
+
+
 def test_the_mac_firewall_check_warns_only_when_phones_could_be_blocked():
     needs(NODE, "node")
     on = "Firewall is enabled. (State = 1)"

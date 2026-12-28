@@ -137,10 +137,14 @@ and shows no error. A new python version or a recreated `.venv` gives a new bina
 ### Check 3: the router or access point
 
 Some routers stop one Wi-Fi client from talking to another. This is "client isolation" or "AP isolation". Guest
-networks always do it. Some routers also isolate the 2.4 GHz band from the 5 GHz band, or one mesh node from
+networks always do it. Some routers also isolate one band from another (2.4, 5 and 6 GHz), or one mesh node from
 another. A phone can reach the internet and still not reach the Mac.
 
-1. Put the phone and the Mac on the same SSID and the same band. Check the band in the router app.
+A new MacBook joins the 6 GHz band when it can, and many phones have no 6 GHz radio. On one home router that alone
+hid the Mac from the phones (bench 2026-12-27). On the Mac, open System Settings, Wi-Fi, *Details* beside the network,
+and set *Wi-Fi 6E Mode* to *Off*. The Mac joins again on 5 GHz. The phones need no change.
+
+1. Put the phone and the Mac on the same SSID and the same band. Option-click the Wi-Fi icon to see the Mac's channel and band.
 2. Ping the Mac from a device that is not the Mac: `ping <mac-ip>` from a laptop, or a ping app on the phone.
    Do this with the Mac firewall check done first, or the test proves nothing.
 3. If a second device on the same SSID can ping the Mac and the first phone cannot, that phone is on another band
