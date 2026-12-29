@@ -1,6 +1,6 @@
 {
-  "taken": "2026-12-28T14:24:26.188Z",
-  "mc_src": "a0164ee4dd8234f4be86162dfc08360adad339e9",
+  "taken": "2026-12-29T21:43:10.783Z",
+  "mc_src": "9a0e9d345819c84cbdb8af03b1364db07f4b1b3a",
   "hud_src": "68067edb3576cedabda9777424bb1431d17bf010",
   "mc_shell": "9ea5c65bbafd244cb934229dd67dd1de33c5c2a6",
   "hud_shell": "87c5e2145c28d26992d41af492697d33c5bd9def",
@@ -8,7 +8,7 @@
     "mc-armory.jpg": {
       "w": 1280,
       "h": 800,
-      "bytes": 211952
+      "bytes": 222341
     },
     "mc-games.jpg": {
       "w": 1280,
@@ -18,47 +18,17 @@
     "mc-kit.jpg": {
       "w": 1280,
       "h": 800,
-      "bytes": 253199
+      "bytes": 253206
     },
     "mc-lobby.jpg": {
       "w": 1280,
       "h": 800,
       "bytes": 203642
     },
-    "hud-armed.jpg": {
-      "w": 891,
-      "h": 411,
-      "bytes": 66000
-    },
-    "hud-live.jpg": {
-      "w": 891,
-      "h": 411,
-      "bytes": 93591
-    },
-    "hud-hit.jpg": {
-      "w": 891,
-      "h": 411,
-      "bytes": 93910
-    },
-    "hud-down.jpg": {
-      "w": 891,
-      "h": 411,
-      "bytes": 58715
-    },
-    "hud-kitted.jpg": {
-      "w": 891,
-      "h": 411,
-      "bytes": 112072
-    },
-    "hud-loadout.jpg": {
-      "w": 891,
-      "h": 411,
-      "bytes": 133286
-    },
     "mc-field-wifi.jpg": {
       "w": 480,
-      "h": 433,
-      "bytes": 39578
+      "h": 560,
+      "bytes": 60139
     },
     "mc-gun.jpg": {
       "w": 437,
@@ -80,15 +50,45 @@
       "h": 320,
       "bytes": 40211
     },
+    "hud-armed.jpg": {
+      "w": 891,
+      "h": 411,
+      "bytes": 66000
+    },
+    "hud-live.jpg": {
+      "w": 891,
+      "h": 411,
+      "bytes": 93591
+    },
+    "hud-hit.jpg": {
+      "w": 891,
+      "h": 411,
+      "bytes": 93769
+    },
+    "hud-down.jpg": {
+      "w": 891,
+      "h": 411,
+      "bytes": 57556
+    },
+    "hud-kitted.jpg": {
+      "w": 891,
+      "h": 411,
+      "bytes": 112072
+    },
+    "hud-loadout.jpg": {
+      "w": 891,
+      "h": 411,
+      "bytes": 133286
+    },
     "hud-scan.jpg": {
       "w": 891,
       "h": 411,
-      "bytes": 79790
+      "bytes": 79783
     },
     "hud-sync.jpg": {
       "w": 891,
       "h": 411,
-      "bytes": 104370
+      "bytes": 104205
     }
   }
 }
