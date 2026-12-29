@@ -280,7 +280,9 @@ passive beacon: it needs **no** MC contact for the rest of the game (same island
    **"SET BY HAND · PLAYERS MAY IGNORE IT"** (player phones check the game byte the push sets); no MC at all, nothing
    (a hand-set station on its own is valid). The 7-tap manual path stays for a WiFi-less field.
 
-**A utility phone finds MC again (F443, F729).** Its sweep takes the phone's own /24 first (F696). An address that discovery remembered gives way to a sweep hit once
+**A utility phone finds MC again (F443, F729).** Its sweep takes the phone's own /24 first (F696). When the phone knows its own address, each round is that /24 and half of one guessed /24, with 4 s
+between rounds, so an MC on the phone's Wi-Fi is found within about 40 s. The sweep passes over an address for 2 minutes after a dial to it ended with no
+join, after the in-play lock refused it, or when the phone already dials it. An address that discovery remembered gives way to a sweep hit once
 its dial has had no open socket for 3 s. An address the operator named (typed or scanned) has 20 s to welcome the
 phone; after that, with the station out of play, the sweep and mDNS run beside its redial and may join another MC.
 A station is **in play** for this and for the MC-link lock (one rule) when it is armed or on the air, the match that MC

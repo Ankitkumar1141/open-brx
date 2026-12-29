@@ -19,6 +19,7 @@ import { parseMcJoin, mcDialTarget, MC_URL_KEY } from './mcurl.js';
 import { TEAM_NAMES, TEAM_ABBRS, TEAM_KEYS, PRESENCE_ALPHA, PRESENCE_DWELL_MS, STATION_TICK_MS, STATION_TEAM_ANY, ADVERT_CONTROL_STATE, HILL_CAPTURE_S, HILL_NET_CAP,
   HILL_CAPTURE_S_MIN, HILL_CAPTURE_S_MAX, HILL_NET_CAP_MIN, HILL_NET_CAP_MAX, ADVERT_TALLY_COMPANY } from './transport/contract.gen.js';
 import { resolveTypedMc } from './transport/utility-join.js';
+import { CANDIDATE_TTL_MS } from './transport/autojoin.js';
 import { McLink, STATION_POLICY, AUTOJOIN_LOCK_MS } from './transport/mclink.js';
 import { localIpFrom } from './transport/discover.js';
 import { makeWsFactory, nativeWifiInfo } from './transport/netsocket.js';   // the sweep probes the way app.js does (F311: the Wi-Fi network on Android)
@@ -449,7 +450,9 @@ function stationInPlay() {
 /** The F443 lock on an operator's own change of the MC link: the RANGE hold opens it. Discovery uses `stationInPlay`: an
  *  open window, or a camera scan that keeps one open, is the operator's way in and not another MC's. */
 const mcLinkInPlay = () => rangeLocked() && stationInPlay();
-function connectMc(rawUrl, { wsFactory, trusted = true, pub, secret } = {}) {
+/** @param {string} rawUrl
+ *  @param {{wsFactory?:(url:string) => any, trusted?:boolean, pub?:string|null, secret?:string|null, swept?:boolean}} [o] */
+function connectMc(rawUrl, { wsFactory, trusted = true, pub, secret, swept = false } = {}) {
   if (!rawUrl) return;
   // F659: the one normaliser (stored `settings.mc`, `?mc=`, a scanned QR). The stage's own stage:// url is not an address.
   let url = rawUrl;
@@ -477,7 +480,7 @@ function connectMc(rawUrl, { wsFactory, trusted = true, pub, secret } = {}) {
     }
   });
   candidate.onState(s => { const was = mcState; mcState = s; if (s === 'bound') { _wasLinked = true; _mcNotice = ''; }
-    if (s === 'bound') { clearTimeout(_namedTimer); _namedTimer = null; _namedSearch = false; }   // F729
+    if (s === 'bound') { clearTimeout(_namedTimer); _namedTimer = null; _namedSearch = false; sweepSkipped.clear(); }   // F729
     else if (was === 'bound') waitForNamed();
     if (s === 'bound' || was === 'bound') { settings.mcLastBoundAt = Date.now(); save(); }   // round 2: the auto-join guard's clock if (s === 'bound' && flushTaken()) savePowerup();
     // a discovered MC that drops (a restart on a new IP) is searched for again, not left to mDNS alone
@@ -491,6 +494,7 @@ function connectMc(rawUrl, { wsFactory, trusted = true, pub, secret } = {}) {
   }).catch(e => {
     const message = e && e.message || e;
     log('MC connect: ' + message, 'le');
+    if (swept) skipSwept(rawUrl);   // any end without a bind: the sweep goes on to the next host
     // F729: a discovered host that never welcomes us must not keep the dial for good. Go back to the remembered
     // address; the sweep and mDNS stay on, so a live MC still takes over.
     if (!trusted && transport === candidate && settings.mc && settings.mc !== url
@@ -517,6 +521,10 @@ function autoJoinAllowed(url) {
     heldUrls: held, remembered: settings.mc, log });
 }
 let _watching = false;
+/** Addresses the sweep passes over, with the time each comes back, so that it reaches the next host of the same /24:
+ *  one that ended a dial with no join, one the in-play lock refused, and the one the phone already dials. */
+const sweepSkipped = new Map();
+const skipSwept = url => sweepSkipped.set(url, Date.now() + CANDIDATE_TTL_MS);
 function startUtilityDiscovery() {
   if (!isNative() || namedWins()) return;
   startUtilityLanSweep();
@@ -543,7 +551,13 @@ function startUtilityLanSweep(over = {}) {   // `over`: the node test's sweep/ti
     operatorUrl: namedWins,
     // F729: a connect in flight is left alone while it can still answer; a redial of a dead
     // remembered address is not one (it sits in 'connecting' for 8 s of each pass, and the hits were dropped)
-    connect: (url, opts) => { if (dialMayAnswer()) return; if (!autoJoinAllowed(url)) return; if (!transport || transport.url !== url) connectMc(url, opts); },
+    connect: (url, opts) => {
+      if (transport?.url === url) { skipSwept(url); return; }   // already dialled: it must not end every round
+      if (dialMayAnswer()) return;
+      if (!autoJoinAllowed(url)) { skipSwept(url); return; }
+      connectMc(url, { ...opts, swept: true });
+    },
+    sweepOptions: { skip: url => sweepSkipped.get(url) > Date.now() },
     log, wsFactory,
     getLocalIp: async () => localIpFrom(await wifiInfo()),   // F696, as the HUD: the phone's own /24 first
     isOnline: () => !(typeof navigator !== 'undefined' && navigator.onLine === false),

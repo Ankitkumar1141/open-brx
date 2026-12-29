@@ -33,7 +33,7 @@ import { MC_WS_PORT, MC_CONSOLE_PORT } from '../mcurl.js';
 /** @typedef {{subnets:string[], ports:number[], path:string}} SweepPlan */
 /** @typedef {{localIp?: string|null, joinUrl?: string|null, extra?: string[]}} SweepPlanOptions */
 /** @typedef {{wsFactory?: (url:string) => DiscoverWebSocket, timers?: DiscoverTimers, timeoutMs?: number}} ProbeOptions */
-/** @typedef {{subnets?: string[], ports?: number[], path?: string, wsFactory?: (url:string) => DiscoverWebSocket, timers?: DiscoverTimers, timeoutMs?: number, pool?: number, pacingMs?: number, hosts?: number, shouldStop?: () => boolean, isPaused?: () => (boolean|string), onSubnet?: ((subnet:string) => void)|null, onEvent?: ((event:SweepEvent) => void)|null}} SweepOptions */
+/** @typedef {{subnets?: string[], ports?: number[], path?: string, wsFactory?: (url:string) => DiscoverWebSocket, timers?: DiscoverTimers, timeoutMs?: number, pool?: number, pacingMs?: number, from?: number, hosts?: number, shouldStop?: () => boolean, skip?: (url:string) => boolean, isPaused?: () => (boolean|string), onSubnet?: ((subnet:string) => void)|null, onEvent?: ((event:SweepEvent) => void)|null}} SweepOptions */
 /** F294: what a sweep did, for its log. `pause` carries the caller's reason (`isPaused` may return a string); `subnet`
  *  closes each /24 with its probe outcomes: `open` upgraded, `closed` closed before opening (refused, reset, or a
  *  WebView error: a browser socket gives no detail), `timeout` silent for the whole window, `threw` the socket factory
@@ -207,8 +207,8 @@ export function sweepLogger(log) {
  */
 export async function sweepForMc({ subnets = [], ports = [MC_WS_PORT], path = '/ws', wsFactory,
                                    timers = globalThis, timeoutMs = PROBE_TIMEOUT_MS, pool = PROBE_POOL,
-                                   pacingMs = PROBE_PACING_MS, hosts = HOSTS_PER_SUBNET,
-                                   shouldStop = () => false, isPaused = () => false, onSubnet = null,
+                                   pacingMs = PROBE_PACING_MS, from = 1, hosts = HOSTS_PER_SUBNET,
+                                   shouldStop = () => false, skip = () => false, isPaused = () => false, onSubnet = null,
                                    onEvent = null } = {}) {
   /** @type {string|null} */ let hit = null;
   /** @param {SweepEvent} e */ const emit = e => { if (onEvent) { try { onEvent(e); } catch (_) { /* ignore */ } } };
@@ -238,12 +238,12 @@ export async function sweepForMc({ subnets = [], ports = [MC_WS_PORT], path = '/
   };
   for (const sn of subnets) {
     if (stopped()) break;
-    current = sn; host = 1;
+    current = sn; host = from;
     await waitWhilePaused(); if (stopped()) break;
     if (onSubnet) { try { onSubnet(sn); } catch (_) { /* ignore */ } }
     const tally = { probed: 0, open: 0, closed: 0, timeout: 0, threw: 0 };
     const t0 = Date.now();
-    for (let start = 1; start <= hosts; start += pool) {
+    for (let start = from; start <= hosts; start += pool) {
       host = start;
       if (hit || shouldStop()) break;
       await waitWhilePaused(); if (hit || shouldStop()) break;
@@ -253,6 +253,7 @@ export async function sweepForMc({ subnets = [], ports = [MC_WS_PORT], path = '/
         for (const port of ports) {
           if (hit) return;                  // one answered inside this very batch -- stop, don't finish the row
           const url = `ws://${sn}.${i}:${port}${path}`;
+          if (skip(url)) continue;          // the caller tried it and it did not work: reach the next host
           const r = await probeWs(url, { wsFactory, timers, timeoutMs });
           tally.probed++; tally[r]++;
           if (r === 'open') { if (!hit) hit = url; return; }

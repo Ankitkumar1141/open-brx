@@ -73,7 +73,7 @@ test('the sweep puts the phone`s own /24 first', async () => {
   bootOnDeadAddress();
   try {
     let planned = null;
-    api.startLanSweep({ wifiInfo: async () => ({ wifi: true, ipv4: '10.20.30.40' }), sweep: async o => { planned = o.subnets; return null; } });
+    api.startLanSweep({ wifiInfo: async () => ({ wifi: true, ipv4: '10.20.30.40' }), sweep: async o => { planned ??= o.subnets; return null; } });
     await advance(4500);
     assert.equal(planned && planned[0], '10.20.30');
   } finally { end(); }
