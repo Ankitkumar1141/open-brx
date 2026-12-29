@@ -8,7 +8,7 @@ import { explainerFiles } from '../lib/explain.mjs';
 import { reviewCopy } from '../lib/review-copy.mjs';
 
 const SITE = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PAGES = { platform: ['platform/index.html', '../'], manual: ['manual/index.html', '../'], mcp: ['index.html', './'], host: ['docs/run-a-game/index.html', '../../'], weapons: ['arsenal/index.html', '../'] };
+const PAGES = { platform: ['platform/index.html', '../'], manual: ['manual/index.html', '../'], mcp: ['index.html', './'], host: ['docs/host/index.html', '../../'], setup: ['docs/host/index.html', '../../'], weapons: ['arsenal/index.html', '../'] };
 const { out, media } = reviewCopy('site/explain/storyboard.mjs', Object.fromEntries(Object.values(PAGES)));
 const record = id => JSON.parse(fs.readFileSync(path.join(SITE, 'media', explainerFiles(id).record), 'utf8'));
 
@@ -30,15 +30,18 @@ fs.writeFileSync(path.join(out, 'storyboard.html'), `<!doctype html>
 ${clip('E1', 'platform', 'The platform, on the Platform page.')}
 ${clip('E2', 'manual', 'The manual, on the manual home page.')}
 ${clip('E3', 'mcp', 'brx-mcp, in its section on the home page.')}
-${clip('E4', 'host', 'Hosting a match, at the top of the Run a match guide.')}
+${clip('E4', 'host', 'Hosting a match, in the Host a game day guide.')}
+${clip('E6', 'setup', 'Setting up a game day, at the top of the Host a game day guide.')}
 ${clip('E5', 'weapons', 'The weapons, on the Arsenal page.')}
 ${crop('P1', 'platform', 1440, 'The Platform page on a desktop: the video opens the page, under the buttons.')}
 ${crop('P2', 'manual', 1440, 'The manual home page on a desktop: the video sits between the search box and the topics.')}
 ${crop('P3', 'mcp', 1440, 'The home page on a desktop: the video sits above the terminal in the brx-mcp section.')}
 ${crop('P4', 'platform', 390, 'The Platform page on a phone.')}
-${crop('P5', 'host', 1440, 'The Run a match guide on a desktop: the video sits between the contents and the first section.')}
+${crop('P5', 'host', 1440, 'The Host a game day guide on a desktop: the video opens the section about a game.')}
 ${crop('P6', 'weapons', 1440, 'The Arsenal page on a desktop: the video ends the section about hits.')}
-${crop('P7', 'host', 390, 'The Run a match guide on a phone.')}
+${crop('P7', 'host', 390, 'The Host a game day guide on a phone.')}
+${crop('P11', 'setup', 1440, 'The Host a game day guide on a desktop: the video opens the page.')}
+${crop('P12', 'setup', 390, 'The Host a game day guide on a phone.')}
 ${crop('P8', 'platform', 1440, 'The home page on a desktop: "What is Open BRX?" opens the first section.', 'mcp')}
 ${crop('P9', 'platform', 390, 'The home page on a phone.', 'mcp')}
 ${crop('P10', 'manual', 390, 'The manual home page on a phone.')}

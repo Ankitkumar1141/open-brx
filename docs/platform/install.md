@@ -7,7 +7,7 @@ Last verified: 2026-12-20
   scan the QR code your host shows at the field.
 - **Hosts** run Mission Control on a laptop. Clone the repository and run the start script (see *Quick start*
   below). `./start.sh --demo` runs a whole match with pretend players, so you can try it with no taggers. Then
-  read [Running a match](/docs/run-a-game/).
+  read [Host a game day](/docs/host/).
 - **Contributors** run `./start.sh --setup-only` once, then `npm run mc` to start Mission Control and
   `npm run test:all` to run every test. The repository's `CONTRIBUTING.md` has the rest.
 
@@ -139,8 +139,8 @@ hard-reload the browser tab.
 .venv/bin/python -m brx_mcp.mc
 ```
 
-Mission Control keeps its identity in `~/.brx-mcp/mc-install-secret`. Keep that file on the laptop you host
-from. A new one makes every phone scan the QR code again.
+Mission Control keeps its identity in `~/.brx-mcp/`. Host from the same laptop each time, or
+[copy three files to the new one](/docs/run-a-game/#before-each-match-day).
 
 The server prints its URL and an operator token on launch; open the link it prints, including the
 `#tok=` part. A restart mints a new token. Mission Control binds its ports before it prints the URL.
@@ -194,7 +194,7 @@ Debian or Ubuntu, download the `.deb` for your CPU from the
 [cloudflared releases](https://github.com/cloudflare/cloudflared/releases/latest) and run
 `sudo dpkg -i` on it. On other Linux distributions, use the
 [Cloudflare downloads page](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/). No account is needed. See
-[Running a match](/docs/run-a-game/).
+[Host a game day](/docs/host/#the-internet-backup-backhaul).
 
 ## The Android app
 

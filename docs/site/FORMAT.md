@@ -12,6 +12,7 @@ If something is not on this page, it is not a feature. Adopted 2026-09-09 (see `
 | `docs/platform/arsenal.md` | `/arsenal` | The whole arsenal. Three slots. (marketing landing) |
 | `docs/platform/docs.md` | `/docs` | Platform docs |
 | `docs/platform/install.md` | `/docs/install` | Install |
+| `docs/platform/host.md` | `/docs/host` | Host a game day |
 | `docs/platform/run.md` | `/docs/run-a-game` | Running a match |
 | `docs/platform/features.md` | `/docs/features` | What's in Open BRX |
 | `docs/platform/stations.md` | `/docs/stations` | Use a spare phone as a station |
@@ -82,7 +83,7 @@ Four pages are landings, not doc pages: `docs/platform/index.md` (`/`), `docs/pl
 - A fenced code block with no language renders as a terminal panel.
 - A ` ```data ` fence with one keyword renders a generated component. On landings: `counts`, `modes`,
   `roles`, `arsenal`, `manual`, `release`, `highlight` (the highlight video from `site/media/`, rendered by `site/video/build.mjs`), `explain-platform`, `explain-manual`,
-  `explain-mcp` and `explain-weapons` (the narrated explainer videos, rendered by `site/explain/build.mjs`), `huddemo` (the real phone HUD from `app/www`, `?demo&kit`, in the phone frame, loaded on tap). On a doc page: `explain-host` (the same player), `download` (the Android card off `webapp/download/build.json`),
+  `explain-mcp` and `explain-weapons` (the narrated explainer videos, rendered by `site/explain/build.mjs`), `huddemo` (the real phone HUD from `app/www`, `?demo&kit`, in the phone frame, loaded on tap). On a doc page: `explain-setup` and `explain-host` (the same player), `download` (the Android card off `webapp/download/build.json`),
   plus the two tables below. Every component reads repo source (`site/lib/facts.mjs`), never prose.
 - A wide shot followed directly by a caption list sits beside its captions on a desktop, and above them on a phone.
 - Only `##` headings get anchors, same as a doc page.

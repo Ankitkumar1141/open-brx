@@ -3,6 +3,7 @@
 Open BRX is a volunteer project. Nobody answers on a schedule, but every question gets read.
 
 1. Read the docs first: [Install](https://open-brx.iamrossi.workers.dev/docs/install/),
+   [Host a game day](https://open-brx.iamrossi.workers.dev/docs/host/),
    [Running a match](https://open-brx.iamrossi.workers.dev/docs/run-a-game/) and
    [The Ultimate BRX Manual](https://open-brx.iamrossi.workers.dev/manual/) answer most questions.
 2. Search the [open and closed issues](https://github.com/tony99nyr/open-brx/issues?q=is%3Aissue). Someone may have

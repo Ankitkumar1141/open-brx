@@ -124,7 +124,7 @@ players, and you can run a whole match. You can also try the phone screen on the
    the QR code.
 6. In Mission Control, give each player a team and pick the game. Start when everyone is ready.
 
-[Install](/docs/install/) has every step, and [Running a match](/docs/run-a-game/) covers the day itself.
+[Install](/docs/install/) covers the laptop, and [Host a game day](/docs/host/) has every step of the day.
 
 ### Do I need to know how to code?
 
@@ -145,7 +145,7 @@ The app does not read where you are.
 
 It is worth doing once. Stock taggers all have almost the same Bluetooth name, so your own name tells you which one
 is which. Use the code on the headset sticker. Here is
-[how to do it](/docs/run-a-game/#before-the-players-arrive). You can play without it.
+[how to do it](/docs/host/#set-up-your-taggers-once). You can play without it.
 
 ### Do the app and Mission Control need the same version?
 
@@ -167,7 +167,7 @@ goes dark when the match starts, and that is normal.
 ### Do we need internet at the field?
 
 No. You need it to install, and then the match runs on your own router. There is an optional
-[internet backup](/docs/run-a-game/#reaching-phones-over-the-internet) for phones that have mobile data.
+[internet backup](/docs/host/#the-internet-backup-backhaul) for phones that have mobile data.
 
 ### What happens when I walk out of Wi-Fi range?
 
@@ -223,7 +223,7 @@ on, and try again.
 
 Check that the phone and the laptop are on the same Wi-Fi, and that it is not a guest network. Then scan the QR
 code. Some home routers keep their Wi-Fi bands apart:
-[here is the fix](/docs/run-a-game/#when-something-goes-wrong).
+[here is the fix](/docs/host/#set-up-the-wi-fi).
 
 ### The app says my gun has stopped
 

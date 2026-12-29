@@ -54,6 +54,41 @@
       "w": 891,
       "h": 411,
       "bytes": 133286
+    },
+    "mc-field-wifi.jpg": {
+      "w": 480,
+      "h": 433,
+      "bytes": 39578
+    },
+    "mc-gun.jpg": {
+      "w": 437,
+      "h": 328,
+      "bytes": 30128
+    },
+    "mc-guide-play.jpg": {
+      "w": 640,
+      "h": 900,
+      "bytes": 101212
+    },
+    "mc-guide-lobby.jpg": {
+      "w": 640,
+      "h": 900,
+      "bytes": 136512
+    },
+    "mc-guide-recap.jpg": {
+      "w": 640,
+      "h": 320,
+      "bytes": 40211
+    },
+    "hud-scan.jpg": {
+      "w": 891,
+      "h": 411,
+      "bytes": 79790
+    },
+    "hud-sync.jpg": {
+      "w": 891,
+      "h": 411,
+      "bytes": 104370
     }
   }
 }

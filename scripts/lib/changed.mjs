@@ -81,7 +81,6 @@ export const MCP_DOCS_READERS = [
   { path: 'docs/spec/utility.md', jobs: ['mcp-core'], why: 'test_sticks3_core checks the Stick constants against it' },
   { path: 'docs/weapon-design.md', jobs: ['mcp-core'], why: 'test_weapon_derivations checks its tables against weapons.json' },
   { path: 'docs/platform/install.md', jobs: ['mcp-core'], why: 'test_launcher and test_cloudflared_upgrade check the minimum versions it quotes' },
-  { path: 'docs/platform/run.md', jobs: ['mcp-core'], why: 'test_cloudflared_upgrade checks the minimum version it quotes' },
   { path: 'docs/mac-dev-runbook.md', jobs: ['mcp-core'], why: 'test_cloudflared_upgrade checks the minimum version it quotes' },
   { path: 'docs/reference/sound-catalog.md', jobs: ['mcp-core'], why: 'test_regen_runner copies it and expects soundbank_community --check to pass' },
   { path: 'protocol/captures/', jobs: ['mcp-core'], why: 'test_mc_compile replays the real captures' },

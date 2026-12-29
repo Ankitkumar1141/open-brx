@@ -1,12 +1,9 @@
 # Running a match
-Last verified: 2026-12-26
+Last verified: 2026-12-29
 
-How to get from a bag of taggers to a finished game with a scoreboard. There are two ways to run
-one, and the simpler way needs nothing but a laptop. The video shows the way with phones.
-
-```data
-explain-host
-```
+The details behind a match: the two ways to run one, what happens during and after it, and what to do when
+something goes wrong. If you host for the first time, start with [Host a game day](/docs/host/). It has the
+steps, from naming your taggers to the final score.
 
 ## The two ways to run a game
 
@@ -35,142 +32,36 @@ published Android build can be behind the current game rules. Three things have 
 dispersed start with players out of Wi-Fi range before T-0, a recovery after a real loss of the field Wi-Fi with no mobile data, and
 a 20 minute soak. The 2026-10-17 field day does not count as that recovery, because all four player phones stayed on the Wi-Fi and kept sending status all day. It did lead to fixes in how Mission Control waits for results, which were then measured and tested. On 2026-12-06 a field session played eight 5-minute matches with four player phones. Phones dropped off the Wi-Fi mid-match, and between matches Android kept them off it. That led to the OFF THE FIELD WI-FI line and CONNECT AND SYNC (see *When something goes wrong*).
 
-## What you need
+## The laptop-only way
 
-For the laptop-only way:
+You need:
 
 - A laptop with a Bluetooth radio (Windows or macOS; Linux through BlueZ is untested).
-- The software: clone the repository and run `./start.sh --setup-only` (`start.cmd` on Windows). See
+- The software: clone the repository and run `./start.sh --setup-only` (`start.cmd --setup-only` on Windows). See
   [Install](/docs/install/).
-- Your taggers, each with a charged headset **switched on**.
-
-For Mission Control plus phones, all of the above, and:
-
-- A Wi-Fi router for the field. It needs no internet. A battery travel router is the recommended
-  option and is what the first two live matches used. The laptop's own hotspot works for a small game.
-- One phone per player, with the Open BRX app installed and paired to that player's tagger
-  **before** match day. Install it at home, where there is internet.
-- Optional: a spare phone as a hill, a respawn station or a powerup. See
-  [Use a spare phone as a station](/docs/stations/).
-- The armory map for your taggers (`~/.brx-mcp/armory.json`) on the machine that will host.
-- Keep `~/.brx-mcp/mc-install-secret` on the machine that hosts. A new one makes every phone scan the QR again.
-- Put the router in the middle of the field, raised. Give it a steady internet uplink or none at all.
-- Type the field Wi-Fi password once in Mission Control (menu, Field Wi-Fi), so CONNECT AND SYNC can try to rejoin it after the match.
-- Optional, for phones that have a data plan: internet at the laptop and `cloudflared` installed (the
-  start script offers to install it for you and keeps it at version 2026.10.2 or later). See *Reaching phones over the internet* below.
+- Your taggers, each with a charged headset **switched on**. It helps to
+  [name them first](/docs/host/#set-up-your-taggers-once).
 
 Every `python -m brx_mcp` command on this page runs through the virtual environment the install step
 created: `.venv/bin/python` on macOS and Linux, `.venv\Scripts\python.exe` on Windows, or activate the
 venv first and drop the `.venv/bin/` part.
 
-## Before the players arrive
+Look at every headset first. A headset slow-blinks rainbow when it is disconnected or unpaired, and a tagger
+with a dark or unpaired headset **silently refuses to join**, with no error and no voice line. A settled headset
+shows its team colour before the game and goes dark once play begins, which is normal. Then run the one `play`
+command. It configures every tagger first and then spawns them together.
 
-**Once per tagger (the armory).** Do this at home, once, and again only if you re-pair a headset or
-rename a tagger. Stock taggers are identical and unlabelled, so this is what makes each one
-self-identifying. You need the laptop that runs Mission Control, with Bluetooth on, and a micro-USB data
-cable. Run `./start.sh --setup-only` once first (`start.cmd --setup-only` on Windows).
+## Before each match day
 
-You can play without this step. The gun list in KIT then stays empty until a phone connects to a tagger,
-and it marks that tagger UNREGISTERED. So connect each phone to its tagger first, then give the tagger to
-a player in Mission Control.
-
-1. Power on **exactly one** tagger and switch every other one off. With a single tagger visible on
-   Bluetooth, the advert you see is certainly the tagger in your hand.
-2. Cable it to the laptop over USB (the micro-USB "Programing Port", not the charging port). In the
-   folder that holds `start.sh`, run `.venv/bin/python -m brx_mcp enroll <GunName>`
-   (`.venv\Scripts\python -m brx_mcp enroll <GunName>` on Windows). That reads the device record, saves a backup, binds the
-   serial number to the Bluetooth address and writes the tagger's name.
-3. Name the tagger its **headset sticker code**, not a player's nickname. The tagger then announces itself
-   on every scan, and nicknames stay a display layer in Mission Control.
-4. Print that same code on a label and stick it on the tagger, so anyone can grab a tagger and its
-   correct headset without guessing.
-5. Power-cycle the tagger and run `.venv/bin/python -m brx_mcp armory` to confirm the row
-   (`.venv\Scripts\python -m brx_mcp armory` on Windows).
-
-`~/.brx-mcp/armory.json` holds headset PINs. Keep it out of any repository, and copy it to the
-match-day machine: a fresh laptop has an empty one, so it does not know your taggers by name.
-
-**Every match.** Charge everything. Use taggers that have been powered off since the last session,
-because a tagger left powered all day starts refusing links. Put the router up, join the laptop to
-it, and start Mission Control:
-
-```
-./start.sh
-```
-
-(`start.cmd` on Windows.) Every launch saves its own log under
-`~/.brx-mcp/sessions/<launch-id>/mc.log`, so there is nothing to redirect by hand.
-
-Open the exact link it prints, including the `#tok=` part. That is the operator token, and it is
-new every launch. On each phone: join the game Wi-Fi and turn Do Not Disturb on. Leave every
-other connection setting alone: players never change mobile data or Wi-Fi options.
-
-## Muster
-
-This is the per-game arming, and it is where a bad start gets caught.
-
-1. **Eyeball every headset first.** A headset slow-blinks rainbow when it is disconnected or
-   unpaired, and a tagger with a dark or unpaired headset **silently refuses to join**, with no error
-   and no voice line. This is the single most common cause of "only two of the three taggers started".
-   A settled headset shows its team colour before the game and goes dark once play begins, which is
-   normal.
-2. **Get each player onto a tagger.** Add the player in Mission Control. Assign the player's tagger in
-   KIT, in the gun list on the player's row. Mission Control then waits for that tagger. On the phone,
-   the player taps **SET MY GUN** and then taps their own tagger in the list under SCANNING FOR
-   TAGGERS. The phone connects to that tagger and reports it to Mission Control. To swap to another tagger before the match, use **CHANGE TAGGER** on the
-   phone's diagnostics panel.
-3. **Kit them out.** Set display name, team, weapon and voice. A weapon change can push a silent
-   try-out so the player fires and reloads to feel it. A configured but unspawned tagger ignores
-   incoming shots, so try-outs are safe in a crowd. Point the tagger away from people anyway.
-4. **Ready up and push.** Players ready up on their phones, then you push the configuration to every
-   tagger. Each tagger answers with an echo. A tagger that does not echo is almost always a headset problem,
-   and it blocks the start. Add every player **before** the push: a player added afterwards is not
-   sent a game and needs a re-push.
-5. **Check the board has no reds.** Amber never blocks a start. Reds do, and each one names its own
-   fix.
-6. **Start with a runway.** The default is 30 seconds; pick a longer one for walk-to-your-base time. Every phone
-   counts its own tagger down and spawns it at zero, so no signal is needed at the moment of start.
-   Confirm every player shows armed and counting. If you need to abort, do it **before** players
-   scatter: a phone already out of range never hears the cancel.
-
-On the laptop-only way, muster is the same eyeball check plus the one `play` command, which
-configures every tagger first and then spawns them together.
-
-## Reaching phones over the internet
-
-By default the field is an island: phones reach Mission Control over the field Wi-Fi and nothing else. If the
-laptop has internet (a travel router with a SIM, or tethered to a phone), you can also let any player phone
-that has a data plan reach Mission Control from wherever it has signal. Nothing is installed or configured on
-the phones. This is optional, and a match never depends on it.
-
-1. Install `cloudflared` on the laptop once (`brew install cloudflared` on a Mac). No account, no login.
-2. Start Mission Control as usual. Mission Control turns the tunnel on by itself when you push the game to the
-   phones in kit. It also turns it on the first time a phone reports mobile data. Arming never waits for it. To start it
-   sooner, go to the **Armory** screen, find **REACH** in the join panel and press **TURN ON** under INTERNET. The row reads STARTING, then UP with a hostname. If it reads ERROR, the text
-   beside it is the reason; the usual one is no internet at the laptop. When every phone on the board is
-   green, the Armory also shows **ENABLE BACKHAUL** beside **HARDWARE READY**. It does the same thing as
-   TURN ON, and you can go on to PLAY while the link starts.
-3. The join QR now carries both addresses. New phones scan it as always. Phones that already joined over
-   Wi-Fi pick the internet address up by themselves; nobody rescans.
-4. In the **Lobby**, each row shows LAN or BACKHAUL, and the header says how many phones are on backhaul.
-   Phones stay on the field Wi-Fi while it works. A phone uses the internet address only after it loses the
-   Wi-Fi, so every row reads LAN until then. A phone on backhaul keeps getting kill confirms, score and the
-   result anywhere it has signal. The chip
-   also says how many of those are on mobile data. A phone on mobile data counts as covered
-   when it is on backhaul, or on the Wi-Fi while the backhaul is up (it can switch to it). When every phone is covered,
-   the score cap reaches every phone that keeps its signal.
-
-What it needs and what it does not do: the laptop must have internet; the phone must have a data plan and a
-signal, so a park with no cell service plays exactly as it does without it; the time limit is still required.
-If the tunnel dies, a banner says so on every screen and the phones fall back to Wi-Fi on their own. Turning
-it back on gives a new hostname, which only matters for a phone that never comes back into Wi-Fi range: that
-one rescans the QR. You can also start with the tunnel on: `./start.sh -- --tunnel` (anything after
-`--` goes to Mission Control). To keep it manual, start with `./start.sh -- --no-tunnel`. If you turn it off
-on the console, it stays off until Mission Control restarts or a new session starts.
-
-Two rules from the first field run: **do not turn the tunnel off during a session** (every phone on it drops and
-must rescan), and **wait for the row to read UP before anyone scans**. A new hostname can take a few minutes to
-reach some home routers; a phone that asks too early may need to wait that long before its scan works.
+- Charge everything. Use taggers that have been powered off since the last session, because a tagger left
+  powered all day starts refusing links.
+- Host from the same laptop each time, or copy `armory.json`, `mc-install-secret` and `mc-trust-enrolled.txt` from
+  `~/.brx-mcp/` to the new one. Without the first, Mission Control does not know your taggers by name. The other two go
+  together: without them, the phones do not trust the new laptop and do not join by themselves. All three are private.
+- Open the exact link that Mission Control prints, including the `#tok=` part. That is the operator token, and it is
+  new every launch.
+- Every launch saves its own log under `~/.brx-mcp/sessions/<launch-id>/mc.log`, so there is nothing to
+  redirect by hand.
 
 ## During the match
 
@@ -188,11 +79,25 @@ exactly once when they walk back into coverage. So a scoreboard can be behind wh
 is still correct. Tell players not to press the power button and not to take calls: a locked or
 backgrounded phone pauses the HUD's timers until it is back in front.
 
+## The internet backup in detail
+
+[Host a game day](/docs/host/#the-internet-backup-backhaul) has the steps. These are the finer rules:
+
+- It starts by itself in two cases: when you push a game while at least one player's phone is connected, and when a
+  player's phone reports mobile data between **KIT** and the end of the match. It does not do that on the **PLAY** screen
+  or after the match. If you turned it off, it stays off.
+- Mission Control counts a connected phone as covered when the phone reports mobile data, and it either uses the backup
+  or is on the Wi-Fi with the backup address already saved. A phone that reports Wi-Fi is not covered, also when its
+  tag reads **INTERNET**: it can be on another Wi-Fi.
+- When every phone is covered, a score limit reaches every phone that keeps its signal.
+
 ## After
 
 At the time limit, or when you end the match, Mission Control works out per-player kills, deaths,
 accuracy and medals. It names the winner only after every player phone and every control point has
-sent its last results, or until the operator taps FINALISE, or until 2 minutes pass after the whistle. A kill lives in the victim's report, so a phone that is still out of range
+sent its last results, or until the operator taps FINALISE, or until 2 minutes pass after the whistle. Domination has one exception: when the
+match ends on its score target or its time limit and a phone has been silent for more than 10 seconds, there is no
+2-minute limit and no FINAL IN line, and the button reads END NOW. A kill lives in the victim's report, so a phone that is still out of range
 can change the winner.
 
 While Mission Control waits, the recap shows the wait:
@@ -260,21 +165,23 @@ internet, so Android decides the network is dead and sends new connections over 
 game network cannot be reached. After a range drop mid-match, Android also blocks the router for a while
 (5 minutes, then 10, then 20). The app's held Wi-Fi request does not stop Android from dropping the game
 Wi-Fi or from blocking it. Mission Control shows an amber OFF THE FIELD WI-FI line when a phone is on another
-network. After the match, the player taps CONNECT AND SYNC on the phone's result screen. It tries to rejoin the
-field Wi-Fi (Android may ask the player to approve the network, and opens its Wi-Fi panel if the join fails),
-finds Mission Control and sends the results. It needs the field Wi-Fi password, which the host
-types once in Mission Control (menu, Field Wi-Fi). CONNECT AND SYNC is not yet bench-proven. If it fails,
-tap the field network in the phone's Wi-Fi settings, which clears Android's block. Mission Control turns the internet tunnel
-on by itself when it hears that (see *Reaching phones over the internet*). If an operator turned it off, turn
-it back on. That phone then reaches Mission Control over mobile
-data by itself, and its row reads BACKHAUL. A phone with no mobile data at all has no internet route to lose, but it can
+network. After the match, the player taps **CONNECT AND SYNC** on the phone's result screen. It needs the
+[Field Wi-Fi password](/docs/host/#set-up-the-wi-fi) that the host saved before the phone joined. Mission Control
+gives the password only to a phone in the laptop's own address range (the first three numbers of the address
+match). On a larger network, Android's Wi-Fi panel opens in its place: tap the field network there, which also clears
+Android's block. CONNECT AND SYNC is not yet proven on real phones. Mission Control also turns the
+[internet backup](/docs/host/#the-internet-backup-backhaul) on by itself when it hears that a phone is on mobile
+data, but not after the match. If it is off, turn it on. A phone that got the new address while it was on the Wi-Fi then
+reaches Mission Control over mobile data by itself, and its row reads INTERNET. A phone that was already cut off must come
+back to the Wi-Fi or scan the QR code again. A phone with no mobile data at all has no internet route to lose, but it can
 still drop off the game Wi-Fi: use the steps above.
 
-**No phone finds Mission Control on a home router.** Some routers keep their Wi-Fi bands apart, so a laptop on
-6 GHz and a phone on 5 GHz cannot reach each other, although both have internet. Move the laptop, not the phones. On a
-newer MacBook, open System Settings, Wi-Fi, *Details* beside the network, and set *Wi-Fi 6E Mode* to *Off*. On any other
-laptop, join the router's 5 GHz or 2.4 GHz network. A guest network blocks this traffic too. A travel router that only the
-game uses avoids both.
+**No phone finds Mission Control on a home router.** The laptop and the phones are probably on different Wi-Fi
+bands, or on a guest network. [Set up the Wi-Fi](/docs/host/#set-up-the-wi-fi) has the fix.
+
+**The internet backup stopped.** A banner says so on every screen, and the phones fall back to the Wi-Fi by
+themselves. When you turn it back on, it gets a new address. A phone that never comes back into Wi-Fi range must scan
+the QR code again.
 
 **A tagger will not connect, or connects and drops straight away.** A tagger left powered all day
 starts doing this: power-rest the taggers between sessions. Establishing a Bluetooth link succeeds
