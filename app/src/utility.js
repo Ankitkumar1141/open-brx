@@ -176,6 +176,14 @@ const RING_KEY = 'brx.station.hillring';
 const follower = new HillFollower().restore((() => { try { return JSON.parse(localStorage.getItem(RING_KEY) || 'null'); } catch (_) { return null; } })());
 /** F658: the game byte a control point advertises and counts under: the followed game, else MC's. */
 const hillGame = () => follower.game(settings.game);
+/** The mode each game byte was counted under, so HELD keeps that match's time: an END re-sent in the recap carries the mode
+ *  of the host's next draft. A config without END sets it; an END only for a byte not yet named. */
+function noteHillMode(cfg, sameStation) {
+  const known = sameStation && Array.isArray(settings.hillModes) ? settings.hillModes : [];
+  const keep = cfg.ends_in_ms === 0 && known.some(([g]) => g === cfg.game);
+  settings.hillModes = !cfg.mode || keep ? known : [...known.filter(([g]) => g !== cfg.game), [cfg.game, cfg.mode]].slice(-HILL_MODES_KEPT);
+}
+const HILL_MODES_KEPT = 4;
 /** F670: the hill's game is over (MC's whistle, or the followed game's own end), so it counts nothing more. The Stick shows
  *  MATCH OVER at the same moments (station_screen.h `control_ended`). */
 const hillEnded = now => settings.kind === 'control' && (follower.follows ? follower.current != null && follower.ended
@@ -318,6 +326,15 @@ async function applyStationConfig(body) {
   // F658 review r2: another kind or id is another station, so the last one's item state goes too, as on the Stick
   if (!sameStation || (settings.game !== wasGame && !(cfg.kind === 'powerup' && puFollower.follows))) { pu.available = null; pu.nextAt = null; pu.taker = 0; pu.ringAt = null; pu.unsent = []; pu.awardedNext = null; savePowerup(); }
   if (cfg.kind === 'control') applyHillClock(cfg, stationNow(), sameStation);
+  // Bench 2026-12-29, the SCREEN only (the point above ends and freezes as ever): between two games MC's config still carries
+  // the last match's END and re-sends it at every hello. A hill with no part in that game (first arming, another station, or
+  // a byte it neither held nor follows: an arming left from an earlier session) shows WAITING, not MATCH OVER.
+  if (cfg.kind === 'control') {
+    const followed = follower.follows && follower.current === cfg.game;
+    if (cfg.ends_in_ms !== 0) settings.hillNoGame = null;
+    else if (!followed && (!wasArmed || !sameStation || cfg.game !== wasGame)) settings.hillNoGame = cfg.game;
+    noteHillMode(cfg, sameStation);
+  }
   // F559: MC's hill pace wins on every arming that carries it; absent keeps the station's own (a +/- edit holds until then)
   if (cfg.kind === 'control' && cfg.capture_s != null) settings.captureS = cfg.capture_s;
   if (cfg.kind === 'control' && cfg.net_cap != null) settings.netCap = cfg.net_cap;
@@ -329,7 +346,7 @@ async function applyStationConfig(body) {
   save();
   if (wasArmed && armKey() === before) {
     log(`MC re-sent the same arming (game ${settings.game}): advert and drawer left as they are`, 'li');
-    if (!advertising) await startAdvert();   // not a restart: nothing was on air
+    if (!advertising || !settings.live) await startAdvert();   // not a restart: nothing was on air, or a release is stopping it
     else render();   // the lock may have moved: the RANGE hold's cue follows it
     return;
   }
@@ -475,7 +492,7 @@ function connectMc(rawUrl, { wsFactory, trusted = true, pub, secret, swept = fal
     else if (m.kind === 'station_update') applyStationUpdate(m.body);
     else if (m.kind === 'control') {
       const cmd = m.body && /** @type {{cmd?: unknown}} */ (m.body).cmd;
-      if (cmd === 'release_utility') { log('Mission Control released this phone back to HUD', 'lk'); exitToHud(); }
+      if (cmd === 'release_utility') { log('Mission Control released this phone back to HUD', 'lk'); exitToHud({ released: true }); }
       else if (cmd === 'clear_station') clearedByMc();   // F677: stop advertising, stay a station
     }
   });
@@ -687,11 +704,16 @@ async function restartIfLive() { if (advertising && settings.live) await startAd
  *  own BACK TO HUD button (unchanged), the plain `#exitHud` hold-to-confirm control on the main screen
  *  (visible only while this phone is NOT MC-armed -- `render()`), and an operator's MC release
  *  (`control{cmd:"release_utility"}`, A41, `state.py release_station`). */
-async function exitToHud() {
+async function exitToHud({ released = false } = {}) {
   // Flush the latest self-authoritative tally while the old utility socket is still bound and before
   // stopAdvert() changes `live`. The periodic heartbeat can otherwise be almost two seconds old.
   if (transport) transport.status(utilityStatusBody());
+  const armed = settings.mcArmed;
   await stopAdvert();
+  if (released) {
+    if (settings.mcArmed !== armed) return;   // as clearedByMc: MC armed it again while the stop was in flight, the new role stands
+    settings.mcArmed = null; save();   // the next arming is a new assignment: a hill armed between games then waits
+  }
   try {
     // F184: utility and HUD deliberately own different node ids (`brxu` / `brx`). Hand the old id and
     // its takeover key to the HUD so MC can authenticate the physical role transition, consume the old
@@ -874,6 +896,8 @@ function controlTick(now) {
   point.captureS = settings.captureS; point.netCap = settings.netCap;
   // F658: the follower first: which game the hill counts, and the players of it that may count.
   const fs = follower.step(point, presence.players(), now, { expiryMs: presence.expiryMs, armedGame: settings.game, stationId: settings.id });
+  // The hill follows a live match, so the wait is over and that match's end shows MATCH OVER, also on the same byte.
+  if (settings.hillNoGame != null && follower.follows && !follower.ended && fs.players.some(p => p.state & PLAYER_STATE.live)) { settings.hillNoGame = null; save(); }
   const sw = fs.switched;   // F658 review r2: the switch fields live on `switched`, not on the step result
   if (sw) {
     log(sw.kept ? `F658: following game ${sw.to}: the point it counted is kept`
@@ -964,26 +988,36 @@ function netLine() {
   if (!parts.length) return 'NOBODY ON THE POINT';
   return parts.join(' · ') + (point.net > 0 ? ` → +${point.net} ${TEAM_ABBR[point.lead]}` : ' → STALLED');
 }
-/** §5d.4: possession seconds per team, so the screen IS the recap sheet if nobody ever collects it. */
-function tallyLine() {
-  const ids = Object.keys(point.holdMs).map(Number).filter(t => point.holdMs[t] >= 1000).sort((a, b) => point.holdMs[b] - point.holdMs[a]);
+/** §5d.4: seconds per team, so the screen IS the recap sheet if nobody ever collects it. What MC scores: Domination the
+ *  time the team OWNED the point (`ownMs`), King of the Hill the time it held it with a player there (`holdMs`). */
+function tallyLine(pt = point) {
+  const hn = settings.hillName;
+  const counted = (settings.hillModes || []).find(([g]) => g === hillGame());
+  const mode = counted ? counted[1] : hn && hn.id === settings.id ? hn.mode : null;
+  const ms = mode === 'domination' ? pt.ownMs : pt.holdMs;
+  const ids = Object.keys(ms).map(Number).filter(t => ms[t] >= 1000).sort((a, b) => ms[b] - ms[a]);
   if (!ids.length) return '';
-  return 'HELD · ' + ids.map(t => `${TEAM_ABBR[t] || t} ${mmss(point.holdMs[t])}`).join(' · ');
+  return 'HELD · ' + ids.map(t => `${TEAM_ABBR[t] || t} ${mmss(ms[t])}`).join(' · ');
 }
 const mmss = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 // ---------- screen ----------
+/** What a hill's screen reads in place of the point while it waits (`hillNoGame`): nobody's, nothing counted. */
+const NO_GAME_POINT = /** @type {ControlPoint} */ (/** @type {unknown} */ ({ counts: {}, holdMs: {}, ownMs: {}, lead: null, lastOwner: null, contested: false, dir: 0, net: 0, refusedSeen: false }));
 function render() {
   const isControl = settings.kind === 'control';
-  const v = point.advert();
+  // the hill had no part in the game whose END it holds: the screen waits, the point and its advert stay as they are
+  const noGame = settings.hillNoGame != null && settings.hillNoGame === hillGame() && hillEnded(stationNow());
+  const pt = noGame ? NO_GAME_POINT : point;
+  const v = noGame ? { ...point.advert(), state: 0, team: STATION_TEAM_ANY, value: 0 } : point.advert();
   const heldBy = (v.state & ADVERT_CONTROL_STATE.held) ? v.team : null;    // who OWNS it (null = nobody)
   // A control point paints the whole screen the OWNER's colour, so a glance from across the field reads
   // ownership before anything else; every other kind paints its assigned team, as before.
   const t = TEAM_KEY_BY_TID[isControl ? (heldBy == null ? STATION_TEAM_ANY : heldBy) : settings.team] || 'any';
   document.documentElement.dataset.team = t;
-  const ended = hillEnded(stationNow());
+  const ended = !noGame && hillEnded(stationNow());
   document.documentElement.dataset.cstate = !isControl ? 'off' : ended ? 'ended'
-    : point.contested ? 'contested' : point.dir > 0 ? 'rising' : point.dir < 0 ? 'falling' : (heldBy != null ? 'held' : 'idle');
+    : pt.contested ? 'contested' : pt.dir > 0 ? 'rising' : pt.dir < 0 ? 'falling' : (heldBy != null ? 'held' : 'idle');
   $('kind').textContent = KIND_LABEL[settings.kind] || settings.kind.toUpperCase();
   // control: the word is whose the ring IS (byte 9: the claimant while it builds, the owner while it drains), so the
   // word and the % always agree; NEUTRAL only when nobody has any of it
@@ -991,7 +1025,7 @@ function render() {
   const holderT = isControl && !ended && v.team !== STATION_TEAM_ANY && v.value > 0 ? v.team : heldBy;
   $('team').textContent = isControl ? (holderT == null ? 'NEUTRAL' : (TEAM_NAME_BY_TID[holderT] || `TEAM ${holderT}`))
     : (TEAM_NAME_BY_TID[settings.team] || `TEAM ${settings.team}`);
-  renderControl(isControl, v, heldBy, ended);
+  renderControl(isControl, v, heldBy, ended, pt);
   fitWord();
   if ($('team').style) $('team').style.setProperty('--wordc', isControl && holderT != null ? `var(--team-${TEAM_KEY_BY_TID[holderT] || 'any'})` : '');
   renderPowerup();
@@ -1091,7 +1125,7 @@ function render() {
   }
   for (const b of document.querySelectorAll('[data-team]')) b.classList.toggle('sel', +b.dataset.team === settings.team);
   renderSetup(isControl);
-  renderGame(isControl, v, heldBy, holderT, ended);
+  renderGame(isControl, v, heldBy, holderT, ended, pt);
 }
 
 // ---------- the setup view (design A) ----------
@@ -1124,7 +1158,7 @@ function placeSide(inDrawer) {
   if (inDrawer && side.parentNode !== cfg) cfg.insertBefore(side, cfg.children[2] || null);
   else if (!inDrawer && side.parentNode === cfg) document.body.insertBefore(side, $('cburst'));
 }
-function renderGame(isControl, v, heldBy, holderT, ended) {
+function renderGame(isControl, v, heldBy, holderT, ended, pt = point) {
   const game = !!settings.mcArmed, root = document.documentElement;
   root.dataset.view = game ? 'game' : 'setup';
   root.dataset.night = game && settings.night ? '1' : '0';
@@ -1133,8 +1167,8 @@ function renderGame(isControl, v, heldBy, holderT, ended) {
   if (!game) return;
   const now = stationNow();
   const hn = isControl && settings.hillName && settings.hillName.id === settings.id ? settings.hillName : null;
-  const inRing = Object.keys(point.counts || {}).map(Number).filter(t => t !== v.team && claimable(t)).sort((a, b) => point.counts[b] - point.counts[a]);
-  const rival = point.lead != null && point.lead !== v.team ? point.lead : inRing[0] ?? null;
+  const inRing = Object.keys(pt.counts || {}).map(Number).filter(t => t !== v.team && claimable(t)).sort((a, b) => pt.counts[b] - pt.counts[a]);
+  const rival = pt.lead != null && pt.lead !== v.team ? pt.lead : inRing[0] ?? null;
   const rival2 = v.team === STATION_TEAM_ANY ? secondRival(inRing, rival) : null;   // a capture under 1% still belongs to its team
   const follows = isControl && follower.follows ? hillGame() : settings.kind === 'powerup' && puFollower.follows ? puGame() : null;
   let pup = null;
@@ -1157,11 +1191,11 @@ function renderGame(isControl, v, heldBy, holderT, ended) {
   const nextGame = counting ? !follower.follows || armedNext : armedNext && ended && settings.hillStartsAt != null && !armedGameEnded(stationNow());
   paintGame(gameModel({
     kind: settings.kind, game: hn, STATION_TEAM_ANY, stationTeam: settings.team, holderT: isControl ? holderT : null,
-    heldBy, rival, rival2, value: v.value, dir: point.dir, contested: point.contested, ended: ended && !nextGame,
+    heldBy, rival, rival2, value: v.value, dir: pt.dir, contested: pt.contested, ended: ended && !nextGame,
     teamKey: t => TEAM_KEY_BY_TID[t] || 'any', teamName: t => TEAM_NAME_BY_TID[t] || `TEAM ${t}`,
     startsInMs: nextGame ? settings.hillStartsAt - now : null,
-    untouched: !Object.keys(point.holdMs).length && !point.lastOwner, gameId: isControl ? hillGame() : 0,
-    held: ended ? tallyLine() : '', pup, id: settings.id, follows,
+    untouched: !Object.keys(pt.holdMs).length && !pt.lastOwner, gameId: isControl ? hillGame() : 0,
+    held: ended ? tallyLine(pt) : '', pup, id: settings.id, follows,
     advertising, canAdvertise: !(plugins.beacon && !support.advertising), linked: mcState === 'bound',
     battery: lastBattery, warn: isControl ? $('cwarn')?.textContent || '' : '',
   }), $);
@@ -1382,7 +1416,7 @@ function renderPowerup() {
  *  carries it: the HOLDER's colour fills it to the progress (the claimant while it builds, the owner while it drains, which
  *  is whoever byte 9 names), the RIVAL's colour creeps into the rest, and CSS runs the sweep, the pulse and the standoff off
  *  `data-cstate` on <html>. Words: the owner (in #team, by render()) and the % line. This only feeds numbers. */
-function renderControl(isControl, v, heldBy, ended = false) {
+function renderControl(isControl, v, heldBy, ended = false, pt = point) {
   const el = $('control'); el.hidden = !isControl;
   const aura = $('aura'), core = $('core');
   if (!isControl) {
@@ -1395,28 +1429,28 @@ function renderControl(isControl, v, heldBy, ended = false) {
   const hname = holder === STATION_TEAM_ANY ? null : (TEAM_NAME_BY_TID[holder] || `TEAM ${holder}`);
   const key = t => TEAM_KEY_BY_TID[t] || 'any';
   // the rival: the leading team when it is not the holder, else the strongest other team standing there
-  const others = Object.keys(point.counts || {}).map(Number).filter(t => t !== holder && claimable(t)).sort((a, b) => point.counts[b] - point.counts[a]);
-  const rival = point.lead != null && point.lead !== holder ? point.lead : (others.length ? others[0] : null);
+  const others = Object.keys(pt.counts || {}).map(Number).filter(t => t !== holder && claimable(t)).sort((a, b) => pt.counts[b] - pt.counts[a]);
+  const rival = pt.lead != null && pt.lead !== holder ? pt.lead : (others.length ? others[0] : null);
   aura.style.setProperty('--hold', holder === STATION_TEAM_ANY ? 'var(--team-any)' : `var(--team-${key(holder)})`);
   aura.style.setProperty('--rival', rival == null ? 'transparent' : `var(--team-${key(rival)})`);
   aura.style.setProperty('--p', (v.value / 100).toFixed(3));
   // speed is information: more net players, a faster sweep (1.6 s a turn at net 1, floored so a stack does not strobe)
-  aura.style.setProperty('--cspd', `${Math.max(0.5, 1.6 / Math.max(1, point.net)).toFixed(2)}s`);
+  aura.style.setProperty('--cspd', `${Math.max(0.5, 1.6 / Math.max(1, pt.net)).toFixed(2)}s`);
   $('afront').style.transform = `rotate(${(v.value * 3.6).toFixed(1)}deg)`;   // the standoff dots sit where the fill stopped
   $('cpct').textContent = ended ? 'MATCH OVER'   // F670: the Stick's words; the owner stays the big word
-    : v.value === 0 || (heldBy != null && v.value >= 100 && !point.dir) ? '' : `${v.value}%`;   // 0% and a held 100% say nothing the ring does not
+    : v.value === 0 || (heldBy != null && v.value >= 100 && !pt.dir) ? '' : `${v.value}%`;   // 0% and a held 100% say nothing the ring does not
   $('cpct')?.classList?.toggle('over', ended);
   if (core && core.setAttribute) {
     core.setAttribute('role', 'progressbar'); core.setAttribute('aria-label', 'capture progress');
     core.setAttribute('aria-valuemin', '0'); core.setAttribute('aria-valuemax', '100'); core.setAttribute('aria-valuenow', String(v.value));
     const owner = heldBy == null ? 'neutral' : `held by ${TEAM_NAME_BY_TID[heldBy] || `TEAM ${heldBy}`}`;
     core.setAttribute('aria-valuetext', ended ? `match over, ${owner}`   // F670: what the screen says, not the frozen bar
-      : `${v.value}% ${hname == null ? 'neutral' : `for ${hname}`}${point.contested ? ', contested' : ''}`);
+      : `${v.value}% ${hname == null ? 'neutral' : `for ${hname}`}${pt.contested ? ', contested' : ''}`);
   }
-  $('ctally').textContent = tallyLine();
+  $('ctally').textContent = tallyLine(pt);
   // short on purpose: two points on one id read as ONE point to every player phone; team 2 is what a neutral point broadcasts (F82)
   $('cwarn').textContent = _twin ? `ID ${_twin} USED TWICE · CHANGE ONE IN MC`
-    : point.refusedSeen ? 'TEAM 2 CAN NEVER HOLD A POINT · REASSIGN IN MC' : '';
+    : pt.refusedSeen ? 'TEAM 2 CAN NEVER HOLD A POINT · REASSIGN IN MC' : '';
 }
 
 function wire() {
@@ -1432,7 +1466,7 @@ function wire() {
     inp.onchange = commitEdge;
     inp.onkeydown = e => { if (e.key === 'Enter' && commitEdge() && inp.blur) inp.blur(); };
   }
-  $('btnHud').onclick = exitToHud;
+  $('btnHud').onclick = () => exitToHud();
   for (const b of document.querySelectorAll('[data-kind]')) b.onclick = () => { settings.kind = b.dataset.kind; save(); restartIfLive(); };
   for (const b of document.querySelectorAll('[data-team]')) b.onclick = () => { settings.team = +b.dataset.team; save(); restartIfLive(); };
   // every chip obeys the RANGE lock (F365), the drawer's too

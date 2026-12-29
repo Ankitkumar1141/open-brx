@@ -217,3 +217,27 @@ test('milestone round 3: a saved pace outside A77 comes back inside it, and +/- 
   assert.equal(api.settings.captureS, 60);
   assert.equal(api.settings.netCap, 6);
 });
+
+// Bench 2026-12-29: the end screen's HELD read `holdMs` (time with a player on the point) in Domination too, while MC's
+// recap scores ownership (`own_ms`, modes.md). KOTH keeps `holdMs`.
+const heldAfterEmptyHill = async mode => {
+  await armFresh({ mode, capture_s: 10, net_cap: 1, starts_in_ms: -1_000, ends_in_ms: 600_000 });
+  const now = api.stationNow();
+  for (let t = 0; t <= 12_000; t += 250) api.controlTick(now + t);   // RED takes it at 10 s and stands 2 s more
+  api.presence.players = () => [];                                    // RED walks away: still the owner
+  for (let t = 12_250; t <= 62_000; t += 250) api.controlTick(now + t);
+  await api.applyStationConfig({ ...hill, game, mode, ends_in_ms: 0 });
+  api.render();
+  return elFor('ctally').textContent;
+};
+
+test('Domination HELD is the time the team owned the point, with or without a player on it', async () => {
+  const line = await heldAfterEmptyHill('domination');
+  const own = Math.floor(api.point.ownMs[RED] / 1000);
+  assert.ok(own >= 50 && api.point.holdMs[RED] < 5_000, `CONTROL: owned ${own} s, nobody stood there for most of it`);
+  assert.equal(line, `HELD · RED 0:${own}`);
+});
+
+test('King of the Hill HELD stays the time with a player on the point', async () => {
+  assert.equal(await heldAfterEmptyHill('koth'), 'HELD · RED 0:02');
+});

@@ -81,7 +81,7 @@ export function _idle(st = {}) {
         ${this._idleMcLine()}
         ${st.rejoin ? '<span class="note" style="color:var(--warn)">MATCH IN PROGRESS — SET YOUR GUN TO REJOIN</span>' : ''}
         <button class="bigbtn" data-act="onSetGun"><span class="unskew">SET MY GUN ▸</span></button>
-        <button class="bigbtn ghost" data-act="onDemo"><span class="unskew">DESKTOP DEMO</span></button>
+        <button class="bigbtn ghost" data-act="onDemo"><span class="unskew">DEMO</span></button>
         <button class="bigbtn ghost util" data-act="onUtility"><span class="unskew">▣ UTILITY MODE</span></button></div>
       <div class="r">${this.bluetoothOn === false ? this._idleBtOff() : this.locationOn === false ? this._idleLocOff() :
         `<div class="sc"><i></i>SCANNING FOR TAGGERS</div>${this._scanList()}
@@ -342,7 +342,12 @@ export function _statusLine(st, mode) {
     // F550 (field 2026-10-17): no head echo is a headset fault only while the headset is not joined; with it joined, the
     // gun refused its kit (F548), and power-cycling the headset cannot fix that. F549: a gun that answered with no config
     // (`configRefused`) refused its kit too.
-    if (mode === 'lobby') return `<b>LOCKED IN ✓</b>${st.headEcho && !st.configRefused ? '' : ` · <span class="bad">${st.headsetJoin && st.headsetJoin.state === 'joined' ? 'GUN DID NOT TAKE THE KIT · TELL THE HOST' : 'GUN NOT ANSWERING · CHECK HEADSET'}</span>`} · ${clock}`;
+    // F733 (bench 2026-12-29): after an app restart `headEcho` is null until the gun answers the head write. While that
+    // answer is awaited (`_checkEcho` ends the wait after ECHO_WINDOW_MS, or HEAD_WRITE_CAP_MS) it is no fault yet.
+    const kit = st.configRefused || (!st.headEcho && !st.awaitingEcho)
+      ? ` · <span class="bad">${st.headsetJoin && st.headsetJoin.state === 'joined' ? 'GUN DID NOT TAKE THE KIT · TELL THE HOST' : 'GUN NOT ANSWERING · CHECK HEADSET'}</span>`
+      : st.headEcho ? '' : ' · <span class="prog">CHECKING GUN…</span>';
+    if (mode === 'lobby') return `<b>LOCKED IN ✓</b>${kit} · ${clock}`;
     return `${st.tutorial ? '<span style="color:var(--warn)">TRY-OUT ARMED — FIRE A FEW ROUNDS</span><br>' : ''}${mc} · ${clock}`;
   }
   /** The line under the READY button. The UNSYNCED case is shared by both screens because `engine.setReady`
