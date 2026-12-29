@@ -101,6 +101,8 @@ export interface Store {
   connected: boolean;
   /** the server answered 401 — the operator token is missing or wrong */
   authRequired: boolean;
+  /** moves each time the operator enters or pastes a token */
+  tokenVersion: number;
   /** O5: the weapon, mode or perk list failed to load; the store is retrying with backoff */
   catalogueDown: boolean;
   hasToken: boolean;
@@ -420,12 +422,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     enterPhase, openBuild: () => setView('designer'),
     focusHill, setFocusHill,
     dirty, setDirty, navBlockedTo, clearNavBlock,
-    connected: mock ? true : connected, authRequired, catalogueDown: modesDown || weaponsDown || perksDown, hasToken: !!getToken(),
+    connected: mock ? true : connected, authRequired, tokenVersion, catalogueDown: modesDown || weaponsDown || perksDown, hasToken: !!getToken(),
     setToken: tok => { saveToken(tok); setAuthRequired(false); setError(null); setTokenVersion(v => v + 1); },
     clearError: () => setError(null),
     run: async fn => { try { setError(null); return await fn(); } catch (e) { setError((e as Error).message); return undefined; } },
     serverNow: () => Date.now() + offset.current,
-  }), [api, state, feed, modes, weapons, perks, view, setView, enterPhase, wanted, selPlayer, error, mock, connected, authRequired, modesDown, weaponsDown, perksDown, focusHill, dirty, setDirty, navBlockedTo, clearNavBlock]);
+  }), [api, state, feed, modes, weapons, perks, view, setView, enterPhase, wanted, selPlayer, error, mock, connected, authRequired, tokenVersion, modesDown, weaponsDown, perksDown, focusHill, dirty, setDirty, navBlockedTo, clearNavBlock]);
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }

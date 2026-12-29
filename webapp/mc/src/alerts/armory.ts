@@ -28,6 +28,7 @@ export const ARMORY_ALERTS: Record<string, AlertDef> = {
   'armory-pulllog-notice': { sev: 'neutral', text: 'ASKED FOR THE LOG: THE PHONE ANSWERS WHEN IT CAN',
     why: 'the toast itself is drawn by the app frame outside this lane\'s files; this lane owns only the trigger site and its wording, both fixed to plain status.' },
   'armory-reach-install-cloudflared': { sev: 'neutral', text: 'INSTALL CLOUDFLARED' },
+  'armory-wifi-qr-older': { sev: 'amber', text: 'MC SERVER IS OLDER THAN THIS CONSOLE: RESTART MC' },
   'armory-reach-predates-backhaul': { sev: 'amber', text: 'MC SERVER IS OLDER THAN THIS CONSOLE: RESTART MC' },
   'armory-corrupt-banner': { sev: 'red', text: 'ARMORY FILE IS CORRUPT: BACKUP AT {kept}: GUNS BELOW ARE NOT YOUR FULL ARMORY AND NO GUN CAN BE SAVED UNTIL YOU DISMISS. DISMISS MOVES THE CORRUPT FILE ASIDE AND STARTS A FRESH ARMORY' },
   'armory-restore-failed-banner': { sev: 'red', text: 'SESSION FILE COULD NOT BE RESTORED, THE ROSTER STARTED EMPTY: REBUILD THE ROSTER' },

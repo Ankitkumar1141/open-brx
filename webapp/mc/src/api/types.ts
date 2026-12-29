@@ -67,6 +67,8 @@ export type LoadoutPoolReasons = NonNullable<LoadoutPool['reasons']>;   // gener
 
 /** The surface both the real client and the in-browser mock implement. */
 export type FieldWifiStatus = { ssid: string | null; set: boolean; open: boolean };
+/** The camera-app join payload. It holds the password, so only SHOW asks for it. null: none saved. */
+export type FieldWifiQr = { payload: string | null; ssid: string | null; open: boolean };
 
 export interface Api {
   getState(): Promise<State>;
@@ -136,6 +138,7 @@ export interface Api {
    *  server's `error` text is the whole point of the rejection, never swallow it. */
   setTunnel(on: boolean): Promise<LanPublic>;
   getFieldWifi(): Promise<FieldWifiStatus>;
+  getFieldWifiQr(): Promise<FieldWifiQr>;
   putFieldWifi(ssid: string, password?: string): Promise<FieldWifiStatus>;
   clearFieldWifi(): Promise<FieldWifiStatus>;
   /** A13.5: assign a utility phone (kind / team / threshold); MC pushes `station_config` at once. 400 in the operator's voice.

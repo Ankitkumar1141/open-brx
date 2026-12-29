@@ -333,6 +333,9 @@ class NetServer:
         from websockets.datastructures import Headers
         from websockets.http11 import Response
 
+        # websockets logs every frame at DEBUG (the launcher runs MC with -v), and the end of a `welcome` frame
+        # is the field Wi-Fi password. No frame is logged; our own `brx.mc.*` lines are not touched.
+        logging.getLogger("websockets").setLevel(logging.INFO)
         self._loop = asyncio.get_running_loop()
         self._host, self._ws_path = host, ws_path
         self._advertised_host = advertise_host

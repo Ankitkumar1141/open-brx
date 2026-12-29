@@ -1,4 +1,4 @@
-import type { Api, FeedEntry, FieldWifiStatus, GameConfig, OperatorActionResult, Player, ReportResult, State } from './types';
+import type { Api, FeedEntry, FieldWifiQr, FieldWifiStatus, GameConfig, OperatorActionResult, Player, ReportResult, State } from './types';
 import { MC_OLDER, MC_RESTART_CMD, alertWords, operatorTokenLine, tokenRefusedLine } from '../alerts';
 
 /** A missing route can occur while Vite serves this console against a separate, older MC. */
@@ -227,6 +227,7 @@ export function createHttpApi(): Api {
     pullLog: id => post(`/api/nodes/${encodeURIComponent(id)}/pull_log`),
     setTunnel: on => post('/api/tunnel', { on }),
     getFieldWifi: () => j<FieldWifiStatus>('/api/field_wifi').catch(skewOr404),
+    getFieldWifiQr: () => j<FieldWifiQr>('/api/field_wifi/qr').catch(skewOr404),
     putFieldWifi: (ssid, password) => j<FieldWifiStatus>('/api/field_wifi', { method: 'PUT', body: JSON.stringify(password === undefined ? { ssid } : { ssid, password }) }).catch(skewOr404),
     clearFieldWifi: () => j<FieldWifiStatus>('/api/field_wifi', { method: 'DELETE' }).catch(skewOr404),
     getPowerups: () => j('/api/powerups'),

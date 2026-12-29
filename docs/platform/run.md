@@ -63,6 +63,14 @@ command. It configures every tagger first and then spawns them together.
 - Every launch saves its own log under `~/.brx-mcp/sessions/<launch-id>/mc.log`, so there is nothing to
   redirect by hand.
 
+**The join sheet, once.** Do this again only when the Wi-Fi name or password changes:
+
+1. In Mission Control, open **☰**, then **Field Wi-Fi**. Type the name and password, and press **SAVE**.
+2. Press **PRINT JOIN SHEET**, then **PRINT**.
+3. Put the sheet on the table.
+
+Tell the players: **scan code 1 if you need the app, scan code 2 to join the Wi-Fi, then open the app.**
+
 ## During the match
 
 Mission Control is setup, start and recap only. It is **not** Bluetooth-connected to any tagger while
@@ -84,8 +92,10 @@ backgrounded phone pauses the HUD's timers until it is back in front.
 [Host a game day](/docs/host/#the-internet-backup-backhaul) has the steps. These are the finer rules:
 
 - It starts by itself in two cases: when you push a game while at least one player's phone is connected, and when a
-  player's phone reports mobile data between **KIT** and the end of the match. It does not do that on the **PLAY** screen
-  or after the match. If you turned it off, it stays off.
+  player's phone reports mobile data between **KIT** and the end of the match. It does not do that while you
+  still choose a game, or after the match. The step of the match counts, not the screen that you have open. If you turned
+  it off, it stays off.
+- Each of the two cases gets one try per match. If the backup fails or stops, look at the banner and turn it on yourself.
 - Mission Control counts a connected phone as covered when the phone reports mobile data, and it either uses the backup
   or is on the Wi-Fi with the backup address already saved. A phone that reports Wi-Fi is not covered, also when its
   tag reads **INTERNET**: it can be on another Wi-Fi.
@@ -109,6 +119,8 @@ While Mission Control waits, the recap shows the wait:
 - FINAL IN m:ss counts down to the automatic release, 2 minutes after the whistle.
 - **FINALISE** releases the result at once. It takes two taps. After the first tap the button reads
   TAP AGAIN: FINAL WITHOUT 2 PHONES (or whatever is missing). The second tap confirms.
+- In the Domination exception above, the panel reads **FINAL SCORE PENDING** and waits for the phones only. **END NOW**
+  takes the place of FINALISE. It takes two taps too: after the first, it reads TAP AGAIN: END NOW WITHOUT 1 PHONE.
 
 After the release the panel names the winner. A line under it names what the result left out: FINAL
 WITHOUT after FINALISE, or FINAL AFTER 2 MIN WITHOUT after the automatic release. A phone that syncs
@@ -165,7 +177,9 @@ internet, so Android decides the network is dead and sends new connections over 
 game network cannot be reached. After a range drop mid-match, Android also blocks the router for a while
 (5 minutes, then 10, then 20). The app's held Wi-Fi request does not stop Android from dropping the game
 Wi-Fi or from blocking it. Mission Control shows an amber OFF THE FIELD WI-FI line when a phone is on another
-network. After the match, the player taps **CONNECT AND SYNC** on the phone's result screen. It needs the
+network. To join a phone to the field Wi-Fi without typing the password, press **SHOW WI-FI CODE** on the **ARMORY**
+screen and scan it with the phone's camera. If the phone asks whether to stay on a network with no internet, answer
+**yes**. After the match, the player taps **CONNECT AND SYNC** on the phone's result screen. It needs the
 [Field Wi-Fi password](/docs/host/#set-up-the-wi-fi) that the host saved before the phone joined. Mission Control
 gives the password only to a phone in the laptop's own address range (the first three numbers of the address
 match). On a larger network, Android's Wi-Fi panel opens in its place: tap the field network there, which also clears

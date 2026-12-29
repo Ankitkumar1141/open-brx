@@ -1,6 +1,6 @@
 // In-browser mock of the MC server (mcp/brx_mcp/mc/API.md). Stateful enough for every UI interaction.
 import type {
-  Api, FieldWifiStatus, ConfigView, PowerupPreset, PowerupsView, Coverage, FeedEntry, Favourite, GameConfig, GamePick, GamePiece, LanPublic, LastMatch, LiveRow, LiveView, Loadout, LoadoutPolicy, LogView,
+  Api, FieldWifiQr, FieldWifiStatus, ConfigView, PowerupPreset, PowerupsView, Coverage, FeedEntry, Favourite, GameConfig, GamePick, GamePiece, LanPublic, LastMatch, LiveRow, LiveView, Loadout, LoadoutPolicy, LogView,
   HillSettings, MatchHistoryRow, MatchSettings, ModeInfo, NodeView, OperatorActionResult, OperatorCmd, PerkView, Phase, PieceKind, Player,
   ReadinessRow, ReadinessSnapshot, RecapStationRow, RecapView, ReportResult, Respawn, ScanRow, ScoreRow, SlotRule, StartView, State, StationAssignment, StationDeparture, StationItem, StationKind,
   StationView, TeamColour, TunnelProvider, TunnelStatus, TxPower, WeaponView,
@@ -151,7 +151,16 @@ export class MockBackend implements Api {
   async getFieldWifi(): Promise<FieldWifiStatus> {
     return { ssid: this.fieldWifi?.ssid ?? null, set: this.fieldWifi !== null, open: this.fieldWifi?.password === '' };
   }
+  async getFieldWifiQr(): Promise<FieldWifiQr> {
+    const esc = (v: string) => v.replace(/[\\;,:"]/g, c => `\\${c}`);   // fieldwifi.py qr_payload
+    const w = this.fieldWifi;
+    if (!w) return { payload: null, ssid: null, open: false };
+    const payload = w.password === '' ? `WIFI:T:nopass;S:${esc(w.ssid)};;` : `WIFI:T:WPA;S:${esc(w.ssid)};P:${esc(w.password)};;`;
+    return { payload, ssid: w.ssid, open: w.password === '' };
+  }
   async putFieldWifi(ssid: string, password?: string): Promise<FieldWifiStatus> {
+    if (password === undefined && this.fieldWifi && ssid !== this.fieldWifi.ssid)
+      throw new Error('Type the password for this Wi-Fi name (empty only for an open network)');
     if (password === undefined) password = this.fieldWifi?.password ?? '\u0000';   // the server keeps the saved password; none saved fails validation
     if (new TextEncoder().encode(ssid).length < 1 || new TextEncoder().encode(ssid).length > 32 || /[\x00-\x1f\x7f]/.test(ssid))
       throw new Error('Wi-Fi name must be 1 to 32 UTF-8 bytes with no control characters');

@@ -16,6 +16,8 @@ import { Alert, AlertTag, alertStyle } from '../ui/Alert';
 import { batteryColour, colourOf, glyphed, serverLine, sevOf, MC_RESTART_CMD } from '../alerts';
 import { Items } from './Items';
 import { PlayButton, standDownLocked } from '../ui/Standby';
+import { FieldWifiPanel } from '../ui/FieldWifiPanel';
+import { WifiCode, useFieldWifi, wifiButton } from '../ui/WifiJoin';
 
 const statusColor = (s: ReadinessRow['status']) =>
   (s === 'red' ? T.bad : s === 'amber' ? T.warn : s === 'waiting' ? T.micro : T.ok);
@@ -793,6 +795,8 @@ function JoinPanel() {
   return (
     <div style={{ flex: '1 1 320px', maxWidth: 380, background: `linear-gradient(180deg,${T.panelSoft},${T.panelDeep})`, border: `1px solid ${T.line}`, borderTop: `2px solid ${T.acc}`, padding: 18, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
       <div style={{ alignSelf: 'stretch', font: F.chk(700, 11), letterSpacing: '.28em', color: T.acc }}>▸ JOIN THE NET</div>
+      <WifiStep />
+      <div style={{ alignSelf: 'stretch', borderTop: `1px solid ${T.line2}`, paddingTop: 12, font: F.chk(700, 12), letterSpacing: '.2em', color: T.ink }}>2 · JOIN MISSION CONTROL</div>
       {/* M11 (visual QA 2026-09-23): "find MC automatically" sat beside the "cannot reach" note. The claim
           is made only when MC has no reason to doubt its own address. */}
       <div data-testid="join-hint" style={{ font: F.mono(500, 11), letterSpacing: '.1em', color: T.dim, textAlign: 'center', lineHeight: 1.8 }}>
@@ -811,7 +815,7 @@ function JoinPanel() {
         {showQr ? '▴ HIDE QR CODES' : '▾ SHOW QR CODES'}
       </button>
       {showQr && <>
-        <div style={{ font: F.chk(700, 11), letterSpacing: '.22em', color: T.dim }}>JOIN — TAP SCAN QR IN THE APP</div>
+        <div style={{ font: F.chk(700, 11), letterSpacing: '.22em', color: T.dim }}>OPEN THE OPEN BRX APP AND TAP SCAN QR</div>
         {/* F138 (field 2026-09-12): the QR now carries the LAN url + secret + the url-encoded public
             url once the tunnel is up — ~140 characters, a denser code than before, and 200px was hard
             for an older phone camera to lock onto. At least 280px on desktop, and full width up to
@@ -848,6 +852,21 @@ function JoinPanel() {
         )}
       </>}
       <ReachBlock />
+    </div>
+  );
+}
+
+/** Step 1 of the join panel: the Wi-Fi code, or the way to save the network first. */
+function WifiStep() {
+  const { status, error, rev } = useFieldWifi();
+  const [editing, setEditing] = useState(false);
+  return (
+    <div data-testid="wifi-step" style={{ alignSelf: 'stretch', borderTop: `1px solid ${T.line2}`, paddingTop: 12, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+      <div style={{ alignSelf: 'stretch', font: F.chk(700, 12), letterSpacing: '.2em', color: T.ink }}>1 · JOIN THE WI-FI</div>
+      {error && <p role="alert" style={{ margin: 0, color: T.bad, font: F.chk(600, 12) }}>{error}</p>}
+      {status && !status.set && <button type="button" onClick={() => setEditing(true)} style={{ ...wifiButton, alignSelf: 'stretch' }}>SET UP FIELD WI-FI</button>}
+      {status?.set && <WifiCode key={rev} name={status.ssid ?? ''} open={status.open} />}
+      {editing && <FieldWifiPanel onClose={() => setEditing(false)} />}
     </div>
   );
 }
