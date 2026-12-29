@@ -5,8 +5,8 @@
 // (http://<host>:8765/) became the remembered MC url.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startUtilitySweep, resolveTypedMc, UTILITY_SWEEP_FIRST_MS, UTILITY_SWEEP_EVERY_MS } from '../src/transport/utility-join.js';
-import { MC_WS_PORT, PROBE_OPEN_GRACE_MS } from '../src/transport/discover.js';
+import { startUtilitySweep, resolveTypedMc, UTILITY_SWEEP_FIRST_MS, UTILITY_SWEEP_EVERY_MS, UTILITY_SWEEP_GAP_MS } from '../src/transport/utility-join.js';
+import { MC_WS_PORT, PROBE_OPEN_GRACE_MS, DEFAULT_SUBNETS } from '../src/transport/discover.js';
 
 // The utility sweep probes DEFAULT_SUBNETS (discover.js), so the fake MC sits on one of them; the host is made up and inside SMALL.hosts.
 const MC = `ws://192.168.0.42:${MC_WS_PORT}/ws`;
@@ -157,4 +157,64 @@ test('a typed https address (the tunnel) becomes its wss node socket', () => {
   const r = resolveTypedMc('https://mc.example.trycloudflare.com/');
   assert.equal(r.url, 'wss://mc.example.trycloudflare.com/ws');
   assert.equal(r.note, null);
+});
+
+// Field 2026-12-29: the whole plan is 7 /24s, so the phone's own came round only about every 3 min.
+/** A LAN where nothing refuses: every dead address costs its whole probe window, as on a real Wi-Fi. */
+function silentLan() {
+  const live = new Set();
+  const wsFactory = url => {
+    const ws = { onopen: null, onclose: null, onerror: null, onmessage: null, close() {} };
+    queueMicrotask(() => { if (live.has(url)) ws.onopen && ws.onopen(); });
+    return ws;
+  };
+  return { wsFactory, live };
+}
+
+test('own address known: an MC on its /24 is found within 40 s of being reachable, at any point in the cycle', async () => {
+  for (const upAfter of [10000, 45000, 71000, 200000]) {
+    const timers = fakeTimers(); const lan = silentLan(); const connects = [];
+    const sweeper = startUtilitySweep({ isBound: () => false, operatorUrl: () => false, connect: url => connects.push(url),
+      wsFactory: lan.wsFactory, timers, getLocalIp: async () => '192.168.77.20' });
+    const mc = `ws://192.168.77.3:${MC_WS_PORT}/ws`;   // early in the /24: the longest wait for its next turn
+    await timers.advance(upAfter);
+    lan.live.add(mc);
+    let ms = 0;
+    for (; !connects.length && ms < 60000; ms += 500) await timers.advance(500);
+    assert.ok(ms <= 40000, `up after ${upAfter} ms: found after ${ms} ms`);
+    assert.equal(connects[0], mc);
+    sweeper.stop();
+  }
+});
+
+test('own address known: each round is the own /24, then half of the next guessed one; unknown: the whole plan, as before', async () => {
+  const run = async getLocalIp => {
+    const timers = fakeTimers(); const calls = []; const at = [];
+    const sweeper = startUtilitySweep({ isBound: () => false, operatorUrl: () => false, connect: () => {}, timers, getLocalIp,
+      sweep: async o => { calls.push({ subnets: o.subnets, from: o.from, hosts: o.hosts }); at.push(o.subnets[0]); return null; } });
+    await timers.advance(UTILITY_SWEEP_FIRST_MS);
+    return { timers, calls, sweeper };
+  };
+  const known = await run(async () => '192.168.0.20');
+  await known.timers.advance(UTILITY_SWEEP_GAP_MS * 2);
+  assert.deepEqual(known.calls.map(c => [c.subnets.join(), c.from, c.hosts]), [
+    ['192.168.0', undefined, undefined], ['192.168.1', 1, 127],
+    ['192.168.0', undefined, undefined], ['192.168.1', 128, 254],
+    ['192.168.0', undefined, undefined], ['192.168.8', 1, 127]]);
+  known.sweeper.stop();
+  const unknown = await run(async () => null);
+  await unknown.timers.advance(UTILITY_SWEEP_EVERY_MS - 1);
+  assert.equal(unknown.calls.length, 1, 'no own address: one whole-plan round, then the 30 s wait');
+  assert.deepEqual(unknown.calls[0].subnets, DEFAULT_SUBNETS);
+  unknown.sweeper.stop();
+});
+
+test('own address known: after a hit that does not bind, the next round starts after the short gap', async () => {
+  const timers = fakeTimers(); let rounds = 0;
+  const sweeper = startUtilitySweep({ isBound: () => false, operatorUrl: () => false, connect: () => {}, timers,
+    getLocalIp: async () => '192.168.0.20', sweep: async () => { rounds++; return MC; } });
+  await timers.advance(UTILITY_SWEEP_FIRST_MS);
+  await timers.advance(UTILITY_SWEEP_GAP_MS);
+  assert.equal(rounds, 2);
+  sweeper.stop();
 });

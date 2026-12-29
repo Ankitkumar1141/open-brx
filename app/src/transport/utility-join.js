@@ -12,7 +12,7 @@
 //    (`http://<host>:8765/`) was saved as settings.mc and redialled on every start.
 
 import { parseMcJoin, normaliseMcUrl } from '../mcurl.js';
-import { sweepPlan, sweepForMc, sweepLogger } from './discover.js';
+import { sweepPlan, sweepForMc, sweepLogger, subnetOf, HOSTS_PER_SUBNET } from './discover.js';
 
 /** @typedef {import('./discover.js').DiscoverWebSocket} DiscoverWebSocket */
 /** @typedef {import('./discover.js').DiscoverTimers} DiscoverTimers */
@@ -28,6 +28,10 @@ export const UTILITY_SWEEP_FIRST_MS = 4000;
 /** Then again this long after each sweep that ended unbound. */
 export const UTILITY_SWEEP_EVERY_MS = 30000;
 
+/** With the phone's own address known: the wait between two sweep steps. One step is the own /24 (about 24 s) and half
+ *  of one guessed /24 (about 12 s), so an MC on the phone's Wi-Fi is found within about 40 s. The radio is busy 36 of
+ *  each 40 s, near today's 168 of 198 s. The guessed subnets come round less often. */
+export const UTILITY_SWEEP_GAP_MS = 4000;
 /**
  * The typed text → what to dial, or null for empty text. F659: `normaliseMcUrl` (mcurl.js) is the one rule.
  * - A join code or a ws(s):// url: its url, pub and secret (`join` true, so they replace the held ones).
@@ -50,7 +54,9 @@ export function resolveTypedMc(text) {
 
 /**
  * Sweep the LAN for MC while the utility phone is unbound and the operator named no address.
- * First round after `firstDelayMs`, then `everyMs` after each round that ended unbound. It ends for good
+ * First round after `firstDelayMs`. With no address for this phone, each round is the whole plan and the next one
+ * starts `everyMs` later. With one, each round is the own /24 and half of one guessed /24, and the next starts
+ * UTILITY_SWEEP_GAP_MS later. It ends for good
  * once the phone is bound or the operator types or scans a URL, and a round in flight ends at the next batch.
  * @param {UtilitySweepOptions} o
  * @returns {{stop(): void, readonly stopped: boolean, readonly rounds: number}}
@@ -58,7 +64,7 @@ export function resolveTypedMc(text) {
 export function startUtilitySweep({ isBound, operatorUrl, connect, log = () => {}, wsFactory, getLocalIp = async () => null,
                                     isOnline = () => true, timers = globalThis, firstDelayMs = UTILITY_SWEEP_FIRST_MS,
                                     everyMs = UTILITY_SWEEP_EVERY_MS, sweep = sweepForMc, sweepOptions = {} }) {
-  let stopped = false, rounds = 0;
+  let stopped = false, rounds = 0, guess = 0;
   /** @type {unknown} */ let timer = null;
   const done = () => stopped || isBound() || operatorUrl();
   const stop = () => {
@@ -74,18 +80,31 @@ export function startUtilitySweep({ isBound, operatorUrl, connect, log = () => {
     /** @type {string|null} */ let localIp = null;
     try { localIp = await getLocalIp(); } catch (_) { /* ignore */ }
     const plan = sweepPlan({ localIp });              // never a remembered url: that swept yesterday's subnet (F139)
-    log(`sweeping for Mission Control on ${plan.subnets.map(sn => sn + '.x').join(', ')} :${plan.ports.join('/')}…`, 'li');
+    const own = subnetOf(localIp);
+    const half = Math.ceil((sweepOptions.hosts || HOSTS_PER_SUBNET) / 2);
+    const others = plan.subnets.filter(sn => sn !== own);
+    /** @type {{subnets:string[], from?:number, hosts?:number}[]} */ let legs = [{ subnets: plan.subnets }];
+    if (own && others.length) {
+      const sn = others[Math.floor(guess / 2) % others.length];
+      const [from, hosts] = guess % 2 ? [half + 1, sweepOptions.hosts || HOSTS_PER_SUBNET] : [1, half];
+      guess++;
+      legs = [{ subnets: [own] }, { subnets: [sn], from, hosts }];
+    }
+    log(`sweeping for Mission Control on ${legs.map(l => l.subnets.map(sn => sn + '.x').join(', ') + (l.from ? ` (${l.from}-${l.hosts})` : '')).join(', ')} :${plan.ports.join('/')}…`, 'li');
     /** @type {string|null} */ let found = null;
     try {
-      found = await sweep({ ...plan, ...sweepOptions, wsFactory, timers, shouldStop: done,
-        onSubnet: sn => log(`sweep: ${sn}.0/24`, 'li'), onEvent: sweepLogger(log) });   // F294: why it missed
+      for (const leg of legs) {
+        found = await sweep({ ...plan, ...sweepOptions, ...leg, wsFactory, timers, shouldStop: done,
+          onSubnet: sn => log(`sweep: ${sn}.0/24`, 'li'), onEvent: sweepLogger(log) });   // F294: why it missed
+        if (found || done()) break;
+      }
     } catch (e) { log('MC sweep: ' + (e instanceof Error ? e.message : String(e)), 'le'); }
     if (done()) { stop(); return; }
     if (found) {
       log(`MISSION CONTROL FOUND BY SWEEP — CONNECTING ${found}`, 'lk');
       connect(found, { trusted: false });
     } else log('sweep found no Mission Control — QR/manual join', 'li');
-    schedule(everyMs);
+    schedule(own ? UTILITY_SWEEP_GAP_MS : everyMs);   // a hit that does not bind is skipped, so go on soon
   };
   schedule(firstDelayMs);
   return { stop, get stopped() { return stopped; }, get rounds() { return rounds; } };

@@ -460,3 +460,12 @@ test('F294: the logger writes one readable line per pause, resume and subnet', (
   assert.match(lines[1], /sweep resumed after 2\.3 s/);
   assert.match(lines[2], /sweep 192\.0\.2\.0\/24: 254 probed, 0 open, 2 closed, 251 timed out, 1 threw \(24\.1 s\)/);
 });
+
+test('a skipped address is not probed, so the sweep reaches the next host in the same /24', async () => {
+  const dialled = [];
+  const wsFactory = url => { dialled.push(url); const ws = { close() {} }; queueMicrotask(() => ws.onopen && ws.onopen()); return ws; };
+  const found = await sweepForMc({ subnets: ['10.0.0'], hosts: 3, pool: 1, pacingMs: 0, wsFactory,
+    skip: url => url === 'ws://10.0.0.1:8766/ws' });
+  assert.equal(found, 'ws://10.0.0.2:8766/ws');
+  assert.ok(!dialled.includes('ws://10.0.0.1:8766/ws'));
+});
