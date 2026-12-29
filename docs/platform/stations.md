@@ -1,5 +1,5 @@
 # Use a spare phone as a station
-Last verified: 2026-12-27
+Last verified: 2026-12-29
 
 A spare Android phone can be a part of the field: a hill to capture, a place to respawn, or a powerup to
 pick up. The app calls this **utility mode**. The phone needs no tagger. The players' own phones find it
@@ -95,7 +95,8 @@ A night game dims the screen.
 ## Known limits
 
 - Phone hills have been played at a field. Phone respawn stations and powerups have worked on the bench,
-  but not at a field. Domination has not yet been played on real taggers.
+  but not at a field. Domination worked on real taggers in two small matches with three phone hills. It has
+  not been tried with large teams or outdoors.
 - A hill's size is not well measured. At a field on 2026-10-17, a phone hill on grass read about 5 m in
   the clear and under 2.5 m through a body. We have raised the default a little since, and have not
   measured it again.

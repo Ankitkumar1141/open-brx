@@ -1,5 +1,5 @@
 # Modes and game setup
-Last verified: 2026-12-20
+Last verified: 2026-12-29
 
 This page covers the modes Open BRX itself runs, and the pieces you choose when you build a game.
 The stock on-tagger and Callsign modes are a separate thing and live on the [gameplay page](/manual/gameplay).
@@ -29,7 +29,7 @@ Free-for-all, one Team Deathmatch and two King of the Hill matches. The same thr
 | Infection | One player starts infected. Anyone who goes down respawns onto the infected side. Survivors win by outlasting the clock. | Rules engine and Mission Control support are both in. No live run. |
 | Last Man Standing | Every player carries a fixed number of lives. Spend them all and you are out. Last player or squad standing wins. | Rules engine and Mission Control support are both in. No live run. |
 | Extraction | Loot, reach the extraction point, hold a loud channel, survive it to bank what you carry. Die and you drop the lot. | The mode is in Mission Control's list and compiles a tagger head. Its objective rules (the zone, the loot, the channel) run only on the laptop command line and have not run on hardware. |
-| Domination | Three hills, A, B and C. A hill your team owns scores a point a second, whether or not anyone stands on it, until the other team drains it to neutral. First to 1000 wins. | In Mission Control's list, on phone or Stick hills. Not yet played on hardware. |
+| Domination | Three hills, A, B and C. A hill your team owns scores a point a second, whether or not anyone stands on it, until the other team drains it to neutral. First to 1000 wins. | In Mission Control's list, on phone or Stick hills. Two small matches with three phone hills worked on real taggers (app 0.4.54). Not yet tried with large teams or outdoors. |
 | Counter-Strike (plant and defuse) | Attackers plant at a site, defenders defuse. The round ends on detonate, defuse, or a side wiped out. | Needs a station to report plant and defuse. Not in the Mission Control mode list. |
 | Capture the Flag | Grab the enemy flag, carry it home. Tag the carrier to send it back. | Needs a station to report grab, capture and drop. Not in the Mission Control mode list. |
 

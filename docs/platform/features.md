@@ -1,5 +1,5 @@
 # What's in Open BRX
-Last verified: 2026-12-26
+Last verified: 2026-12-29
 
 Open BRX is a beta. This page lists what it does today, and how well each part is tested.
 
@@ -18,7 +18,7 @@ The largest match so far had four players.
 | Team Deathmatch | Two teams. The team with the most kills wins. | **Played** |
 | Free-for-all | Everyone for themselves. | **Played** |
 | King of the Hill | Stand on the hill to score for your team. The hill is a spare phone. | **Played** |
-| Domination | Three hills. Each one you own scores, even after you walk away. | **New** |
+| Domination | Three hills. Each one you own scores, even after you walk away. | **Bench** |
 
 The rules of each mode are in [Modes and game setup](/docs/modes/).
 
