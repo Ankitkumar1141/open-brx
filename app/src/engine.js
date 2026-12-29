@@ -8754,7 +8754,7 @@ export class Engine {
       // A24: the pushed result and WHERE WE ARE IN WAITING FOR IT. `resultWait` is 'in' | 'pending' | 'unreached';
       // none of the three is an outcome, and there is deliberately no fourth value the HUD could read as "lost".
       result: this.result, resultAt: this.resultAt, resultWait: this.resultWait(now), endedAt: this.endedAt,
-      moment: this.moment, card: this.card || null, ended: this.ended, endAck: this.endAck, matchId: this.matchId, synced: this.isSynced(), headEcho: this.headEcho, configRefused: !!this.configRefused,
+      moment: this.moment, card: this.card || null, ended: this.ended, endAck: this.endAck, matchId: this.matchId, synced: this.isSynced(), headEcho: this.headEcho, awaitingEcho: !!this.awaitingEcho, configRefused: !!this.configRefused,
       rejoin: !!(this.start && !this.bleUp && this.phase === 'idle'), pendingTeardown: this.pendingTeardown,
       // A10 self-serve kitting
       catalog: this.catalog, policy: this.policy, loadout: this.loadoutView(), browsing: this.browsing, loadoutAck: this.loadoutAck, pendingPick: this.pendingPick,

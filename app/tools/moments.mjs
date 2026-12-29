@@ -297,6 +297,7 @@ await step('A49 DOWN in a timed game says GET TO SAFE SPACE FOR REDEPLOY; level 
   await mustBeAlive(page);
   await page.evaluate(() => { window.brx.engine._downWarn = 1; window.brx.engine._timedLifeAt = null; });   // the step above ended in a revive, and this death is inside its spawn-kill window
   await page.evaluate(() => { const e = window.brx.engine; e.feedFrame('$HIR,4,0,19,2,9,0,3,*'); e.feedFrame('$HP,0,0,0,*'); });
+  await page.evaluate(() => { document.getElementById('stage').classList.remove('demo'); window.brx.hud.fit(); });   // the band is measured on the phone's own layout, which has no EXIT DEMO bar
   const safe = page.locator('.mo.down .safe').first();
   await safe.waitFor({ state: 'visible', timeout: 3000 });
   must(/GET TO SAFE SPACE FOR REDEPLOY/.test(await safe.textContent() || ''), 'the safe-space line is missing');

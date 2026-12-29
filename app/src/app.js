@@ -31,6 +31,7 @@ import { saveLockEvidence, lockEvidenceBlock, clearLockEvidence } from './lockev
 import { installTapHoldDoor } from './tapgate.js';                   // T2-B: taps AND a hold on the last, for the hidden utility-mode door
 import { WebDebug } from './webdebug.js';                             // B21: the WebView debugging switch
 import { locationCheck, locationTickDue, afterLocationOn } from './location.js';   // F340: Android 11 and older scan nothing with Location off
+import { installDemoBar } from './demobar.js';
 
 const $ = id => document.getElementById(id);
 // T1-B (field 2026-09-12): a flat 400-line ring rolled a whole failing match's early lines out
@@ -1100,6 +1101,9 @@ async function sweepForMc() {
 // ---------- boot ----------
 (async () => {
   const params0 = new URLSearchParams(location.search);
+  // First, before any await: the demo's exit must be there even if a plugin hangs.
+  const cap = /** @type {any} */ (window).Capacitor;
+  installDemoBar({ doc: document, loc: location, platform: cap?.getPlatform?.() || 'web', refit: () => hud.fit() });
   if (params0.has('melee_beep')) engine.setMeleeNotReady(params0.get('melee_beep'));   // F665: `?melee_beep=U55` picks another sound, `?melee_beep=` turns it off (N92 is the default)
   if (settings.role === 'utility' && !params0.has('demo') && !params0.has('gun') && !params0.has('hud')) { location.replace('utility.html'); return; }
   if (params0.has('splash') || (!engine.gun && !engine.start && !params0.has('demo') && !params0.has('gun') && !params0.has('hud'))) {
