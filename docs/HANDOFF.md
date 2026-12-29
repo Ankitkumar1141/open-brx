@@ -15,10 +15,12 @@ Every firmware fact from the drive is a disassembly reading until a bench proves
 [`protocol/brx-protocol.md`](../protocol/brx-protocol.md) and [`manual/dev.md`](manual/dev.md).
 
 ## Lane: brx1, orchestration
-**State (2026-12-28):** app 0.4.54 is built (`release/0.4.54`, local) and on TestFlight, not published: 0.4.53 (F694, F727 to F731, the phone
-utility screens Tony signed) and the station fixes of the night. The app also builds and starts with Xcode 27 (F732).
-**Next:** Tony's re-test of 0.4.54, then the outdoor half of the launch bench. F679, F706 and F707 need the safer shapes in their rows.
-**Blocked:** Tony: the re-test, the publish, F691, F710. App 1.0.0 and its launch page go out together, on his word.
+**State (2026-12-29):** bench on 0.4.54 passed: the first iPhone TestFlight install and two Domination matches with three
+phone hills. A 0.4.55 test APK is built from d8fa212fd, not published.
+**Next:** time the utility sweep fix on a phone (F729); the start animation on the slowest phone, 5 respawns on Android,
+the stopped-tagger message and the pickup phone; then the outdoor half of the launch bench. F679, F706 and F707 need the
+safer shapes in their rows.
+**Blocked:** Tony: the publish, F691, F710. App 1.0.0 and its launch page go out together, on his word.
 ## Lane: brx-site-review, accuracy of the public site
 **State (2026-12-20):** every page the site builds was checked against main and the bench evidence, and the fixes
 landed (log 2026-12-20). The weapon lines follow the F712 enabled list (13 in the game, five classes). F720 is

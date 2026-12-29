@@ -1,6 +1,6 @@
 # Open BRX 1.0.0: what ships
 
-Updated: 2026-12-26 (Domination added; the other rows are from 2026-10-27). The public list with today's
+Updated: 2026-12-29 (the Domination status; the other rows are from 2026-10-27). The public list with today's
 test state is [`platform/features.md`](platform/features.md). Scope set by Tony on 2026-09-25. What comes after 1.0.0 is [`post-launch.md`](post-launch.md).
 
 This page says what a group can do with Open BRX 1.0.0, and how sure we are that each part works. It is written
@@ -47,7 +47,7 @@ A proven feature can still carry an open row for one part of it. The evidence co
 | **Free For All.** Every player for themselves; kills score. | proven | 2026-08-30, the first full match on our stack (a 300 s FFA through Mission Control, `experiment-log/2026-08.md`); 2026-09-12, three FFA matches over mobile data; 2026-10-17, an outdoor FFA with four player phones ([`field-2026-10-17.md`](field-2026-10-17.md)) |
 | **Team Deathmatch.** Two teams; kills score for the team. | proven | 2026-09-16, two guns through Mission Control, 43 or more hits all credited to the right team after the F206 team fix. Team damage stays off: the bench confirmed it on 2026-10-16 (Q13; the gun drops a teammate's word, no `$HIR`). Four player phones played TDM outdoors on 2026-10-17 |
 | **King of the Hill.** Teams hold one hill; possession time scores. The hill is a phone or a Stick station. | proven | Played outdoors on 2026-11-01. Open notes: A KOTH game cannot LOAD without a hill station (F402, bench-confirmed 2026-09-28). A Stick hill has run a two-phone KOTH match on the bench (2026-09-26; F382, F384 and F385 closed). A phone hill ran one on 2026-10-02: the hold target ended the match, but the hill heard one phone only now and then, so the contest failed (F440; a fix is built and waits for the re-bench). F383 (the 7.5 m hill radius) and F386 (the hill freezes at the whistle) are bench pending. Two 600 s KOTH matches ran outdoors on 2026-10-17 with four player phones and two phone hills. They found the hill paying its owner while the enemy drained it (and, less certainly, while the owner was dead), and four more hill clock, possession and scoring bugs; the field push fixed them at the desk (F554 to F559), and the bench check is `bench-field-1017.md` L4. The chaos suite checks the win path at the desk for both hill sources ([`chaos-testing.md`](chaos-testing.md)). The mode itself ran through the gun on 2026-09-10 with the BRX grenade as the hill, which is post-launch |
-| **Domination.** Three hills; each hill a team owns scores a point a second, to 1000. | bench pending | F666 (bench step P7, on three utility phones). Never played on real taggers |
+| **Domination.** Three hills; each hill a team owns scores a point a second, to 1000. | proven | 2026-12-29, two matches with three phone hills on 0.4.54. Large teams and outdoors are not tested (F666) |
 
 ## The phone app and HUD
 
