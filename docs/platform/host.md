@@ -203,7 +203,8 @@ people all the same.
 2. Press **PUSH CONFIG**. This sends the game to every tagger. Add every player before you push. If someone comes
    late, push again.
 3. Check for red. A red line stops the start and tells you the fix. If a tagger does not answer, look at its headset first. If **ARM COUNTDOWN** stays grey, read the
-   line beside it and the **GUNS READY** list below it. They say what Mission Control waits for.
+   **GUNS READY** list below it. If the list names no tagger, read the line beside the button. One of them says what
+   Mission Control waits for.
 4. Press **ARM COUNTDOWN**. The countdown is 30 seconds. Pick a longer one if people have far to walk. Every phone counts
    down by itself, so nobody needs the Wi-Fi at the moment of the start.
 5. Check that every phone counts down before people walk away. If you must cancel, do it now: a phone that is out of
