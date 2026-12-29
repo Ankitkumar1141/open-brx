@@ -247,6 +247,97 @@ export const SCENES = {
     endCard(add, at('h10'), 'Host a match', 'The full guide is on this page.', 'Part of Open BRX');
   },
 
+  setup({ add, at, marks, tick, clamp }) {
+    const CODE = 'GUN-A';                       // made up: never a real headset code
+    const tag = (x, y, size = 44) => add(CODE, { cls: 'ui', x, y, s: 1.5, style: `font-size:${size}px;color:#1a2430;background:#ffb02e;padding:6px 20px;border-radius:8px;box-shadow:0 8px 24px #000a` });
+    const hero = photo(add, 'hero', { style: 'background-position:20% 40%', o: 1, s: 1.08 });
+    hero.to(0, { s: 1.02 }, at('s2') - 0.3).to(at('s1', 0.55), { o: 0.14 }, 0.5).hide(at('s2') - 0.2);
+    add('Set up a game day', { cls: 'big', y: 430, style: 'font-size:150px' }).show(at('s1', 0.6), 0.25).hide(at('s2') - 0.2);
+
+    // the same tagger three times, with the name that each one has out of the box
+    [430, 960, 1490].forEach((x, i) => {
+      add('', { cls: 'photo screen', w: 480, h: 330, x, y: 350, style: 'background-image:url("/photos/kit.jpg");background-size:560px auto;background-position:50% 52%' }).show(at('s2', 0.05) + i * 0.15, 0.2).hide(at('s3') - 0.2);
+      add('Tactix2', { cls: 'card', w: 480, x, y: 640, style: 'text-align:center;font-size:52px' }).show(at('s2', 0.56) + i * 0.15, 0.2).hide(at('s3') - 0.2);
+    });
+
+    // the code goes from the headset to the tagger
+    const kit = photo(add, 'kit', { style: 'background-position:50% 45%', s: 1.02 });
+    kit.show(at('s3') - 0.1, 0.4).hide(at('s4') - 0.15, 0.3);
+    spot(add, 1400, 175, 480, 330, at('s3', 0.08), at('s3', 0.42));
+    tag(1400, 385).show(at('s3', 0.22), 0.1).to(at('s3', 0.22), { s: 1 }, 0.25).hide(at('s4') - 0.15);
+    const label = tag(1400, 385);
+    label.to(0, { s: 1 }, 0).show(at('s3', 0.44), 0.1).to(at('s3', 0.46), { x: 1090, y: 560 }, 0.9)
+      .to(at('s3', 0.84), { s: 1.35 }, 0.2).to(at('s3', 0.84) + 0.25, { s: 1 }, 0.25).hide(at('s4') - 0.15);
+
+    // four places, one code
+    const crop = 'background-image:url(&quot;/photos/kit.jpg&quot;);';
+    const places = [
+      ['Headset', 0.36, `<div class="photo" style="height:250px;${crop}background-size:1240px auto;background-position:-690px -100px;filter:brightness(1.7)"></div>`],
+      ['Tagger', 0.48, `<div class="photo" style="height:250px;${crop}background-size:760px auto;background-position:-250px -170px"></div>`],
+      ['Phone', 0.57, `<div style="height:250px;overflow:hidden;position:relative">${shot('hud-idle')}</div>`],
+      ['Laptop', 0.68, `<div style="height:250px;overflow:hidden">${shot('mc-gun')}</div>`],
+    ];
+    places.forEach(([name, part, picture], i) => {
+      const x = 285 + i * 450, o = at('s5') - 0.3;
+      const el = add(picture, { cls: 'screen', w: 420, x, y: 330 }).show(at('s4', part), 0.2).hide(o).el;
+      if (name === 'Phone') {                   // the row of the list with the code, large
+        const m = marks.gun, w = 416 * 2.6;
+        el.querySelector('img').style.cssText = `position:absolute;width:${w}px;left:${20 - m.x * w}px;top:${125 - (m.y + m.h / 2) * w * 411 / 891}px`;
+      }
+      add(name, { cls: 'ui', x, y: 520, style: 'font-size:48px' }).show(at('s4', part), 0.2).hide(o);
+      tag(x, 640, 54).show(at('s4', part) + 0.15, 0.1).to(at('s4', part) + 0.15, { s: 1 }, 0.25).hide(o);
+    });
+    add('Once, at home', { cls: 'big', y: 430, style: 'font-size:150px' }).show(at('s4') - 0.05, 0.2).hide(at('s4', 0.3), 0.2);
+    big(add, at, 's5', 'Grab any gun.', 'Find its headset.', 0.5, at('s6') - 0.25);
+
+    // the field: the router in the middle, then the laptop and the phones
+    const svg = add('<svg viewBox="0 0 1920 1080" width="1920" height="1080"></svg>', { w: 1920, h: 1080, y: 540, o: 1 }).el.querySelector('svg');
+    const HUB = { x: 960, y: 330 }, out = at('s10', 0.56);
+    const ring = add('', { cls: 'ring', w: 1240, h: 720, y: 460, s: 0.3 });
+    ring.show(at('s6', 0.75)).to(at('s6', 0.75), { s: 1 }, 0.8).hide(out);
+    add('Wi-Fi', { cls: 'ui', y: 100, style: 'font-size:34px;color:#8fd3ff;background:var(--bg);padding:0 16px' }).show(at('s6', 0.82)).hide(out);
+    const router = add(`<svg viewBox="0 0 200 300" width="200" height="300" fill="none" stroke="#8fd3ff" stroke-width="7" stroke-linecap="round">
+      <path d="M100 150v140M60 292h80" stroke="#48607a"/><path d="M58 104V46M142 104V46"/><rect x="34" y="104" width="132" height="46" rx="9" fill="#131c27"/><path d="M62 127h4M86 127h4" stroke="#3ddc84" stroke-width="10"/></svg>`, { w: 200, x: 960, y: 420, s: 2 });
+    router.show(at('s6', 0.2), 0.25).to(at('s6', 0.66), { y: 390, s: 1 }, 0.7).hide(out);
+    add('No internet needed', { cls: 'txt', x: 960, y: 800, style: 'font-size:64px' }).show(at('s6', 0.42), 0.2).hide(at('s6', 0.66), 0.2);
+    const lap = laptop(add, 'mc-play', 1.5, { x: 960, y: 700, s: 0.24 });
+    lap.show(at('s7', 0.04)).hide(out);
+    const spots = [[540, 300, 180, 250], [540, 620, 200, 700], [1380, 300, 1740, 250], [1380, 620, 1720, 700]];
+    const phones = spots.map(([x, y, fx, fy], i) => {
+      const ph = add(shot('hud-kitted') + shot('hud-live'), { cls: `phone mini ${i < 2 ? 'b' : 'y'}`, w: 270, x, y });
+      const live = ph.el.querySelectorAll('img')[1];
+      tick(t => { live.style.opacity = +(t > at('s8', 0.12)); });
+      return ph.show(at('s7', 0.42) + i * 0.12, 0.2)
+        .to(at('s8', 0.58) + i * 0.08, { x: fx, y: fy }, 1.5)
+        .to(at('s10') + 0.1 + i * 0.06, { x: 960 + (x - 960) * 0.8, y: 460 + (y - 460) * 0.9 }, 1.5).hide(out).el;
+    });
+    const centre = el => { const m = new DOMMatrix(getComputedStyle(el).transform); return [m.e + el.offsetWidth / 2, m.f + el.offsetHeight / 2]; };
+    // the backup: from the phone that is far away, over the internet, to the laptop
+    const cloud = add('Internet backup', { cls: 'card', w: 380, x: 1500, y: 830, s: 0.9, style: 'text-align:center;font-size:38px;border-color:#ffb02e' });
+    cloud.show(at('s9', 0.45), 0.2).hide(at('s10') - 0.15);
+    // a Wi-Fi line shows while a phone is inside the ring; it breaks outside
+    tick(t => {
+      let lines = '';
+      if (t > at('s7') && t < out + 0.2) {
+        const on = clamp((t - at('s7', 0.12)) / 0.3) * clamp((out + 0.1 - t) / 0.2);
+        const link = (x, y, o) => { lines += `<line x1="${HUB.x}" y1="${HUB.y + 60}" x2="${x}" y2="${y}" stroke="#39b4ff" stroke-width="5" opacity="${o}"/>`; };
+        link(960, 600, on);
+        phones.forEach(el => {
+          const [x, y] = centre(el);
+          const d = Math.hypot((x - 960) / 620, (y - 460) / 360);
+          link(x, y, clamp((1.0 - d) / 0.1) * +el.style.opacity * on);
+        });
+        if (t > at('s9', 0.55) && t < at('s10') - 0.1) {
+          const [x, y] = centre(phones[3]);
+          lines += `<path d="M${x} ${y + 60}L1500 830L1110 740" fill="none" stroke="#ffb02e" stroke-width="6" stroke-dasharray="16 12" stroke-dashoffset="${-t * 60}"/>`;
+        }
+      }
+      svg.innerHTML = lines;
+    });
+    laptop(add, 'mc-recap', 1.2, { y: 460, s: 0.9 }).show(at('s10', 0.56), 0.3).to(at('s10', 0.56), { s: 1 }, 0.6).hide(at('s11') - 0.2);
+    endCard(add, at('s11'), 'Host a game day', 'Every step is on this page.', 'Part of Open BRX');
+  },
+
   weapons({ add, at, tick }) {
     const art = (name, o) => add(`<img src="/photos/weapon-${name}.jpg" alt="">`, { cls: 'screen', w: 760, ...o });
     const NAMES = ['assault_rifle', 'sniper_rifle', 'shotgun', 'burst_rifle', 'energy_rifle', 'suppressor', 'amr', 'charge_rifle', 'toxin_rifle'];

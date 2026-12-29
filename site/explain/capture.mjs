@@ -61,6 +61,7 @@ export async function captureScreens(browser, { mc, hud, site }, out) {
       const code = page.getByAltText('node join QR');
       await code.waitFor();
       await code.screenshot({ path: path.join(out, 'mc-code.jpg'), type: 'jpeg', quality: 92 });
+      await page.locator('[data-gun-card="GUN-A"]').screenshot({ path: path.join(out, 'mc-gun.jpg'), type: 'jpeg', quality: 92 });
       for (const [tab, name] of [['PLAY', 'mc-play'], ['KIT', 'mc-kit'], ['LOBBY', 'mc-lobby']]) {
         await page.getByText(tab, { exact: true }).first().click();
         await page.clock.runFor(1000);

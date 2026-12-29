@@ -129,10 +129,11 @@ async function main() {
   );
 
   const manifestFiles = {};
-  const shot = async (page, name) => {
+  // `clip` (CSS pixels) keeps one part of the page
+  const shot = async (page, name, clip) => {
     const outPath = path.join(SHOTS_DIR, name);
-    await page.screenshot({ path: outPath, type: 'jpeg', quality: 72 });
-    const vp = page.viewportSize();
+    await page.screenshot({ path: outPath, type: 'jpeg', quality: 72, clip });
+    const vp = clip || page.viewportSize();
     const bytes = fs.statSync(outPath).size;
     manifestFiles[name] = { w: vp.width, h: vp.height, bytes };
     console.log(`${name}: ${bytes} bytes`);
@@ -168,6 +169,32 @@ async function main() {
       await mcPage.waitForTimeout(900);
       await shot(mcPage, `mc-${file}.jpg`);
     }
+    // The host guide: the Field Wi-Fi window with a made-up network, one tagger card, and the main screens.
+    await mcPage.getByText('☰', { exact: true }).click();
+    await mcPage.getByText('Field Wi-Fi', { exact: true }).click();
+    const wifi = mcPage.getByTestId('field-wifi-panel');
+    await wifi.getByLabel('Wi-Fi password').fill('made-up-password');
+    await wifi.getByText('SAVE', { exact: true }).click();
+    await wifi.getByText('SAVED · PASSWORD SET').waitFor();
+    await shot(mcPage, 'mc-field-wifi.jpg', await wifi.boundingBox());
+    await wifi.getByLabel('Close').click();
+    await mcPage.getByText('ARMORY', { exact: true }).first().click();
+    const card = mcPage.locator('[data-gun-card="GUN-A"]');
+    await card.scrollIntoViewIfNeeded();
+    await mcPage.waitForTimeout(300);
+    const box = await card.boundingBox();   // the card with a 12 px margin
+    await shot(mcPage, 'mc-gun.jpg', { x: box.x - 12, y: box.y - 12, width: box.width + 24, height: box.height + 24 });
+    // A narrow window, so that the words stay readable on a phone.
+    await mcPage.setViewportSize({ width: 640, height: 900 });
+    for (const [label, file] of [['PLAY', 'play'], ['LOBBY', 'lobby']]) {
+      await mcPage.getByText(label, { exact: true }).first().click();
+      await mcPage.waitForTimeout(900);
+      await shot(mcPage, `mc-guide-${file}.jpg`);
+    }
+    await mcPage.goto(`http://127.0.0.1:${MC_PORT}/?mock&gallery=g`, { waitUntil: 'networkidle' });
+    await mcPage.waitForTimeout(1200);
+    // Only the result: the demo gives every player the same K/D.
+    await shot(mcPage, 'mc-guide-recap.jpg', { x: 0, y: 116, width: 640, height: 320 });
     await mcPage.close();
 
     // ---- Phone HUD: ?demo is a scripted match that advances on its own ----
@@ -208,6 +235,17 @@ async function main() {
     await kitPage.waitForTimeout(700);
     await shot(kitPage, 'hud-loadout.jpg');
     await kitPage.close();
+
+    // ---- Phone HUD: two still stages for the host guide ----
+    for (const [stage, name, text] of [['idle', 'hud-scan.jpg', 'GUN-A-3D4F'], ['result-cs-pending', 'hud-sync.jpg', 'CONNECT AND SYNC']]) {
+      const page = await browser.newPage({ viewport: { width: 891, height: 411 }, deviceScaleFactor: 2 });
+      await page.goto(`http://127.0.0.1:${HUD_PORT}/?demo&stage=${stage}`);
+      if (stage === 'idle') await page.evaluate(() => { window.brxDemoSync = { bound: true, pending: 0, drainedAt: 0 }; });
+      await page.waitForTimeout(4000);
+      await page.getByText(text, { exact: true }).first().waitFor();
+      await shot(page, name);
+      await page.close();
+    }
 
     const manifest = {
       taken: new Date().toISOString(),

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" font-family="system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-weight="600">
+  <rect width="960" height="440" rx="12" fill="#0b1017"/>
+  <g transform="translate(0 -34)" fill="none" stroke="#8fd3ff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- headset: a head band with sensors -->
+    <ellipse cx="130" cy="150" rx="74" ry="34"/><path d="M56 150v24c0 19 33 34 74 34s74-15 74-34v-24"/>
+    <rect x="112" y="190" width="36" height="24" rx="5" fill="#0b1017"/><rect x="104" y="92" width="52" height="22" rx="6" fill="#0b1017"/>
+    <!-- tagger -->
+    <path d="M272 142h34v-16h104l14 14h44v52h-66l-12 46h-32l8-46h-60v-20h-34z"/><path d="M330 126v-14h38v14"/>
+    <!-- phone -->
+    <rect x="510" y="106" width="172" height="100" rx="14"/><path d="M536 134h84M536 156h112M536 178h66" stroke="#48607a"/>
+    <!-- laptop -->
+    <rect x="752" y="98" width="156" height="100" rx="8"/><path d="M732 214h196"/><path d="M774 126h60M774 148h112M774 170h84" stroke="#48607a"/>
+  </g>
+  <path d="M130 296H830M130 296v-20M368 296v-20M596 296v-20M830 296v-20" fill="none" stroke="#48607a" stroke-width="4"/>
+  <g font-size="30" text-anchor="middle" fill="#e8eef5"><text x="130" y="262">Headset</text><text x="368" y="262">Tagger</text><text x="596" y="262">Phone</text><text x="830" y="262">Laptop</text></g>
+  <g fill="#ffb02e"><rect x="54" y="312" width="152" height="54" rx="8"/><rect x="292" y="312" width="152" height="54" rx="8"/><rect x="520" y="312" width="152" height="54" rx="8"/><rect x="754" y="312" width="152" height="54" rx="8"/></g>
+  <g font-size="34" text-anchor="middle" fill="#1a2430"><text x="130" y="351">GUN-A</text><text x="368" y="351">GUN-A</text><text x="596" y="351">GUN-A</text><text x="830" y="351">GUN-A</text></g>
+  <g font-size="25" font-weight="500" text-anchor="middle" fill="#a3b5c7"><text x="130" y="404">its own sticker</text><text x="368" y="404">your label</text><text x="596" y="404">the list</text><text x="830" y="404">the Armory</text></g>
+</svg>

@@ -29,7 +29,7 @@ You need Node.js 22.12 or later and Python 3.11 or later. npm comes with Node.js
   The script sets up what is missing, starts Mission Control and opens it in your browser. The second run starts
   in a few seconds. `./start.sh --demo` runs a whole match with 8 pretend players and no taggers.
   `./start.sh --report` makes a scrubbed bug report. [Install](docs/platform/install.md) explains each step, the
-  options and the path without git; [Running a match](docs/platform/run.md) covers match day.
+  options and the path without git; [Host a game day](docs/platform/host.md) covers match day.
 - **Contributors:** run `./start.sh --setup-only` once. Then `npm run mc` starts Mission Control and
   `npm run test:all` runs every test suite. [`CONTRIBUTING.md`](CONTRIBUTING.md) has the rest.
 

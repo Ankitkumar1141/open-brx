@@ -32,7 +32,7 @@ def test_js_side_passes():
 
 
 def test_every_doc_mention_of_the_minimum_matches_the_constant():
-    docs = ("docs/mac-dev-runbook.md", "docs/platform/install.md", "docs/platform/run.md")
+    docs = ("docs/mac-dev-runbook.md", "docs/platform/install.md")
     seen = 0
     for rel in docs:
         text = (REPO / rel).read_text(encoding="utf-8")
