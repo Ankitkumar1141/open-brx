@@ -20,7 +20,8 @@
     "e2e:m2": "node test/e2e/m2-ui.mjs",
     "e2e:game-edit": "node test/e2e/game-edit.mjs",
     "e2e:report": "node test/e2e/report.mjs",
-    "e2e:frame": "node test/e2e/frame.mjs"
+    "e2e:frame": "node test/e2e/frame.mjs",
+    "e2e:wifi-qr": "node test/e2e/wifi-qr.mjs"
   },
   "dependencies": {
     "qrcode": "^1.5.4",
@@ -34,6 +35,7 @@
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.1.0",
     "jsdom": "^29.1.1",
+    "jsqr": "^1.4.0",
     "oxlint": "^1.79.0",
     "playwright": "^1.62.1",
     "typescript": "~6.0.2",

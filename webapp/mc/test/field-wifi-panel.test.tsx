@@ -68,4 +68,19 @@ describe('Field Wi-Fi panel', () => {
     expect(m.find('[role="alert"]').some(x => x.textContent?.includes('8 to 63'))).toBe(true);
     m.unmount();
   });
+
+  it('a new name with a blank password sends nothing, so an older MC cannot keep the old password', async () => {
+    const calls: unknown[] = [];
+    const m = await open({ putFieldWifi: async (ssid: string) => { calls.push(ssid); return { ssid, set: true, open: false }; } });
+    const p = m.find('[data-testid="field-wifi-panel"]')[0];
+    const input = p.querySelector('[aria-label="Wi-Fi name"]') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'OtherNet');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await m.click('SAVE');
+    expect(calls).toEqual([]);
+    expect(m.find('[role="alert"]').some(x => x.textContent?.includes('Type the password'))).toBe(true);
+    m.unmount();
+  });
 });

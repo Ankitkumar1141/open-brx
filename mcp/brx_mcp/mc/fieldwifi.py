@@ -37,6 +37,19 @@ def load(path: Path | None = None) -> dict[str, str] | None:
         return None
 
 
+def qr_escape(value: str) -> str:
+    """Backslash the five characters that the Wi-Fi QR format treats as syntax."""
+    return "".join("\\" + c if c in '\\;,:"' else c for c in value)
+
+
+def qr_payload(saved: dict[str, str]) -> str:
+    """The `WIFI:` string that the camera app of a phone reads to join the network. It holds the password."""
+    name = qr_escape(saved["ssid"])
+    if saved["password"] == "":
+        return f"WIFI:T:nopass;S:{name};;"
+    return f"WIFI:T:WPA;S:{name};P:{qr_escape(saved['password'])};;"
+
+
 def save(ssid: object, password: object, path: Path | None = None) -> dict[str, str]:
     data = validate(ssid, password)
     atomic_write_text(path or _path(), json.dumps(data, ensure_ascii=False), mode=0o600)

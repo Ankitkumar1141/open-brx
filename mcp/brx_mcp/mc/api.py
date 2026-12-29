@@ -7,6 +7,7 @@ import json
 import logging
 import socket
 import struct
+import unicodedata
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
@@ -211,12 +212,13 @@ class _AuthMiddleware:
     # CHANGE the game; it does not answer whether a stranger on the field LAN may have the thing.
     # `/api/diag/matches` serves the whole session's raw telemetry and scans the store to build it —
     # so it is gated like a write even though it writes nothing.
-    _TOKEN_GETS = ("/api/diag/matches", "/api/field_wifi")
+    _TOKEN_GETS = ("/api/diag/matches", "/api/field_wifi", "/api/field_wifi/qr")
     # The bug-report zip (`GET /api/report/<file>`) is the same telemetry, packed for download. The UI
     # fetches it with the header and saves a blob, so this prefix takes the header ONLY: a `?tok=` link
     # would put the operator token in browser history and in any log of the URL.
     _TOKEN_GET_PREFIXES = ("/api/report/",)
-    _HEADER_ONLY_PREFIXES = ("/api/report/",)
+    # `/api/field_wifi/qr` carries the Wi-Fi password, so it takes the header only for the same reason.
+    _HEADER_ONLY_PREFIXES = ("/api/report/", "/api/field_wifi/qr")
 
     def __init__(self, app, token: str | None):
         self.app, self.token = app, token
@@ -224,6 +226,9 @@ class _AuthMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] == "websocket":
             scope[_SERVER_SEND] = send     # F644: the server's own `send`, before Starlette wraps it (`_abort_socket`)
+        if scope["type"] in ("http", "websocket") and any(unicodedata.category(c) == "Cc" for c in scope.get("path", "")):
+            await self._refuse_path(scope, send)     # auth on or off: see `_refuse_path`
+            return
         if self.token and scope["type"] in ("http", "websocket"):
             path = scope.get("path", "")
             method = scope.get("method", "GET")
@@ -241,6 +246,21 @@ class _AuthMiddleware:
                     await send({"type": "http.response.body", "body": b'{"error":"operator token required"}'})
                 return
         await self.app(scope, receive, send)
+
+    @staticmethod
+    async def _refuse_path(scope, send) -> None:
+        """A control character in the path is a 400. The server decodes `%0A`, the gate below compares the whole
+        path, and a route's `$` also matches before a final newline: `/api/field_wifi/qr%0A` skipped the token."""
+        if scope["type"] == "websocket":
+            if "websocket.http.response" not in scope.get("extensions", {}):
+                await send({"type": "websocket.close", "code": 1008})     # the server answers 403
+                return
+            prefix = "websocket."
+        else:
+            prefix = ""
+        await send({"type": f"{prefix}http.response.start", "status": 400,
+                    "headers": [(b"content-type", b"application/json")]})
+        await send({"type": f"{prefix}http.response.body", "body": b'{"error":"bad path"}'})
 
     def _eq(self, candidate) -> bool:
         """Constant-time token compare that never raises (non-ASCII / smart quotes → simply False)."""
@@ -308,6 +328,7 @@ class _RouteContext:
     operator: Callable
     without_pins: Callable
     ui_dist: Callable[[], Path]   # read per request, as the handler always did (a test may rebind api.UI_DIST)
+    header_operator: Callable
 
 
 def _in_order(grouped: list[BaseRoute], names: tuple[str, ...]) -> list[BaseRoute]:
@@ -337,6 +358,10 @@ def create_app(session: Session, extra_tasks: list | None = None, token: str | N
         """OP2: the open GETs stay open for a spectator board, but only the operator (auth off, or the token as the
         header or `?tok=`, as `_AuthMiddleware` takes it) is answered with headset PINs."""
         return token is None or _auth._ok(req.scope)
+
+    def header_operator(req: Request) -> bool:
+        """The token in the `Authorization` header, never `?tok=`. False with auth off: there is no token to show."""
+        return token is not None and _auth._ok(req.scope, header_only=True)
 
     async def body(req: Request) -> dict:
         try:
@@ -393,7 +418,7 @@ def create_app(session: Session, extra_tasks: list | None = None, token: str | N
     from .routes import (armory_guns, config_game, match_control, misc, players,
                          recap_history, reports, stations_powerups, tunnel_lan)
 
-    ctx = _RouteContext(s, token, body, _err, _int, operator, _without_pins, lambda: UI_DIST)   # read per request
+    ctx = _RouteContext(s, token, body, _err, _int, operator, _without_pins, lambda: UI_DIST, header_operator)   # read per request
     grouped = (misc.routes(ctx) + config_game.routes(ctx) + players.routes(ctx)
                + armory_guns.routes(ctx) + stations_powerups.routes(ctx)
                + match_control.routes(ctx) + recap_history.routes(ctx)
@@ -450,6 +475,7 @@ def create_app(session: Session, extra_tasks: list | None = None, token: str | N
         "lobby_push",
         "tunnel",
         "field_wifi_get",
+        "field_wifi_qr",
         "field_wifi_put",
         "field_wifi_delete",
         "start",

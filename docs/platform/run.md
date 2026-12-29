@@ -63,6 +63,14 @@ command. It configures every tagger first and then spawns them together.
 - Every launch saves its own log under `~/.brx-mcp/sessions/<launch-id>/mc.log`, so there is nothing to
   redirect by hand.
 
+**The join sheet, once.** Do this again only when the Wi-Fi name or password changes:
+
+1. In Mission Control, open **☰**, then **Field Wi-Fi**. Type the name and password, and press **SAVE**.
+2. Press **PRINT JOIN SHEET**, then **PRINT**.
+3. Put the sheet on the table.
+
+Tell the players: **scan code 1 if you need the app, scan code 2 to join the Wi-Fi, then open the app.**
+
 ## During the match
 
 Mission Control is setup, start and recap only. It is **not** Bluetooth-connected to any tagger while
@@ -165,7 +173,9 @@ internet, so Android decides the network is dead and sends new connections over 
 game network cannot be reached. After a range drop mid-match, Android also blocks the router for a while
 (5 minutes, then 10, then 20). The app's held Wi-Fi request does not stop Android from dropping the game
 Wi-Fi or from blocking it. Mission Control shows an amber OFF THE FIELD WI-FI line when a phone is on another
-network. After the match, the player taps **CONNECT AND SYNC** on the phone's result screen. It needs the
+network. To join a phone to the field Wi-Fi without typing the password, press **SHOW WI-FI CODE** on the **ARMORY**
+screen and scan it with the phone's camera. If the phone asks whether to stay on a network with no internet, answer
+**yes**. After the match, the player taps **CONNECT AND SYNC** on the phone's result screen. It needs the
 [Field Wi-Fi password](/docs/host/#set-up-the-wi-fi) that the host saved before the phone joined. Mission Control
 gives the password only to a phone in the laptop's own address range (the first three numbers of the address
 match). On a larger network, Android's Wi-Fi panel opens in its place: tap the field network there, which also clears

@@ -134,3 +134,34 @@ button:focus:not(:focus-visible), input:focus:not(:focus-visible) { outline: non
 .sb-dot{opacity:1}.sb-dot:nth-child(1){transform:translateY(5px)}.sb-dot:nth-child(3){transform:translateY(-5px)}
 .sb-ring{opacity:0}}
 .screen [data-sync-row][data-unverified="1"] > :not([data-cell="sync"]) { opacity: .5; }
+
+/* The printable join sheet (ui/WifiJoin.tsx): black on white, one page of A4 or Letter. */
+.join-sheet { position: fixed; inset: 0; z-index: 200; overflow: auto; background: #fff; color: #000; font-family: system-ui, sans-serif; }
+.join-sheet-actions { position: sticky; top: 0; display: flex; justify-content: flex-end; gap: 8px; padding: 10px; background: #fff; border-bottom: 1px solid #ccc; }
+.join-sheet-actions button { min-height: 44px; min-width: 110px; font: 700 14px system-ui, sans-serif; background: #fff; color: #000; border: 2px solid #000; cursor: pointer; }
+.join-sheet-actions button:disabled { opacity: .4; cursor: default; }
+.join-sheet-page { max-width: 190mm; margin: 0 auto; padding: 8mm 4mm; text-align: center; font-family: 'Chakra Petch', system-ui, sans-serif; font-weight: 500; }
+.join-sheet-page h1, .join-sheet-page h2, .join-sheet-mark { font-family: 'Oswald', 'Arial Narrow', Impact, sans-serif; color: #000; }
+.join-sheet-mark { display: flex; justify-content: center; align-items: center; gap: 3mm; font-size: 24pt; font-style: italic; font-weight: 700; }
+.join-sheet-mark svg { width: 10mm; height: 10mm; color: #0a5fbb; }
+.join-sheet-mark b { color: #0a5fbb; margin-left: .5mm; }
+.join-sheet-page h1 { margin: 4mm 0 12mm; font-size: 40pt; line-height: 1.1; letter-spacing: .03em; }
+.join-sheet-page h2 { margin: 0 0 3mm; font-size: 20pt; }
+.join-sheet-page p { margin: 2mm 0; font-size: 13pt; line-height: 1.35; text-wrap: balance; }
+.join-sheet-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; align-items: start; }
+.join-sheet-columns section { min-width: 0; }
+/* Each image holds its own quiet zone (WifiJoin.tsx qrImage). */
+.join-sheet-columns img { display: block; margin: 1mm auto 4mm; width: 100%; max-width: 90mm; aspect-ratio: 1; image-rendering: pixelated; }
+.join-sheet-page .join-sheet-strong { font-weight: 700; font-size: 14pt; overflow-wrap: anywhere; }
+.join-sheet-page .join-sheet-small { font-size: 10pt; overflow-wrap: anywhere; }
+.join-sheet-band { margin-top: 14mm; padding: 6mm 4mm; border: 1mm solid #000; break-inside: avoid; }
+.join-sheet-page .join-sheet-band h2 { margin-bottom: 1mm; }
+.join-sheet-page .join-sheet-band p { font-size: 18pt; font-weight: 700; }
+@media print {
+  @page join-sheet { margin: 8mm; size: portrait; }   /* named: other prints keep their own page */
+  html:has(.join-sheet), body:has(.join-sheet) { background: #fff !important; height: auto !important; min-height: 0 !important; }
+  body:has(.join-sheet) > :not(.join-sheet) { display: none !important; }
+  .join-sheet { position: static; overflow: visible; page: join-sheet; }
+  .join-sheet-actions { display: none; }
+  .join-sheet-page { padding: 0; }
+}

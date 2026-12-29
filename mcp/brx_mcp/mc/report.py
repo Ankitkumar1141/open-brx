@@ -406,6 +406,11 @@ def _collect_environment(al: Aliaser) -> None:
         al.add(USER, user)
 
 
+# A `websockets` DEBUG line prints the frame. An MC that logged one may have held an earlier Wi-Fi password, which the
+# scrub cannot know, and the line cuts the middle out of the frame, so no key is left to match. The line is dropped.
+_WS_FRAME_LINE = re.compile(r"^(.*?)\bwebsockets(?:\.\w+)*: [<>] (?:TEXT|BINARY|CONT)\b.*$", re.MULTILINE)
+
+
 # ---------------------------------------------------------------- scrubbing (pass 2) ---- #
 
 def scrub_text(al: Aliaser, text: str) -> str:
@@ -849,6 +854,9 @@ def build_report(evidence_dir: Path, out_dir: Path | None = None, *, armory_path
         if saved_wifi:
             al.add(WIFI, saved_wifi["ssid"])
             al.add(SECRET, saved_wifi["password"])
+            # The join QR writes both with backslashes, so a stray payload is scrubbed too.
+            al.add(WIFI, fieldwifi.qr_escape(saved_wifi["ssid"]))
+            al.add(SECRET, fieldwifi.qr_escape(saved_wifi["password"]))
         db = sqlite3.connect(str(work))
         try:
             _collect_install_identity(al, db)
@@ -871,6 +879,8 @@ def build_report(evidence_dir: Path, out_dir: Path | None = None, *, armory_path
             db.close()
         log_text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else None
         manifest_text = manifest_path.read_text(encoding="utf-8", errors="replace") if manifest_path.is_file() else None
+        if log_text:
+            log_text = _WS_FRAME_LINE.sub(r"\1[websocket frame line removed]", log_text)
         for text in (log_text, manifest_text):
             if text:
                 _collect_text(al, text)

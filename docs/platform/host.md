@@ -81,12 +81,24 @@ The phones and the laptop talk over your router. It needs **no internet**.
 3. Start Mission Control: run `./start.sh`, or double-click `start.cmd` on Windows. It opens in your browser.
 4. **Save the Field Wi-Fi before any phone joins.** In Mission Control, open the **☰** menu and choose
    **Field Wi-Fi**. If it shows another network, press **CLEAR** first. Type the router's name and password, and press
-   **SAVE**. It must read **SAVED**. Mission
-   Control gives this password to the players' phones. So use a network that is only for games, and do not save the
+   **SAVE**. It must read **SAVED**. A new name always needs its password typed again. For a network with no
+   password, tick **NO PASSWORD** if the window shows it. If it does not, leave the password empty. If the name is
+   the same, press **CLEAR** first.
+   Mission Control gives this password to the players' phones. So use a network that is only for games, and do not save the
    password of your home Wi-Fi. If you skip this step, press **CLEAR** there: a password from an earlier
    day is still saved. A player then joins the Wi-Fi by hand after the match.
-5. Join each phone to the same Wi-Fi, and turn on Do Not Disturb. Change nothing else on the phone. Players
-   never need to change a Wi-Fi or mobile data setting.
+5. **Put the join sheet on the table.** After **SAVE**, press **PRINT JOIN SHEET** in the same window, then **PRINT**.
+   Join each phone to the same Wi-Fi: each player scans the sheet.
+
+Tell the players: **scan code 1 if you need the app, scan code 2 to join the Wi-Fi, then open the app.** Nobody types
+the password. A phone can ask whether to stay on a network with no internet: the answer is **yes**. If a camera does
+not offer to join, join by hand. Each player also turns on Do Not Disturb. Players never need to change a mobile data
+setting.
+
+The sheet stays good until the Wi-Fi name or password changes, so you can laminate it. The app comes first on it,
+because the download needs the internet and your router can have none. The sheet has no written password and no
+Mission Control join code. Anyone who can scan the Wi-Fi code can join your network. With no printer, open
+**ARMORY** and press **SHOW WI-FI CODE** under **JOIN THE WI-FI**.
 
 ![The Field Wi-Fi window in Mission Control, with a name, a hidden password and the line SAVED, PASSWORD SET](/shots/mc-field-wifi.jpg)
 
@@ -226,7 +238,7 @@ score, and the files that it keeps.
 | A tagger does not join | Look at its headset. Switch it on, switch the tagger off and on, then push again. |
 | No phone finds Mission Control | Put the laptop and the phones on the same Wi-Fi, then scan the code. Then check the [Wi-Fi bands](#set-up-the-wi-fi). |
 | A phone reads NOT LINKED after the match | Walk back to the laptop and tap CONNECT AND SYNC. |
-| *Phone off field Wi-Fi* on a tagger's card | That phone is on another network. Join it to your field Wi-Fi. |
+| *Phone off field Wi-Fi* on a tagger's card | That phone is on another network. In **ARMORY**, press **SHOW WI-FI CODE** and scan it with that phone's camera. |
 | A tagger is called Tactix2 again | Someone opened Callsign on it. [Give it its name back](/docs/run-a-game/#when-something-goes-wrong). |
 | There is no winner yet | A phone or a hill has not reported. Bring it back to the Wi-Fi. |
 
