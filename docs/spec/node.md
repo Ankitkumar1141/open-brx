@@ -689,15 +689,16 @@ after a redial replaced it is stale: it is never remembered and it resets no aut
 - **The utility proof is bound to its MC.** BACK TO HUD stores the MC url with `prior_utility`, and the
   HUD sends it only on a trusted hello to that url.
 - **A second, different MC.** A phone that holds a key for any MC never first-contacts. Another MC gets the
-  proof dial, fails it, and shows UNVERIFIED; one tap joins it and enrols a second key. A phone with no key
+  proof dial, fails it, and gets the NEW row; one tap joins it and enrols a second key. A phone with no key
   but a remembered address is not a first contact either: it keeps redialling that address and shows NEW.
 - **Never overridden.** While a dial the player named is inside its welcome window, discovery changes
   nothing. A proof dial never becomes RECONNECT MC's target.
 - **One tap.** Each case puts its reason in the JOIN row (it names its own tap):
   - no trust key, one other host, and not a first contact (a remembered address, or the host is cooling
-    down): `NEW MISSION CONTROL · <ip> · TAP JOIN`;
+    down): `NEW MISSION CONTROL · <ip> · TAP TO JOIN`;
   - no trust key, two or more distinct hosts (or all of them cooling down): `SEVERAL MISSION CONTROLS · TAP YOURS`;
-  - a wrong proof, or none (an older MC): `UNVERIFIED MISSION CONTROL · <ip> · TAP JOIN IF YOURS`.
+  - a wrong proof, or none (an older MC): the same NEW row. A new host is expected, so the row is no alarm (Tony, 2026-12-30); the ⓘ log says that the proof failed.
+  The start screen shows the row in place of MC NOT JOINED.
   A failed proof dial cools that host for 10 minutes. A host that never answered gets no row at once.
 - **The trust key.** A phone dial asks for its key (`hello.mc_enroll`). MC issues it once per node_id
   per install. The enrolling hello carries a random nonce, one per MC host, that the phone keeps until that host's key arrives; if
@@ -705,7 +706,7 @@ after a redial replaced it is stale: it is never remembered and it resets no aut
   that moved needs one tap. The phone keeps up to four keys, one per MC install it joined. A new key is
   always kept; it evicts the oldest key that never proved an MC, else the one proven least recently. A utility phone joins untrusted by design and holds no key.
 - **After a demo restart.** `--demo` and `--ephemeral` make a new install secret on every launch, so the
-  phone shows UNVERIFIED and needs one tap.
+  phone shows the NEW row and needs one tap.
 - **What the proof does not stop.** MC answers a challenge for any node_id without authentication, so a
   host that can reach the real MC can relay a phone's challenge through it and pass. A pass makes that
   host the trusted MC: it receives the node_key, the join secret and the utility proof on the next hello,
@@ -715,7 +716,7 @@ after a redial replaced it is stale: it is never remembered and it resets no aut
   portproxy MC's local address is not the address the phone dialled.
 - **What first contact does not stop (accepted, F346 d).** A rogue host that is the only MC a fresh phone
   can see claims that phone: it gets the phone's enrolment and a trusted session, and the real MC is then
-  an UNVERIFIED host to that phone. The sweep stops at its first answer, so with mDNS filtered it cannot
+  an unproven host to that phone. The sweep stops at its first answer, so with mDNS filtered it cannot
   see a second MC. A reinstall or cleared app data makes the phone fresh again, so it can then auto-join
   a rogue host that is the only MC it sees. Tony accepts this trade-off: more than one MC on a field is
   unlikely.

@@ -7201,11 +7201,11 @@ for (const night of [false, true]) {
 }
 
 
-// R2-06 x A60: the JOIN row, keyed on autojoin.js's reason. Only UNVERIFIED is a warning (amber + a drawn glyph by day, the
-// bright night red at night); NEW and SEVERAL are not. None is green at night, and the text is >= 11 px on screen and fits.
+// R2-06 x A60: the JOIN row, keyed on autojoin.js's reason. No reason is a warning (Tony 2026-12-30: a new host is
+// expected): no amber and no glyph. None is green at night, and the text is >= 11 px on screen and fits.
 for (const view of VIEWS) for (const night of [false, true]) for (const reason of ['new', 'unverified', 'several']) {
   const skin = night ? 'night' : 'day';
-  await step(`${view.name} R2-06 A60 JOIN row ${reason} ${skin}: ${reason === 'unverified' ? 'amber with a warning glyph' : 'no warning'}, >= 11 px, fits`, async () => {
+  await step(`${view.name} R2-06 A60 JOIN row ${reason} ${skin}: no warning, >= 11 px, fits`, async () => {
     const pg = await open(view, `connected-join-${reason}`, night ? '&night' : '', 1500);
     const r = await pg.evaluate(() => { const e = document.querySelector('.lobby .discoveredrow'); if (!e) return null; const f = document.getElementById('frame'), k = f.getBoundingClientRect().width / f.offsetWidth;
       const t = e.querySelector('.unskew'), cs = getComputedStyle(e);
@@ -7214,17 +7214,31 @@ for (const view of VIEWS) for (const night of [false, true]) for (const reason o
     await pg.screenshot({ path: `${OUT}/${view.name}-r2-06-join-${reason}-${skin}.png` }); await pg.close();
     must(r, 'no JOIN row on screen');
     must(r.px >= 11 && r.fits, `the row must be >= 11 px on screen and fit: ${JSON.stringify(r)}`);
-    const warn = reason === 'unverified';
-    must(r.glyph === warn, `${warn ? 'UNVERIFIED needs' : 'only UNVERIFIED gets'} the warning glyph: ${JSON.stringify(r)}`);
+    must(!r.glyph && !/UNVERIFIED/.test(r.text), `the row reads as a warning: ${JSON.stringify(r)}`);
     if (night) {
       must(!r2.green(r.color) && !r2.green(r.border), `night: the row is green: ${JSON.stringify(r)}`);
       must(cr[0] && cr[0].cr >= 4.5, `night: the row reads below 4.5:1: ${JSON.stringify(cr)}`);
-      if (warn) { const [R, G] = r2.rgb(r.color); must(R >= 220 && G < 130, `night: UNVERIFIED uses the bright night red: ${r.color}`); }
     } else {
-      must(r2.amber(r.color) === warn && !(warn && r2.green(r.border)), `day: ${warn ? 'UNVERIFIED is amber' : `${reason.toUpperCase()} is not amber`}: ${JSON.stringify(r)}`);
+      must(!r2.amber(r.color) && r2.green(r.border), `day: the row is not green: ${JSON.stringify(r)}`);
     }
   });
 }
+// Bench 2026-12-30: a host that needs a tap was invisible on the start screen, which said only MC NOT JOINED.
+for (const view of VIEWS) for (const night of [false, true]) await step(`${view.name} start screen ${night ? 'night' : 'day'}: a found host shows a row in place of MC NOT JOINED, and a tap joins it`, async () => {
+  const pg = await open(view, 'idle', night ? '&night' : '');
+  must(/MC NOT JOINED/.test(await text(pg)), 'the start screen says MC NOT JOINED with nothing found');
+  await pg.evaluate(() => { window.__calls = 0; window.brx.hud.h.onJoinDiscovered = () => { window.__calls++; };
+    window.brx.hud.setDiscovered({ url: 'ws://192.168.100.200:8766/ws', at: Date.now(), source: 'mdns', reason: 'unproven', text: 'x' }); window.brx.hud.render(window.brx.engine.state()); });
+  await settled(pg);
+  const r = await pg.evaluate(() => { const e = document.querySelector('.idle .discoveredrow'); if (!e) return null; const k = document.getElementById('frame').getBoundingClientRect().width / document.getElementById('frame').offsetWidth;
+    const b = e.getBoundingClientRect(), n = document.querySelector('.idle [data-act="onSetGun"]').getBoundingClientRect();
+    return { text: e.textContent, old: !!document.querySelector('.idle .mcline'), px: parseFloat(getComputedStyle(e).fontSize) * k, fits: e.scrollWidth <= e.clientWidth + 1, clear: b.bottom <= n.top, inside: b.top >= 0 }; });
+  const bad = await invariants(pg); await pg.screenshot({ path: `${OUT}/${view.name}-start-found-${night ? 'night' : 'day'}.png` });
+  await pg.click('.idle .discoveredrow'); const calls = await pg.evaluate(() => window.__calls); await pg.close();
+  must(r && /NEW MISSION CONTROL192\.168\.100\.200:8766 · TAP TO JOIN/.test(r.text) && !r.old, `no JOIN row on the start screen: ${JSON.stringify(r)}`);
+  must(r.px >= 11 && r.fits && r.clear && r.inside, `the row does not fit: ${JSON.stringify(r)}`);
+  must(calls === 1 && bad.length === 0, `tap ${calls}, ${bad.join(';')}`);
+});
 // R2-19: the copy never says "tap JOIN" with no JOIN control on screen
 for (const stage of ['connected', 'connected-join-new']) await step(`se R2-19 ${stage}: the join copy names a control that is on screen`, async () => {
   const pg = await open(VIEWS[1], stage, '', 1500);

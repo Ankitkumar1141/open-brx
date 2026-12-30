@@ -988,13 +988,10 @@ button.pill{font-family:inherit;cursor:pointer;min-height:44px;pointer-events:au
    row and wraps its own text across several narrow lines. Same fix as `.kitlock` right above it: lift it
    out of the flex flow into its own row directly above `.foot`. */
 .lobby .foot .discoveredrow{position:absolute;left:0;right:0;bottom:100%;margin-bottom:10px;font-family:var(--fl);letter-spacing:.04em;white-space:nowrap;font-size:14px}   /* HUD QA R2-06: 11 px on the SE screen, was 8.7 */
-/* HUD QA R2-06: an UNVERIFIED host is a warning, not a trusted row: amber and a drawn glyph by day, the bright night red pair
-   at night. Every row leaves green at night (spec B4). */
-.discoveredrow{gap:8px}
-.discoveredrow .dwarn{flex:0 0 auto;width:16px;height:14px}
-.discoveredrow.warn{background:rgba(255,176,32,.12);border-color:var(--warn);color:var(--warn)}
+/* Every row leaves green at night (spec B4). */
 [data-env="night"] .discoveredrow{background:#140505;border-color:var(--num);color:var(--num)}
-[data-env="night"] .discoveredrow.warn{background:#2a0c0c;border-color:#ef6868;color:#ef6868}
+.discoveredrow .unskew{transform:none}   /* a square row: the counter-skew leaned its text backwards */
+.idle .discoveredrow{font-family:var(--fl);letter-spacing:.04em;font-size:14px;line-height:1.25;white-space:nowrap}
 
 /* ============ shot-ready cue (bench 2026-09-17) ============
    hud.js `_shotCue`: after a shot from a weapon with >= 400 ms between rounds the frame carries data-cool="on"
