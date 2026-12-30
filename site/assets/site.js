@@ -2,45 +2,52 @@
 (() => {
   'use strict';
 
-  // The sticky header is ~60px wide-screen and ~184px at 390px, where the nav wraps. Publish the
+  // The sticky header is one row on a wide screen and two on a phone's guide page. Publish the
   // measured height so heading anchors clear it instead of guessing a single number.
   const top = document.querySelector('.top');
+  const setH = () => document.documentElement.style.setProperty('--header-h', top.offsetHeight + 'px');
   if (top) {
-    const setH = () => document.documentElement.style.setProperty('--header-h', top.offsetHeight + 'px');
     setH();
     if (window.ResizeObserver) new ResizeObserver(setH).observe(top);
     else addEventListener('resize', setH);
   }
 
-  // ---- mobile nav ----
+  // ---- the menus: <details> opens them, this closes them again ----
   const burger = document.querySelector('.burger');
+  const menus = [...document.querySelectorAll('.menu')];
+  const shut = except => menus.forEach(m => { if (m !== except) m.open = false; });
   const setNav = open => {
     document.body.classList.toggle('nav-open', open);
     burger?.setAttribute('aria-expanded', String(open));
     burger?.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    shut();
+    const here = document.querySelector('.menu.here');
+    if (open && here) here.open = true;   // a phone opens the group of the page you are on
+    setH();   // now, not on the next frame: a link on this page scrolls straight after this
   };
-  burger?.addEventListener('click', () => setNav(!document.body.classList.contains('nav-open')));
+  const navOpen = () => document.body.classList.contains('nav-open');
+  menus.forEach(m => m.addEventListener('toggle', () => { if (m.open) shut(m); }));   // for a browser that does not know <details name>
+  burger?.addEventListener('click', () => setNav(!navOpen()));
   document.addEventListener('click', e => {
-    if (document.body.classList.contains('nav-open') && !e.target.closest('.topnav, .burger')) setNav(false);
+    if (navOpen()) { if (!e.target.closest('.top') || e.target.closest('a')) setNav(false); }
+    else if (!e.target.closest('.menu')) shut();
   });
+  // Tab, not every focus: closing the phone menu under a finger moves the page, and the tap is lost
+  document.addEventListener('keyup', e => {
+    if (e.key !== 'Tab') return;
+    if (navOpen()) { if (!e.target.closest('.top')) setNav(false); }
+    else if (!e.target.closest('.menu')) shut();
+  });
+  addEventListener('popstate', () => setNav(false));   // Back to another place on this page
+  matchMedia('(min-width: 961px)').addEventListener?.('change', () => setNav(false));   // the bar changed its layout
+  window.menusReady = true;   // the page takes `js` off again without this (SCRIPT in build.mjs)
+  addEventListener('pageshow', e => { if (e.persisted) setNav(false); });   // Back can restore the page as it was left, menu open
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && document.body.classList.contains('nav-open')) { setNav(false); burger?.focus(); }
+    if (e.key !== 'Escape' || e.target.closest?.('.find')) return;   // the search box has its own Escape
+    const open = menus.find(m => m.open);
+    if (navOpen()) { setNav(false); burger?.focus(); }
+    else if (open) { open.open = false; open.querySelector('summary').focus(); }
   });
-
-  // ---- the wordmark menu: the core places ----
-  const wm = document.querySelector('.wm'), places = document.getElementById('places');
-  if (wm && places) {
-    const open = o => { places.hidden = !o; wm.setAttribute('aria-expanded', String(o)); if (o) places.querySelector('a')?.focus(); };
-    wm.addEventListener('click', () => open(places.hidden));
-    document.addEventListener('click', e => { if (!places.hidden && !e.target.closest('.brand')) open(false); });
-    document.addEventListener('keydown', e => {
-      if (places.hidden) return;
-      const items = [...places.querySelectorAll('a')]; const i = items.indexOf(document.activeElement);
-      if (e.key === 'Escape') { open(false); wm.focus(); }
-      else if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
-    });
-  }
 
   // ---- the live HUD demo: swap the poster for the real app on tap ----
   document.addEventListener('click', e => {
@@ -204,7 +211,7 @@
     const load = () => rows ? Promise.resolve(rows) : (loading ||= fetch('/data/search.json')
       .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then(d => (rows = d.map(r => ({ ...r, lb: flat(r.b || '') }))))
-      .catch(err => { rows = []; panel.innerHTML = `<p class="r-none">Search could not load (${esc(err.message)}).</p>`; return rows; }));
+      .catch(err => { loading = null; throw err; }));   // the next key tries again
 
     // must escape the double quote too: these values land in href="..." as well as in text, and
     // without it an index entry could close the attribute and add an event handler.
@@ -264,6 +271,15 @@
       return flat(r.h).includes(q) ? 1 : 3;
     };
 
+    const show = msg => {
+      panel.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      // Only on CHANGE: setting the same text is still a mutation and most screen readers
+      // re-announce it, so typing "shield" said "12 results" five times.
+      const live = document.getElementById('find-live');
+      if (live && live.textContent !== msg) live.textContent = msg;
+    };
+
     const render = hits => {
       items = hits;
       active = hits.length ? 0 : -1;
@@ -275,17 +291,12 @@
           <span class="r-h">${mark(r.h, q)}</span><span class="r-p">${esc(r.p)}</span>
           ${snippet(r, q)}</a>`).join('');
       }
-      panel.hidden = false;
-      input.setAttribute('aria-expanded', 'true');
-      // Only on CHANGE: setting the same text is still a mutation and most screen readers
-      // re-announce it, so typing "shield" said "12 results" five times.
-      const live = document.getElementById('find-live');
-      const msg = hits.length ? `${hits.length} result${hits.length === 1 ? '' : 's'}` : 'No results';
-      if (live && live.textContent !== msg) live.textContent = msg;
+      show(hits.length ? `${hits.length} result${hits.length === 1 ? '' : 's'}` : 'No results');
     };
 
+    let asked = 0;   // the newest question: an answer to an older one, or to a closed box, is dropped
     const close = () => {
-      panel.hidden = true; active = -1; items = [];
+      asked++; panel.hidden = true; active = -1; items = [];
       const live = document.getElementById('find-live');
       if (live) live.textContent = '';   // otherwise it keeps announcing a count for a closed list
       input.setAttribute('aria-expanded', 'false');
@@ -307,10 +318,15 @@
       // drop apostrophes so "wont fire" finds "won't fire"
       const q = input.value.trim().toLowerCase().replace(/['\u2019]/g, '');
       if (q.length < 2) return close();
-      const data = await load();
-      // the box may have been cleared or retyped while the index was loading
-      if (flat(input.value.trim()) !== q) return;
-      if (!data.length) return;
+      const mine = ++asked;
+      let data, failed;
+      try { data = await load(); } catch (err) { failed = err; }
+      if (mine !== asked) return;
+      if (failed) {
+        items = []; active = -1;
+        panel.innerHTML = `<p class="r-none">Search could not load (${esc(failed.message)}).</p>`;
+        return show('Search could not load');
+      }
       const hits = data.map(r => [scoreQuery(r, q), weight(r, q.split(/\s+/)[0]), r]).filter(([s]) => s < 99)
         .sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 12).map(([, , r]) => r);
       render(hits);
@@ -319,22 +335,28 @@
     input.addEventListener('keydown', e => {
       if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
-      else if (e.key === 'Enter' && items[active]) { e.preventDefault(); location.href = items[active].u; }
+      else if (e.key === 'Enter' && items[active]) { e.preventDefault(); const to = items[active].u; close(); setNav(false); location.href = to; }
       else if (e.key === 'Escape') {
         // preventDefault stops Chromium's native type=search clear, which wiped the query on the
         // FIRST Escape no matter what this handler decided.
         e.preventDefault();
         // first Escape closes the list and keeps the query and the focus; a second clears
-        if (!panel.hidden) { close(); } else { input.value = ''; input.blur(); }
+        if (!panel.hidden) close(); else { close(); input.value = ''; input.blur(); }   // close() also drops an answer still on its way
       }
     });
 
-    document.addEventListener('click', e => { if (!form.contains(e.target)) close(); });
+    // Tab can go on into the results, and out of the box again
+    form.addEventListener('focusout', e => { if (e.relatedTarget && !form.contains(e.relatedTarget)) close(); });
+    panel.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); input.focus(); } });
+    document.addEventListener('click', e => { if (!form.contains(e.target) || e.target.closest('.results a')) close(); });
     // "/" jumps to search, the convention on a reference site; cmd-K too for the people who expect it
     document.addEventListener('keydown', e => {
       const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName);
       if ((e.key === '/' && !typing) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) {
-        e.preventDefault(); input.focus(); input.select();
+        e.preventDefault();
+        if (!input.offsetParent) setNav(true);   // a phone's front page keeps the box in the menu
+        else if (!navOpen()) shut();
+        input.focus(); input.select();
       }
     });
   }
