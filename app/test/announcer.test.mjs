@@ -1118,6 +1118,15 @@ test('F375: under fire, the critical line waits for the shooting to pause, so a 
   assert.ok(scream.status === 'full', `the scream plays in full (${scream.status}, cut by ${scream.cutBy})`);
 });
 
+test('bench 2026-12-30: a killing hit after the pause between two bursts (410 ms) still finds the critical line unsent', () => {
+  // the iPhone log: hp 7, then `$HP,0` 406 ms later. At a 400 ms wait the line had left 6 ms before, and it cut the scream.
+  const h = harness().live(), n = h.writes.length, t0 = h.now();
+  h.eng.feedFrame('$HIR,4,0,19,2,9,0,0,*'); h.eng.feedFrame('$HP,7,0,0,*');
+  h.adv(410); die(h); h.adv(8000);
+  assert.equal(h.plays(HURT_ID).length, 0, 'the death cancels it');
+  assert.equal(gunRun(h, n, t0 + 380).scream.status, 'full');
+});
+
 test('F375: the critical line never queues behind another clip; it waits for a quiet gun, then plays', () => {
   const h = harness().live();
   const t0 = h.now();
@@ -1190,5 +1199,5 @@ test('F375: a line armed in an earlier life never decides the new life\'s line (
   const t1 = h.now();
   for (const hp of [9, 8, 7, 6, 5]) { h.adv(300); h.eng.feedFrame(`$HP,${hp},0,0,*`); }   // still under fire, past life 1's max wait
   h.adv(3000);
-  assert.deepEqual(h.plays(HURT_ID).map(w => w.t - t1), [1500 + 400], 'one line, the new life\'s own, HURT_DEBOUNCE_MS after its last drop');
+  assert.deepEqual(h.plays(HURT_ID).map(w => w.t - t1), [1500 + 650], 'one line, the new life\'s own, HURT_DEBOUNCE_MS after its last drop');
 });

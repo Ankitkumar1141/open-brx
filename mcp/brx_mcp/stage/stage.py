@@ -6514,7 +6514,8 @@ class GunStage:
             if mag < prev and slot == g_r["slot"] and g_r["owed"] > 0:   # ammo.js `onAmmo` (review r3): a pre-lever round's late report
                 g_r["owed"] = max(0, g_r["owed"] - (prev - mag))
             elif g_r["chain"] and mag > prev and slot == g_r["slot"] and not (g_r["cap"] is not None and mag >= g_r["cap"]):
-                g_r["until"] = min(g_r["cap_until"], self.now() + g_r["shell_s"])   # ammo.js `onAmmo`: a held chain loads on (SR16)
+                if g_r["lever_held"]:   # ammo.js `onAmmo`: a held chain loads on (SR16), a released one does not
+                    g_r["until"] = min(g_r["cap_until"], self.now() + g_r["shell_s"])
             else:
                 self._gun_reload_ended(f"a round from slot {slot}" if mag < prev else f"slot {slot} refilled")
         if self._arm_pending is not None and self._arm_pending["shot_ends"] and slot in (0, 1) and prev is not None and mag < prev:
@@ -6808,6 +6809,15 @@ class GunStage:
         self._bind_due = None
         if b["life"] == self._life_queued:
             self._bind_trigger(b["slot"], b.get("why") or f"ALT: swap to slot {b['slot']}")
+
+    def _hold_for_gun_reload(self) -> None:
+        """ammo.js `holdForGunReload` (bench 2026-12-30): nothing to reload in hand, but the gun reloads the slot that fired
+        last, so hold the trigger until that ends: a pull inside it would take the bind of the slot in hand."""
+        g = self._lever_part("wait")
+        if self._bind_due or not g or g["slot"] == self.active_slot or not self._gun_reload_holds():
+            return
+        self._hold_trigger("the gun's own reload of the other weapon")
+        self._bind_when_gun_ready(self.active_slot, "the gun's own reload ended")
 
     def _bind_when_gun_ready(self, slot: int, why: str) -> None:
         """ammo.js `bindWhenGunReady`: bind now, or hold the trigger until the gun's own reload of another slot ends."""
@@ -7778,10 +7788,12 @@ class GunStage:
             cap = self.mag                      # ammo.js `reloadPulled`: `ammoBySlot()[slot] ?? this.host.mag`
         if cap and self.ammo is not None and self.ammo >= cap and (self.reserve or 0) > 0:
             self._log(f"reload pull ignored: mag full ({self.ammo}/{cap}) with reserve -- the gun ignores it", "info")
+            self._hold_for_gun_reload()
             return
         if not (self.reserve is not None and self.reserve > 0):
             self._log("reload pull ignored: no reserve known (the gun reports ammo on a shot: fire once, or inject $ALCD)"
                       if self.reserve is None else "reload pull ignored: dry reserve -- nothing to reload", "info")
+            self._hold_for_gun_reload()
             return
         now = self.now()
         # ammo.js `reloadPulled`: the catalog reload_s, 1.5 s when unknown. `from`/`cap`/`mag` are what make

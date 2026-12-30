@@ -189,7 +189,9 @@
       "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":1,"ammo":6,"reserve":48,"deaths":0,"reconciling":false,"switching":false,"reloading":false},
       "facts": [],
       "reports": [],
-      "writes": []
+      "writes": [
+        "$BMAP,0,98,,,,,*"
+      ]
     },
     {
       "at": "settled",
@@ -197,6 +199,7 @@
       "facts": [],
       "reports": [],
       "writes": [
+        "$BMAP,0,1,,,,,*",
         "$TMP,,,,0,,,,,,,,*"
       ]
     }

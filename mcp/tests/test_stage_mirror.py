@@ -2334,7 +2334,7 @@ _AMMO_PAIRS = {
     "am.noteGunLever": "_note_gun_lever", "am.leverPart": "_lever_part", "am.endLever": "_end_lever",
     "am.leverUndoNote": "_lever_undo_note", "am.leverWaitNote": "_lever_wait_note",
     "am.gunReloadHolds": "_gun_reload_holds", "am.waitForGunReload": "_wait_for_gun_reload",
-    "am.gunReloadEnded": "_gun_reload_ended", "am.bindWhenGunReady": "_bind_when_gun_ready",
+    "am.gunReloadEnded": "_gun_reload_ended", "am.bindWhenGunReady": "_bind_when_gun_ready", "am.holdForGunReload": "_hold_for_gun_reload",
     # the ALT swap: the stage's window is in seconds (`_switch_window_s`), the same rule
     "am.altPressed": "_alt_pressed", "am.altCycle": "_alt_cycle", "am.nextAltSlot": "_next_alt_slot",
     "am.switchTick": "_switch_tick", "am.heatNow": "_heat_now", "am.heatCools": "_heat_cools", "am.leverVents": "_lever_vents", "am.heatVents": "_heat_vents", "am.ventLocked": "_vent_locked", "am.reloadReleased": "_reload_released", "am.reloadUnreleased": "_reload_unreleased", "am.softWake": "_reload_watchdog", "am.bindIfDue": "_bind_if_due", "am.bindWake": "_bind_wake", "am.switchWindowMs": "_switch_window_s", "am.altLockMs": "_alt_lock_s", "am.swapWindowMs": "_swap_window_s", "am.noteDisarm": "_note_disarm",

@@ -122,3 +122,28 @@ test('a gun already in the state: a plain re-bind fails, the next re-bind re-equ
   assert.equal(r.model.mag[0], 32 - 2 - 2, 'slot 0 fired only the two rounds');
   assert.equal(r.model.mag[1], usp - 4, 'the four pulls after the cure fired slot 1');
 });
+
+test('bench 2026-12-30: a lever pull on a full weapon after a swap, then pulls inside the gun\'s reload: no desync', async () => {
+  // the Pixel's frames (0.4.58): AR rounds, ALT to the USP-S and three rounds, ALT back to the full AR, no AR round, the
+  // lever. The phone had nothing to reload, but the gun reloads the USP-S (fired last), and the pulls inside that reload
+  // took the AR's bind: the next two rounds were USP-S rounds with the AR in hand.
+  const lever = 6000;
+  const fx = fixture([AR, USP], [[0, 0], [0, 200], [2, 600, 200], [1, 2800, 200], [0, 3600], [0, 3800], [0, 4000], [1, 4600, 200],
+    [2, lever, 200], [0, lever + 1050, 600], [0, lever + 2280, 370], ...pulls(lever + 3600, 400, 4)]);
+  const r = await run(fx, ['assault_rifle', 'usp']);
+  assert.deepEqual(r.desyncs, [], 'the gun fired the slot the phone bound');
+  assert.equal(r.model.bound, 0);
+  assert.equal(r.model.mag[0], 32 - 4, 'the four pulls after the gun\'s reload fired the AR');
+  assert.equal(r.model.mag[1], 12 - 3, 'the USP-S keeps its own count');
+});
+
+test('review 2026-12-30 (Codex): the same with the USP-S pulled dry last, while the full AR fired last', async () => {
+  // as the dry pull test above: the gun's latch is on the empty USP-S. ALT back to the full AR, then the lever, then pulls.
+  const lever = 11000;
+  const fx = fixture([AR, USP], [[1, 0, 200], ...pulls(800, 250, 12), [1, 4000, 200], [0, 5200], [0, 5450], [2, 6000, 200],
+    [1, 8500, 200], [0, 9300], [1, 9800, 200], [2, lever, 200], [0, lever + 1000, 200], [0, lever + 1500, 200], ...pulls(lever + 3600, 400, 4)]);
+  const r = await run(fx, ['assault_rifle', 'usp']);
+  assert.equal(r.model.mag[1], 0, 'setup: the USP-S stays empty (its refill was put back)');
+  assert.deepEqual(r.desyncs, [], 'the gun fired the slot the phone bound');
+  assert.equal(r.model.mag[0], 32 - 4, 'the four pulls after the gun\'s reload fired the AR');
+});

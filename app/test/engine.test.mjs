@@ -3451,7 +3451,7 @@ test('office test 2026-09-19: a death that lands inside HURT_DEBOUNCE_MS cancels
   h.writes.length = 0; pending.length = 0;   // goLive's own spawn/flash steps use `delay` too -- only the alert's matters here
   h.frame('$HIR,4,0,19,2,9,0,0,*'); h.frame('$HP,12,0,0,*');        // under 15: the alert is scheduled, not sent
   assert.equal(h.writes.filter(f => f === golden.cues.hurt).length, 0, 'still debounced -- nothing on the wire yet');
-  const alert = pending.find(p => p.ms === 400); assert.ok(alert, 'the alert was scheduled at HURT_DEBOUNCE_MS');
+  const alert = pending.find(p => p.ms === 650); assert.ok(alert, 'the alert was scheduled at HURT_DEBOUNCE_MS');
   h.frame('$HIR,4,0,19,2,9,0,0,*'); h.frame('$HP,0,0,0,*');          // the killing hit lands within the window
   assert.equal(h.writes.filter(f => f === PLAYX).length, 0, 'nothing was ever sent, so there is nothing to stop');
   alert.fn();   // the debounce timer finally fires, after the death
@@ -3722,7 +3722,7 @@ test('a match end inside the debounce window cancels the queued low-health alert
   const h = goLive(harness({ delay: (ms, fn) => pending.push({ ms, fn }) }));
   h.writes.length = 0; pending.length = 0;
   h.frame('$HIR,4,0,19,2,9,0,0,*'); h.frame('$HP,12,0,0,*');        // under 15: the alert is scheduled, not sent
-  const alert = pending.find(p => p.ms === 400); assert.ok(alert, 'the alert was scheduled at HURT_DEBOUNCE_MS');
+  const alert = pending.find(p => p.ms === 650); assert.ok(alert, 'the alert was scheduled at HURT_DEBOUNCE_MS');
   h.eng.onMcMessage({ kind: 'control', body: { cmd: 'end' } });     // the match ends while the alert is still queued
   h.writes.length = 0;                                              // ignore the end/teardown writes themselves
   alert.fn();                                                       // the debounce timer finally fires, after the end
@@ -3734,7 +3734,7 @@ test('a panic inside the debounce window cancels the queued low-health alert', (
   const h = goLive(harness({ delay: (ms, fn) => pending.push({ ms, fn }) }));
   h.writes.length = 0; pending.length = 0;
   h.frame('$HIR,4,0,19,2,9,0,0,*'); h.frame('$HP,12,0,0,*');
-  const alert = pending.find(p => p.ms === 400); assert.ok(alert, 'the alert was scheduled at HURT_DEBOUNCE_MS');
+  const alert = pending.find(p => p.ms === 650); assert.ok(alert, 'the alert was scheduled at HURT_DEBOUNCE_MS');
   h.eng.control({ cmd: 'panic' });                                  // the operator panics while the alert is still queued
   h.writes.length = 0;
   alert.fn();
@@ -5394,6 +5394,19 @@ test('SR8: the lever on the Energy Rifle vents the heat: no reload card, no "did
   h.frame('$ALCD,20,100,0,600,0,*'); h.adv(100);
   h.frame('$BUT,2,1,*'); h.adv(60); h.frame('$BUT,2,0,*');
   assert.equal(h.eng.state().reloading, true, 'at heat 0 the lever reloads');
+});
+test('review 2026-12-30: a lever that vents the Energy Rifle holds no trigger with the full USP in hand', () => {
+  const lever = heat => {
+    const h = energyHarness({ lock: false });
+    h.frame('$ALCD,12,100,1,48,0,*');
+    h.frame('$ALCD,20,100,0,600,60,*'); h.frame(`$ALCD,19,100,0,600,${heat},*`);   // the last round, warm or cool
+    h.frame('$BUT,1,1,*'); h.frame('$BUT,1,0,*'); h.adv(1000); h.eng.tick();            // ALT to the full USP
+    assert.equal(h.eng._bmapSent, 1, 'setup: the USP is on the trigger');
+    h.frame('$BUT,2,1,*'); h.adv(60); h.frame('$BUT,2,0,*');
+    return h.eng._bmapSent;
+  };
+  assert.equal(lever(80), 1, 'the vent refills nothing: the USP can fire');
+  assert.equal(lever(0), 98, 'CONTROL: with no heat the gun reloads the Energy Rifle, so the trigger waits');
 });
 // Polish r1 (brx4; Opus): bench SR8 read 65 after one vent, still 65 ten seconds later, and no shot at 65. The phone trusted the
 // lock only at 99 or more and cooled 65 to 0 in 2 s, so pulls became rounds again and the next lever showed "did NOT take".
