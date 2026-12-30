@@ -21,7 +21,7 @@ import { stationView, configGameByte, respawnStation } from './beacon.js';   // 
 import { Announcer, clipMs, clipId, CLIP_MS } from './announcer.js';
 import { PlayQueue, isQueueSlotPlay, playSlotFrames } from './play-queue.js';   // ARCH-3: the gun's audio model and its play queue
 export { isQueueSlotPlay, playSlotFrames };
-import { LANE_HERO_MS, LANE_HILL_CLEAR_MS, redeployOutMs } from './lanes.js';
+import { LANE_FADE_MS, LANE_HERO_MS, LANE_HILL_CLEAR_MS, LANE_LEAD_MS, redeployOutMs } from './lanes.js';
 // A56 (S58): the player's side of the powerups (docs/spec/powerups.md) lives in powerup-player.js; its constants are
 // re-exported here so every existing `from './engine.js'` import keeps working.
 import { PU_RESERVE, PU_LOST_AT_DEATH, PU_ACTIVE_CARD_MS, PU_WEAPON_SWAPS, PU_STACK_CAP_X, OVERSHIELD_AMOUNT, OVERSHIELD_DECAY_PER_S, PU_SELECT_DEBOUNCE_MS, PU_ANNOUNCE_MS, PU_ANNOUNCE_LATE_MS, PU_READY_MS, PU_NEAR_DB, POWERUP_EXIT_DB, POWERUP_DWELL_MS, POWERUP_NO_ANSWER_MS, POWERUP_READY_LATCH_MS, PU_ADVERT_STALE_MS, OVERSHIELD_GRANT_MS, OVERSHIELD_HIR_WAIT_MS, PU_BACK_RETRY_MS, OVERSHIELD_OFF_RETRIES, PU_BACK_TRIES, OVERSHIELD_ECHO_MS, puSpawnIndex, puSpawnAt, PU_COUNT_REPAIRS, burstWithHeld, PlayerPowerups } from './powerup-player.js';
@@ -4624,9 +4624,10 @@ export class Engine {
     }
     if (this.phase === 'live') {
       if (this.endT && now >= this.endT) { this._endLocal('time-expiry'); return; }
-      const hillBadge = this._lanes?.obj?.hill;
-      if (hillBadge && this._laneAge(hillBadge.at, now) >= LANE_HILL_CLEAR_MS) {
-        const { hill: _hill, ...obj } = this._lanes.obj;
+      for (const [key, clearMs] of [['lead', LANE_LEAD_MS + LANE_FADE_MS], ['hill', LANE_HILL_CLEAR_MS]]) {
+        const badge = this._lanes?.obj?.[key];
+        if (!badge || this._laneAge(badge.at, now) < clearMs) continue;
+        const { [key]: _gone, ...obj } = this._lanes.obj;
         this._lanes.obj = obj;
         this._changed();
       }
@@ -5542,7 +5543,7 @@ export class Engine {
    *  OBJECTIVE lead and hill badges, every FEED row: MC alerts, the clock, S57 downs, powerup notices), the announcer's
    *  card, the S57 callout, the hill transition card and the DOWN screen's ITEM LOST line. `PRESENT` (top of this file)
    *  holds each channel's rule. On an 'alive' channel an item that arrives while I am DOWN is dropped, never kept for the
-   *  respawn; `_death` empties the lanes but the standing lead badge, so what was up at the death goes with the life.
+   *  respawn; `_death` empties the lanes, so what was up at the death goes with the life.
    *  The VOICE is deliberately outside this gate: an announcer line keeps docs/announcer.md "My death wins" rule 3 (while
    *  dead, everything queues and is said after the scream) and rule 8 (a hill change while dead is said, its badge is
    *  not drawn). So a line's `play` can run while I am down: its card comes through here, and is dropped.
@@ -5553,10 +5554,6 @@ export class Engine {
     if (!rule || channel === 'hint') throw new Error(`show: '${channel}' is not a channel that is written (the hint is computed in pu.view, powerup-player.js)`);
     const lane = channel === 'hero' || channel === 'objective' || channel === 'feed';
     if (rule === 'alive' && this._alertsMissed()) {
-      // Review r2: the standing LEAD badge survives my death, so a lead change I miss while down must retire it, or it
-      // says TAKES THE LEAD after the respawn when we lost it. The change itself is still not drawn (I was down).
-      const L = this._lanes, lead = L && L.obj && L.obj.lead;
-      if (channel === 'objective' && item.key === 'lead' && lead && lead.kind !== item.kind) { const { lead: _gone, ...rest } = L.obj; L.obj = rest; this._changed(); }
       this.log(`down: ${lane ? item.what : `${channel}${item && item.kind ? ` (${item.kind})` : ''}`} not shown (a down player misses HUD alerts)`, 'li');
       return null;
     }
@@ -8087,11 +8084,9 @@ export class Engine {
     this.am.dropReload(); this.am.cancelSwap(); this.held = {}; this._buttonUp = {}; this._activeCard = null;   // the gun stops the reload/swap when you drop; so does the HUD (and its ACTIVE bubble, ARCH-2 gate r1)
     if (this._lanes) this._lanes.hero = null;   // F368 (review r2 M1): the kill card ends with the life; the down screen owns the phone
     // Tony, 2026-10-02: "any hud alerts a down player doesnt get tho". The lane items up at the death go with the life
-    // (the kill card above, the hill badge, the feed rows), and `show` drops any that arrive while I am
+    // (the kill card above, the lead and hill badges, the feed rows), and `show` drops any that arrive while I am
     // down, so nothing draws after the respawn. The voice lines keep docs/announcer.md "My death wins" rules 3 and 8.
-    // The standing lead badge stays: it says who leads until the next lead change replaces it, and was not an alert that
-    // arrived while I was down. A lead change that arrives while I am down is dropped like any other alert.
-    if (this._lanes) this._lanes = { ...this._lanes, hero: null, obj: this._lanes.obj && this._lanes.obj.lead ? { lead: this._lanes.obj.lead } : {}, feed: [] };
+    if (this._lanes) this._lanes = { ...this._lanes, hero: null, obj: {}, feed: [] };
     // #5 polish r1 M1: the other 'alive' channels go with the life too. Their own 3-4 s clocks are longer than a fast
     // (operator) respawn, so a card from this life would otherwise still be drawn in the next one.
     this.card = null; this.callout = null; this.hillCallout = null;
