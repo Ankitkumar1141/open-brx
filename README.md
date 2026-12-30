@@ -17,6 +17,8 @@ is what lifts the laptop's BLE-range limit.
 
 You need Node.js 22.12 or later and Python 3.11 or later. npm comes with Node.js; pnpm is not needed.
 
+- **No tagger yet?** [Battle Company sells the BRX new](https://battlecompany.com/product-category/brx/), with its
+  headset. The [FAQ](https://open-brx.iamrossi.workers.dev/faq/#will-it-work-with-my-gear) lists what else a game needs.
 - **Players:** install the app from <https://open-brx.iamrossi.workers.dev/download/> (Android; iOS builds from
   source), pair it with your tagger at home, and scan the QR code your host shows at the field.
 - **Hosts:** clone this repository, then run one command from its root:
