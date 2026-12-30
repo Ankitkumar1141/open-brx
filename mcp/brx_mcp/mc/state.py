@@ -183,7 +183,7 @@ def _migrate_green_player_row(p: Any) -> Any:
 # `presentation.MODE_PRESET`'s own internal (and separately-keyed, "cs" not "counter_strike") table --
 # a new mode added HERE picks up a preset the moment it names one, with no second table to update.
 # `proven`: the mode has run a whole match on real taggers (TDM 2026-08-25 and 2026-09-01, FFA 2026-08-30,
-# KotH through the gun 2026-09-10). The public site badges the others "in development" off this flag;
+# KotH through the gun 2026-09-10, Domination on three phone hills 2026-12-29). The public site badges the others "in development" off this flag;
 # flip it here, never on the site, when a mode has its first real match.
 class EndDeliveryRecord(TypedDict):
     match_id: str
@@ -300,7 +300,7 @@ MODES: list[ModeRow] = [
      "brief": "Three hills, A, B and C: Bluetooth control points on the field. Stand on a hill to take it. An enemy hill drains to neutral before it builds up for you, and the side with more living players on it moves it. A hill your team owns scores a point a second for your team, whether or not anyone stands on it, until the other team drains it to neutral. The first team to the score target wins; if nobody reaches it, the side with more points at the whistle takes the match.",
      "teams_text": "2 TEAMS", "win_text": "HILL POINTS", "respawn_text": "ON · TIMED",
      "teams": ["red", "blue"], "win_by": "objective", "frag_limit": None, "respawn": {"type": "auto", "delay_s": 15},
-     "preset": "standard", "station_source": "phone", "proven": False, "mvp": True, "hold_target_s": 1000,
+     "preset": "standard", "station_source": "phone", "proven": True, "mvp": True, "hold_target_s": 1000,
      "match_items": ["time", "hold", "hill", "countdown", "daynight", "silenced", "teams"]},
 ]
 
