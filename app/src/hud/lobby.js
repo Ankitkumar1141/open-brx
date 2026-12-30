@@ -1,7 +1,7 @@
 // Lobby rendering for the phone HUD.
 import { MAX_TAG_LEN } from '../transport/contract.gen.js';
 import { syncTrack, chipHtml } from './synctrack.js';
-import { esc, OUTCOME_WORD, splitGun, discoveredRow, refusalWords, MC_URL_HINT, roleName, weaponArt, statBlock } from './shared.js';
+import { esc, OUTCOME_WORD, splitGun, discoveredRow, discoveredStartRow, refusalWords, MC_URL_HINT, roleName, weaponArt, statBlock } from './shared.js';
 /** F366: the phone cannot rename a gamertag, only the host can (MC's ARMORY/KIT) — this only decides whether to
  *  show the note. Measured exactly as MC's `_check_tag` does (mcp/brx_mcp/mc/state.py): trimmed, upper-cased,
  *  then a plain character count against the generated MAX_TAG_LEN. A tag this long only reaches the phone at
@@ -73,6 +73,7 @@ export function _scanList() {
   // both states are shown, never just the good one, so a phone that has NOT joined says so too.
 export function _idleMcLine() {
     const bound = !!(this.sync && this.sync.bound);
+    if (!bound && this.discovered) return discoveredStartRow(this.discovered);   // bench 2026-12-30: found, but it needs a tap
     return `<span class="mcline ${bound ? 'on' : ''}"><i class="dot ${bound ? '' : 'off'}"></i>${bound ? 'MC JOINED' : 'MC NOT JOINED'}</span>`;
   }
 export function _idle(st = {}) {

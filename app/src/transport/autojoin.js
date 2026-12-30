@@ -9,7 +9,7 @@
 //   * F346 (d) first contact: no trust key AND no remembered address, exactly ONE distinct MC (host:port)
 //     among the hosts discovery saw, FIRST_CONTACT_SETTLE_MS after the first of them  -> first-contact dial
 //   * no trust key otherwise: one other host -> "new"; two or more distinct hosts -> "several"
-//   * a host that failed a proof dial or a first-contact dial (10 min cool-down)  -> "unverified" / "new" / plain row
+//   * a host that failed a proof dial or a first-contact dial (10 min cool-down)  -> "new" / plain row
 //
 // A verify dial sends no node_key, no join secret and no utility proof, and the transport processes
 // nothing from it until `welcome.mc_proof` checks out (transport.js `_onWelcome`). A first-contact dial is
@@ -17,7 +17,7 @@
 // sends `mc_enroll` + `mc_enroll_nonce`, so the MC that welcomes it issues this phone its trust key.
 // Trust on first use is Tony's accepted trade-off (F346 d): a rogue host that is the only MC this phone
 // can see claims a fresh phone. A phone that holds a key for any MC never first-contacts: another MC must
-// prove itself, or the player taps UNVERIFIED.
+// prove itself, or the player taps its JOIN row.
 
 export const CANDIDATE_TTL_MS = 120000;          // an address not seen again for 2 min is forgotten
 // A host whose proof dial failed, however it failed, is not proof-dialled again for 10 min. A proof dial
@@ -54,9 +54,10 @@ export function mcKey(url) { return hostOf(urlKey(url)); }
  *  @param {OfferReason|null|undefined} reason @param {string} url @returns {string|null} */
 export function offerText(reason, url) {
   const host = displayHost(url);
-  if (reason === 'new') return `NEW MISSION CONTROL · ${host} · TAP JOIN`;
+  // A host that did not prove itself is usually only new to this phone (a friend's laptop), so it reads as new, not as an
+  // alarm (Tony 2026-12-30). It still needs the tap, and the ⓘ log says what the check found.
+  if (reason === 'new' || reason === 'unproven') return `NEW MISSION CONTROL · ${host} · TAP TO JOIN`;
   if (reason === 'several') return 'SEVERAL MISSION CONTROLS · TAP YOURS';
-  if (reason === 'unproven') return `UNVERIFIED MISSION CONTROL · ${host} · TAP JOIN IF YOURS`;
   return null;
 }
 

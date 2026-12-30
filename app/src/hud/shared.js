@@ -212,11 +212,11 @@ export const magText = st => usesCellGauge(st)
 export const discoveredRow = d => { if (!d) return '';
   const label = d.source === 'mdns' ? 'FOUND BY BROADCAST' : 'FOUND ON THE NETWORK';
   const text = d.text ? esc(d.text) : `MISSION CONTROL ${label} AT ${esc(displayHost(d.url))} · JOIN`;
-  // HUD QA R2-06: only an UNVERIFIED host (autojoin.js reason 'unproven': it failed or lacked the proof) is a warning:
-  // amber, with a drawn warning glyph (a font may lack U+26A0). NEW (a first contact) and SEVERAL (a choice) are not.
-  const warn = d.reason === 'unproven';
-  const glyph = warn ? '<svg class="dwarn" viewBox="0 0 16 14" aria-hidden="true"><path d="M8 1 15 13H1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 5.2v3.6M8 10.4v1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' : '';
-  return `<div class="discoveredrow${warn ? ' warn' : ''}" data-act="onJoinDiscovered" data-reason="${esc(d.reason || 'found')}">${glyph}<span class="unskew">${text}</span></div>`; };
+  return `<div class="discoveredrow" data-act="onJoinDiscovered" data-reason="${esc(d.reason || 'found')}"><span class="unskew">${text}</span></div>`; };
+/** The same row on the start screen, where MC NOT JOINED stands: two lines, because that column is narrow. It names the
+ *  host that a tap joins, also when there are several. */
+export const discoveredStartRow = d => `<button class="discoveredrow" data-act="onJoinDiscovered" data-reason="${esc(d.reason || 'found')}"><span class="unskew">${
+  d.reason === 'several' ? 'SEVERAL MISSION CONTROLS' : 'NEW MISSION CONTROL'}<br>${esc(String(d.url || '').replace(/^wss?:\/\//, '').split('/')[0])} · TAP TO JOIN</span></button>`;
 // QA-08 (2026-09-23): MC's refusal (`roster_full (4003)`) in words: `roster full`. The close code stays in the diag log.
 export const refusalWords = r => r ? String(r).replace(/\s*\(\d+\)\s*$/, '').replace(/_/g, ' ').toLowerCase() : '';
 // QA-13: the old placeholder (ws://mission-control-ip:8766/ws) was cut off in the pre-join field.

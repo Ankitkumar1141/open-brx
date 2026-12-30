@@ -361,9 +361,9 @@ test('A60 polish #4: a proof dial never becomes RECONNECT MC\'s target', () => {
 });
 
 test('A60 polish #6: the HUD row texts, exactly, with JOIN once', () => {
-  assert.equal(offerText('new', 'ws://10.0.0.6:8766/ws'), 'NEW MISSION CONTROL · 10.0.0.6:8766 · TAP JOIN');
+  assert.equal(offerText('new', 'ws://10.0.0.6:8766/ws'), 'NEW MISSION CONTROL · 10.0.0.6:8766 · TAP TO JOIN');
   assert.equal(offerText('several', 'ws://10.0.0.6:8766/ws'), 'SEVERAL MISSION CONTROLS · TAP YOURS');
-  assert.equal(offerText('unproven', 'ws://10.0.0.6:8766/ws'), 'UNVERIFIED MISSION CONTROL · 10.0.0.6:8766 · TAP JOIN IF YOURS');
+  assert.equal(offerText('unproven', 'ws://10.0.0.6:8766/ws'), 'NEW MISSION CONTROL · 10.0.0.6:8766 · TAP TO JOIN');
   for (const r of ['new', 'several', 'unproven']) assert.doesNotMatch(offerText(r, 'ws://1.2.3.4:1/ws'), /—/);
   const hud = readFileSync(path.resolve(HERE, '../src/hud/shared.js'), 'utf8');
   assert.match(hud, /const text = d\.text \? esc\(d\.text\) : /, 'the reason text is rendered verbatim');
@@ -571,7 +571,7 @@ test('F346 (d): the first-contact hello is untrusted and enrols: no node_key, no
   return settledOr(p).then(r => assert.ok(r.ok, 'connect() resolved'));
 });
 
-test('F346 (d): a phone keyed by one MC that first-contacts ANOTHER MC proof-dials it and shows UNVERIFIED', async ctx => {
+test('F346 (d): a phone keyed by one MC that first-contacts ANOTHER MC proof-dials it and offers it for one tap', async ctx => {
   const mcA = new FakeMc(), mcB = new FakeMc();
   const { storage } = enrolledPhone(ctx, mcA);
   assert.ok(holdsTrustKey(storage));
@@ -591,7 +591,7 @@ test('F346 (d): a phone keyed by one MC that first-contacts ANOTHER MC proof-dia
   const r = await settledOr(p);
   assert.equal(r.err && r.err.code, 'mc_unproven');
   const reason = aj.onVerifyFailed('ws://192.168.1.99:8766/ws', true);
-  assert.equal(offerText(reason, 'ws://192.168.1.99:8766/ws'), 'UNVERIFIED MISSION CONTROL · 192.168.1.99:8766 · TAP JOIN IF YOURS');
+  assert.equal(offerText(reason, 'ws://192.168.1.99:8766/ws'), 'NEW MISSION CONTROL · 192.168.1.99:8766 · TAP TO JOIN');
 });
 
 test('F346 (d) guard: app.js makes the first-contact dial untrusted, enrolling, and never RECONNECT MC\'s target', () => {
