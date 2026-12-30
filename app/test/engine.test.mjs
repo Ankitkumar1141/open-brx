@@ -5395,6 +5395,19 @@ test('SR8: the lever on the Energy Rifle vents the heat: no reload card, no "did
   h.frame('$BUT,2,1,*'); h.adv(60); h.frame('$BUT,2,0,*');
   assert.equal(h.eng.state().reloading, true, 'at heat 0 the lever reloads');
 });
+test('review 2026-12-30: a lever that vents the Energy Rifle holds no trigger with the full USP in hand', () => {
+  const lever = heat => {
+    const h = energyHarness({ lock: false });
+    h.frame('$ALCD,12,100,1,48,0,*');
+    h.frame('$ALCD,20,100,0,600,60,*'); h.frame(`$ALCD,19,100,0,600,${heat},*`);   // the last round, warm or cool
+    h.frame('$BUT,1,1,*'); h.frame('$BUT,1,0,*'); h.adv(1000); h.eng.tick();            // ALT to the full USP
+    assert.equal(h.eng._bmapSent, 1, 'setup: the USP is on the trigger');
+    h.frame('$BUT,2,1,*'); h.adv(60); h.frame('$BUT,2,0,*');
+    return h.eng._bmapSent;
+  };
+  assert.equal(lever(80), 1, 'the vent refills nothing: the USP can fire');
+  assert.equal(lever(0), 98, 'CONTROL: with no heat the gun reloads the Energy Rifle, so the trigger waits');
+});
 // Polish r1 (brx4; Opus): bench SR8 read 65 after one vent, still 65 ten seconds later, and no shot at 65. The phone trusted the
 // lock only at 99 or more and cooled 65 to 0 in 2 s, so pulls became rounds again and the next lever showed "did NOT take".
 test('SR8: a part-vented Energy Rifle (65) stays locked: pulls are no rounds, the next lever vents again', () => {

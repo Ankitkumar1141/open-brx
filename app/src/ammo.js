@@ -1131,7 +1131,7 @@ export class Ammo {
    *  The gun refuses to fire in that time anyway. A bind that already waits (a swap) keeps its own hold. */
   holdForGunReload() {
     const g = this.leverPart('wait');
-    if (this.bindDue || !g || g.slot === this.host.activeSlot || !this.gunReloadHolds() || this.leverVents(this.host.now(), g.slot)) return;   // a vent refills nothing
+    if (this.bindDue || !g || g.slot === this.host.activeSlot || !this.gunReloadHolds()) return;
     this.host.holdTrigger("the gun's own reload of the other weapon");
     this.bindWhenGunReady(this.host.activeSlot, "the gun's own reload ended");
   }
@@ -1156,7 +1156,7 @@ export class Ammo {
     // review r3 (Codex): a round the trigger asked for whose `$ALCD` has not come yet already left the magazine
     const owed = this.pressedRounds(s), cap = this.ammoBySlot()[s], seen = this.prevAmmo[s], mag = seen == null ? null : seen - owed, res = this.prevReserve[s];
     // the gun reloads nothing (full, dry reserve, or counts the phone has not seen), so it answers nothing; nor in a heat lock
-    if (cap == null || mag == null || res == null || mag >= cap || !(res > 0) || (this.heatLock && this.heatLock.slot === s)) return null;
+    if (cap == null || mag == null || res == null || mag >= cap || !(res > 0) || (this.heatLock && this.heatLock.slot === s) || this.leverVents(now, s)) return null;   // a vent refills nothing
     const ws = this.host.player && this.host.player.loadout && this.host.player.loadout.weapons, w = ws && ws[s], row = w && this.host.weaponRow(w.weapon_id);
     const shellMs = gunHoldMs(this.reloadMsOf(s), !!(w && isEnergyClass(row && row.weapon_class, w.weapon_id)));
     // a bind that waits wakes at `until` (`waitForGunReload`)

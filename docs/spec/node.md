@@ -167,6 +167,9 @@ does **not** simulate reloads; it reflects `$ALCD`/`$LCD`.
   the spawn and revive bursts, `trigger_live`, the cure, the operator resync, the relink) binds the slot the node holds,
   or 98 while a swap, a weapon delay or a phone reload holds the trigger (`_bindRows`). The relink always re-binds. A
   round from a slot the node did not bind logs `gun fired slot N, bound M` and re-binds; it never moves the HUD.
+  **A swap during a reload is free, by design** (Tony 2026-12-30): the gun finishes its own reload, the trigger stays held until
+  the refill, and the swap runs inside that time. A lever with nothing to reload in hand holds the trigger the same way while
+  the gun reloads the weapon that fired last (`holdForGunReload`).
 - **Reload and heat.** The lever cannot be unbound, and the gun's lever refills the slot that fired LAST, whatever the
   trigger is bound to (bench 2026-11-08, lv1-8). When that slot is not the slot in hand, the node reloads the slot in hand
   itself (F650), holding the trigger for the reload time, and puts the gun's refill of the other slot back with
