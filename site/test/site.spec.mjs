@@ -1037,6 +1037,15 @@ it('12j0 · without the script the HUD demo says so, and shows no dead button', 
       await expect(p.locator('.huddemo-hint')).toBeHidden();
     }
   }
+  // large text on a small screen: the box grows, and cuts nothing off
+  await bare.setViewportSize({ width: 320, height: 640 });
+  await bare.goto('/');
+  const cut = await bare.locator('.huddemo').evaluate(el => {
+    el.querySelector('.huddemo-nojs').style.fontSize = '32px';
+    const box = el.getBoundingClientRect(), text = el.querySelector('.huddemo-nojs').getBoundingClientRect();
+    return Math.max(box.top - text.top, text.bottom - box.bottom);
+  });
+  expect(cut, 'px of the text outside the box').toBeLessThanOrEqual(0);
   await ctx.close();
   await page.unroute('**/assets/site.*.js');
   await page.goto('/');
