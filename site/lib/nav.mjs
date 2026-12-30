@@ -5,6 +5,7 @@ import { esc } from './html.mjs';
 export const siteMenu = github => [
   { name: 'The game', links: [
     ['/platform/', 'How it works', 'Laptop, phones and taggers, step by step'],
+    ['/launch/', 'The full tour', 'Every feature, with pictures'],
     ['/docs/features/', 'Features', 'What is in it, and how well tested'],
     ['/docs/modes/', 'Game modes', 'Every mode and its rules'],
     ['/arsenal/', 'Arsenal', 'Every weapon and what it is for'],

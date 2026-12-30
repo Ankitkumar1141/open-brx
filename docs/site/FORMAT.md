@@ -10,6 +10,7 @@ If something is not on this page, it is not a feature. Adopted 2026-09-09 (see `
 | `docs/platform/platform.md` | `/platform` | The Open BRX platform (marketing landing) |
 | `docs/platform/index.md` | `/` | The BRX, unlocked. |
 | `docs/platform/arsenal.md` | `/arsenal` | The whole arsenal. Three slots. (marketing landing) |
+| `docs/platform/launch.md` | `/launch` | Every feature, large and small, and the work behind it (launch page, see below) |
 | `docs/platform/docs.md` | `/docs` | Platform docs |
 | `docs/platform/install.md` | `/docs/install` | Install |
 | `docs/platform/host.md` | `/docs/host` | Host a game day |
@@ -90,11 +91,33 @@ Four pages are landings, not doc pages: `docs/platform/index.md` (`/`), `docs/pl
 - A wide shot followed directly by a caption list sits beside its captions on a desktop, and above them on a phone.
 - Only `##` headings get anchors, same as a doc page.
 
-**Landing pages carry capabilities, never status.** No `Last verified` line, no dates anywhere, no
+**Landing pages carry capabilities, never status** (the launch page is the exception, below). No `Last verified` line, no dates anywhere, no
 "not yet", "unfinished", "coming soon", "so far", no match reports, no version numbers (the build
 renders the version from the release sidecar). Facts only, chosen and ordered to sell. A doc page
 (`/docs/*`, `/manual/*`) is the opposite: it keeps `Last verified: YYYY-MM-DD` and may cite dates and
 current limitations.
+
+### The launch page
+
+`docs/platform/launch.md` (`/launch`) uses the landing shapes, with the layout `launch` in `site/build.mjs`. It is the
+one landing that may carry dates, because the build checks them. It lists every feature, large and small, with a
+running number:
+
+- **The features** are rows in `site/launch/features.mjs`. Each row has a state (`played`, `bench`, `software` or
+  `later`) and its sources. A source is a file, or a file and words that it must still hold (`path#words`). The build
+  fails when a source goes, and when a row with `same` disagrees with its row in `docs/platform/features.md`. So a
+  bench result changes both files. The page shows no state marks. It names the main features that no real tagger has
+  run yet in one line, which the build writes from the states.
+- **The pictures** are the optional `img` of a row: a name in `site/launch/img/`, or two names for before and after.
+  `node site/launch/shots.mjs [name...]` takes them again from the phone demo and the Mission Control mock. CI does not
+  run it, so run it when a screen on the page changes.
+- **The numbers** are counted by `site/lib/launch.mjs` from the repo. The one exception is the commit
+  count: it is a fixed estimate (`COMMITS`), and nobody has to refresh it.
+- **The timeline** is `site/launch/milestones.mjs`, with sources checked the same way.
+- **The launch wording** (the version, or "beta") is in the `# Title` line only. A test refuses it anywhere else.
+
+Its components: `launch-contents`, `features-<group>`, `features-later`, `weapon-wall`, `balance-table`, `medal-wall`,
+`voice-list`, `work-numbers` and `story` (`site/lib/launch-view.mjs`). `node site/launch/storyboard.mjs site/launch/out` builds the storyboard.
 
 ## The one extension: generated data tables
 
