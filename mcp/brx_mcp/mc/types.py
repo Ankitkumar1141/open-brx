@@ -2691,7 +2691,9 @@ LOW_HEALTH_HP = 15
 
 # Office test 2026-09-19: how long the low-health write waits before it actually reaches the gun, so a
 # death that lands inside the window can cancel it outright instead of merely interrupting it (see _onHp).
-HURT_DEBOUNCE_MS = 400
+# Bench 2026-12-30: 400 ms was the pause between a player's own Assault Rifle bursts (340 to 410 ms measured), so the line
+# went out 6 ms before the killing hit and cut into the scream. 650 ms is past that pause.
+HURT_DEBOUNCE_MS = 650
 
 # F375: the low-health line waits for a pause in the hits and a quiet gun, but not for ever: "health critical" said
 # seconds after the news is noise. Past this long after the crossing, the line is dropped (the HUD still shows it).

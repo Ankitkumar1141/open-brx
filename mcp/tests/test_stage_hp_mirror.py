@@ -239,10 +239,10 @@ def test_f478_the_low_health_line_waits_for_a_quiet_gun():
                 sched.on = True
             n = len(tx(mgr))
             st._inject_rx(HIT); _says(st, "$HP,12,0,0,*")                 # crosses under 15: the line is held
-            await sched.advance(st, 0.6)
+            await sched.advance(st, 0.8)
             if busy:
                 assert hurt not in tx(mgr)[n:], "the debounce is over but the gun still plays a clip: the line waits"
-                await sched.advance(st, 1.5)
+                await sched.advance(st, 1.3)
                 assert _plays(mgr, n, hurt) == 1, "the clip ended: the line goes"
             else:
                 assert _plays(mgr, n, hurt) == 1, "CONTROL: a quiet gun takes the line at the debounce"

@@ -1190,5 +1190,5 @@ test('F375: a line armed in an earlier life never decides the new life\'s line (
   const t1 = h.now();
   for (const hp of [9, 8, 7, 6, 5]) { h.adv(300); h.eng.feedFrame(`$HP,${hp},0,0,*`); }   // still under fire, past life 1's max wait
   h.adv(3000);
-  assert.deepEqual(h.plays(HURT_ID).map(w => w.t - t1), [1500 + 400], 'one line, the new life\'s own, HURT_DEBOUNCE_MS after its last drop');
+  assert.deepEqual(h.plays(HURT_ID).map(w => w.t - t1), [1500 + 650], 'one line, the new life\'s own, HURT_DEBOUNCE_MS after its last drop');
 });

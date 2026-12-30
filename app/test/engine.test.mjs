@@ -3451,7 +3451,7 @@ test('office test 2026-09-19: a death that lands inside HURT_DEBOUNCE_MS cancels
   h.writes.length = 0; pending.length = 0;   // goLive's own spawn/flash steps use `delay` too -- only the alert's matters here
   h.frame('$HIR,4,0,19,2,9,0,0,*'); h.frame('$HP,12,0,0,*');        // under 15: the alert is scheduled, not sent
   assert.equal(h.writes.filter(f => f === golden.cues.hurt).length, 0, 'still debounced -- nothing on the wire yet');
-  const alert = pending.find(p => p.ms === 400); assert.ok(alert, 'the alert was scheduled at HURT_DEBOUNCE_MS');
+  const alert = pending.find(p => p.ms === 650); assert.ok(alert, 'the alert was scheduled at HURT_DEBOUNCE_MS');
   h.frame('$HIR,4,0,19,2,9,0,0,*'); h.frame('$HP,0,0,0,*');          // the killing hit lands within the window
   assert.equal(h.writes.filter(f => f === PLAYX).length, 0, 'nothing was ever sent, so there is nothing to stop');
   alert.fn();   // the debounce timer finally fires, after the death
@@ -3722,7 +3722,7 @@ test('a match end inside the debounce window cancels the queued low-health alert
   const h = goLive(harness({ delay: (ms, fn) => pending.push({ ms, fn }) }));
   h.writes.length = 0; pending.length = 0;
   h.frame('$HIR,4,0,19,2,9,0,0,*'); h.frame('$HP,12,0,0,*');        // under 15: the alert is scheduled, not sent
-  const alert = pending.find(p => p.ms === 400); assert.ok(alert, 'the alert was scheduled at HURT_DEBOUNCE_MS');
+  const alert = pending.find(p => p.ms === 650); assert.ok(alert, 'the alert was scheduled at HURT_DEBOUNCE_MS');
   h.eng.onMcMessage({ kind: 'control', body: { cmd: 'end' } });     // the match ends while the alert is still queued
   h.writes.length = 0;                                              // ignore the end/teardown writes themselves
   alert.fn();                                                       // the debounce timer finally fires, after the end
@@ -3734,7 +3734,7 @@ test('a panic inside the debounce window cancels the queued low-health alert', (
   const h = goLive(harness({ delay: (ms, fn) => pending.push({ ms, fn }) }));
   h.writes.length = 0; pending.length = 0;
   h.frame('$HIR,4,0,19,2,9,0,0,*'); h.frame('$HP,12,0,0,*');
-  const alert = pending.find(p => p.ms === 400); assert.ok(alert, 'the alert was scheduled at HURT_DEBOUNCE_MS');
+  const alert = pending.find(p => p.ms === 650); assert.ok(alert, 'the alert was scheduled at HURT_DEBOUNCE_MS');
   h.eng.control({ cmd: 'panic' });                                  // the operator panics while the alert is still queued
   h.writes.length = 0;
   alert.fn();
