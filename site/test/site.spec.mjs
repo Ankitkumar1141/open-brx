@@ -1025,6 +1025,25 @@ it('12w · with reduced motion the hero video loads nothing until play', async (
   await expect.poll(() => page.locator('.hero video').evaluate(v => v.paused)).toBe(true);
 });
 
+it('12j0 · without the script the HUD demo says so, and shows no dead button', async ({ browser, page }) => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: page.viewportSize(), baseURL: new URL(process.env.BASE_URL || test.info().project.use.baseURL).origin });
+  const bare = await ctx.newPage();
+  await page.route('**/assets/site.*.js', r => r.abort());
+  for (const p of [bare, page]) {   // JavaScript is off, then the script does not arrive
+    for (const path of ['/', '/launch/']) {
+      await p.goto(path);
+      await expect(p.locator('.huddemo-nojs')).toBeVisible();
+      await expect(p.locator('.huddemo-go')).toBeHidden();
+      await expect(p.locator('.huddemo-hint')).toBeHidden();
+    }
+  }
+  await ctx.close();
+  await page.unroute('**/assets/site.*.js');
+  await page.goto('/');
+  await expect(page.locator('.huddemo-go')).toBeVisible();
+  await expect(page.locator('.huddemo-nojs')).toBeHidden();
+});
+
 it('12j · the live HUD demo on the landing is the real app: pick a weapon, ready up', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/', { waitUntil: 'networkidle' });
