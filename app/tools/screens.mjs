@@ -5576,7 +5576,8 @@ for (const view of VIEWS) for (const night of [false, true]) {
         for (let n = e; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') return [k, 'hidden'];
         const b = e.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
         const hits = (x, y) => { const t = document.elementFromPoint(x, y); return !!t && (t === e || e.contains(t)); };
-        return [k, hits(cx, cy - 21) && hits(cx, cy + 21) && hits(cx - 21, cy) && hits(cx + 21, cy) ? 'ok' : `small ${Math.round(b.width)}x${Math.round(b.height)}`];
+        const span = (dx, dy) => { let n = 0; while (n < 60 && hits(cx + dx * (n + 1), cy + dy * (n + 1))) n++; return n; };
+        return [k, hits(cx, cy) && span(-1, 0) + span(1, 0) >= 42 && span(0, -1) + span(0, 1) >= 42 ? 'ok' : `small ${Math.round(b.width)}x${Math.round(b.height)}`];
       }));
       await pg.close();
       const small = r.filter(([, v]) => v !== 'ok' && v !== 'hidden');

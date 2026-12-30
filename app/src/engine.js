@@ -4624,7 +4624,8 @@ export class Engine {
     }
     if (this.phase === 'live') {
       if (this.endT && now >= this.endT) { this._endLocal('time-expiry'); return; }
-      for (const [key, clearMs] of [['lead', LANE_LEAD_MS + LANE_FADE_MS], ['hill', LANE_HILL_CLEAR_MS]]) {
+      for (const key of ['lead', 'hill']) {
+        const clearMs = key === 'lead' ? LANE_LEAD_MS + LANE_FADE_MS : LANE_HILL_CLEAR_MS;
         const badge = this._lanes?.obj?.[key];
         if (!badge || this._laneAge(badge.at, now) < clearMs) continue;
         const { [key]: _gone, ...obj } = this._lanes.obj;

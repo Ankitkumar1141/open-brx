@@ -24,7 +24,7 @@ export function _laneSync(box, items) {
     const tpl = document.createElement('template'); tpl.innerHTML = items.join('');
     const want = [...tpl.content.children], have = new Map([...box.children].map(n => [n.dataset.lk, n]));
     // what has gone leaves first: a kept node below it must not be moved, because a move runs its entrance again
-    const keep = new Set(want.map(w => w.dataset.lk));
+    const keep = new Set(want.map(w => w.getAttribute('data-lk')));
     for (const [k, n] of have) if (!keep.has(k)) { n.remove(); have.delete(k); }
     want.forEach((w, i) => {
       let n = have.get(w.dataset.lk);
