@@ -5,7 +5,7 @@ from brx_mcp.mc.fakes import FakeArmory, FakeCompiler, FakeNet, demo_armory
 from brx_mcp.mc.state import TEAM_DEFS, Session
 from brx_mcp.mc.scoring import Scorer
 from brx_mcp.mc.types import DEFAULT_RUNWAY_S, MAX_PLAYERS
-from _session import mk_session, online, T0, set_match
+from _session import go_live, heartbeat, kill, mk_session, online, T0, set_match
 
 
 
@@ -435,6 +435,104 @@ def test_global_state_alerts_are_withheld_when_not_confident_and_sent_when_confi
     net.pushed.clear()
     online(s, net, clock, ps[0], 0); online(s, net, clock, ps[1], 1)
     assert s._alert("lead_taken", "blue") == 0 and not net.pushed
+
+
+def _alerts(net):
+    out = [(n, b["kind"]) for n, k, b in net.pushed if k == "alert"]
+    net.pushed.clear()
+    return out
+
+
+def test_a_withheld_lead_change_is_told_when_mc_is_confident_again():
+    """Bench 2026-12-30: blue took the lead while one phone had a fact left to flush. MC withheld the change and never
+    sent it, so the losing red phone read TAKES THE LEAD for the rest of the match."""
+    s, net, clock, ps, info = go_live(2)
+    pend = lambda n: net.simulate_status("node0", {"player_id": ps[0]["player_id"], "alive": True, "synced": True, "pending": n}, clock["t"])
+    heartbeat(s, net, clock, ps); net.pushed.clear()
+    kill(s, net, clock, ps, 0, 1, info, 1)
+    assert _alerts(net) == [("node0", "lead_taken")]
+    kill(s, net, clock, ps, 1, 0, info, 1)                    # a tie says nothing
+    pend(1)
+    kill(s, net, clock, ps, 1, 0, info, 2)                    # node1's team leads, and node0 has a fact left to flush
+    s.tick()
+    assert _alerts(net) == [], "sent while MC was not confident"
+    assert s._m().scorer.match_state_alerts()["leader"] == ps[0]["team_id"], "the snapshot says what the phones were told"
+    pend(0); s.tick()
+    assert _alerts(net) == [("node0", "lead_lost"), ("node1", "lead_taken")]
+    s.tick()
+    assert _alerts(net) == [], "told twice"
+
+
+def test_a_withheld_lead_that_went_back_says_nothing_and_a_withheld_next_kill_wins_is_sent():
+    s, net, clock, ps, info = go_live(2, cfg={"scoring": {"frag_limit": 5, "win_by": "kills"}})
+    pend = lambda n: net.simulate_status("node0", {"player_id": ps[0]["player_id"], "alive": True, "synced": True, "pending": n}, clock["t"])
+    heartbeat(s, net, clock, ps); net.pushed.clear()
+    kill(s, net, clock, ps, 0, 1, info, 1)
+    _alerts(net); pend(1)
+    kill(s, net, clock, ps, 1, 0, info, 1); kill(s, net, clock, ps, 1, 0, info, 2)   # the lead goes over, withheld
+    for q in (2, 3, 4):
+        kill(s, net, clock, ps, 0, 1, info, q)                # and back, up to one short of the cap
+    assert _alerts(net) == []
+    assert "next_kill_wins" not in s._m().scorer.match_state_alerts()["announced"]
+    heartbeat(s, net, clock, ps); net.pushed.clear(); s.tick()
+    assert sorted(_alerts(net)) == [("node0", "next_kill_wins"), ("node1", "next_kill_wins")]
+
+
+def _owe_blue_lead():
+    """Red was told it leads. Blue then went ahead 2-1 while node0 had facts left, so the field was not told."""
+    s, net, clock, ps, info = go_live(2)
+    heartbeat(s, net, clock, ps); net.pushed.clear()
+    kill(s, net, clock, ps, 0, 1, info, 1)
+    assert _alerts(net) == [("node0", "lead_taken")]
+    net.simulate_status("node0", {"player_id": ps[0]["player_id"], "alive": True, "synced": True, "pending": 1}, clock["t"])
+    kill(s, net, clock, ps, 1, 0, info, 1); kill(s, net, clock, ps, 1, 0, info, 2)
+    assert _alerts(net) == []
+    return s, net, clock, ps, info
+
+
+def test_a_retold_lead_is_read_from_the_board_so_late_facts_count():
+    """Facts older than FEEDBACK_MAX_AGE_MS move the score and cue nothing. A tie or a lead that went back must not be told."""
+    s, net, clock, ps, info = _owe_blue_lead()
+    old = clock["t"]
+    clock["t"] += 20000
+    net.simulate_event("node1", {"type": "death", "t": old, "match_id": info["match_id"], "player_id": ps[1]["player_id"],
+                                 "shooter_num": ps[0]["player_num"], "shooter_team": 1}, clock["t"], seq=2)
+    heartbeat(s, net, clock, ps); net.pushed.clear(); s.tick()
+    assert _alerts(net) == [], "2-2 is a tie, and blue was told it leads"
+
+
+def test_a_withheld_lead_survives_a_new_scorer_and_is_not_told_after_the_whistle():
+    for late in (False, True):
+        s, net, clock, ps, _info = _owe_blue_lead()
+        sc = s._m().scorer
+        told = sc.match_state_alerts()
+        sc._leader, sc._alert_owed = None, False
+        sc.restore_match_state_alerts(told)
+        if late:
+            sc.set_end(clock["t"] - 1)
+        heartbeat(s, net, clock, ps); net.pushed.clear(); s.tick()
+        assert _alerts(net) == ([] if late else [("node0", "lead_lost"), ("node1", "lead_taken")]), late
+
+
+def test_a_kill_that_tells_a_withheld_lead_settles_it_so_the_tick_says_nothing():
+    s, net, clock, ps, info = _owe_blue_lead()
+    heartbeat(s, net, clock, ps); net.pushed.clear()
+    kill(s, net, clock, ps, 1, 0, info, 3)                    # MC is confident again before the next tick
+    assert _alerts(net) == [("node0", "lead_lost"), ("node1", "lead_taken")]
+    s.tick()
+    assert _alerts(net) == [], "told twice"
+
+
+def test_a_restore_takes_only_what_the_snapshot_was_told():
+    """A muted replay marks `next_kill_wins` from the board. The field heard it only when the snapshot says so."""
+    s, _net, _clock, _ps, _info = go_live(2, cfg={"scoring": {"frag_limit": 5, "win_by": "kills"}})
+    sc = s._m().scorer
+    sc._announced = {"next_kill_wins", "frag_limit"}
+    sc.restore_match_state_alerts({"leader": None, "announced": []})
+    assert sc._announced == {"frag_limit"}
+    assert sc.owes_alert(own_clock=True)
+    sc.set_end(1)
+    assert not sc.owes_alert(own_clock=True) and sc.owes_alert(own_clock=False), "an adopted match can outlast MC's limit"
 
 
 def test_withheld_lines_share_the_colon_shape_and_the_operator_clock_stays_gated():

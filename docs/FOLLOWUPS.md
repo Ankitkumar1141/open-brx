@@ -1,6 +1,6 @@
 # Followups: open MVP work only
 
-Updated: 2026-12-29. See [`experiment-log/2026-12.md`](experiment-log/2026-12.md) and [`HANDOFF.md`](HANDOFF.md) for the day's changes.
+Updated: 2026-12-30. See [`experiment-log/2026-12.md`](experiment-log/2026-12.md) and [`HANDOFF.md`](HANDOFF.md) for the day's changes.
 
 **What's done:** [`archive/followups-closed.md`](archive/followups-closed.md), one dated line per closed row, newest last.
 **Not for MVP:** [`post-mvp.md`](post-mvp.md), the ideas and roadmap list (ids unchanged, not scheduled for MVP).
@@ -21,7 +21,7 @@ The lander regenerates this block when it lands a batch. Do not edit it by hand.
 
 **MVP BENCH (96),** needs a gun, a Stick, phones or a field (the order is the bench plan):
 - 🔴 **F643** · **F650** · **F464** · **F438** · **F434** · **F440** · **B26** · **F232** · **F264** · **F226** · **F694** · **F730** · **F731**
-- 🟠 **F642** · **F658** · **F663** · **F666** · **F644** · **F648** · **F660** · **F391** · **F563** · **F157** · **F525** · **F526** · **F459** · **F453** · **F452** · **F374** · **F383** · **F388** · **F389** · **F417** · **F436** · **F443** · **F444** · **F365** · **S57** · **F460** · **F399** · **B21** · **F269** · **F272** · **F277** · **F293** · **F340** · **F345** · **F311** · **F275** · **F231** · **F580** · **F649** · **F661** · **F668** · **F692** · **F696** · **F699** · **F728** · **F729**
+- 🟠 **F734** · **F642** · **F658** · **F663** · **F666** · **F644** · **F648** · **F660** · **F391** · **F563** · **F157** · **F525** · **F526** · **F459** · **F453** · **F452** · **F374** · **F383** · **F388** · **F389** · **F417** · **F436** · **F443** · **F444** · **F365** · **S57** · **F460** · **F399** · **B21** · **F269** · **F272** · **F277** · **F293** · **F340** · **F345** · **F311** · **F275** · **F231** · **F580** · **F649** · **F661** · **F668** · **F692** · **F696** · **F699** · **F728** · **F729**
 - 🟡 **F678** · **F681** · **F671** · **F640** · **F657** · **F308** · **F515** · **F508** · **H8** · **F353** · **F392** · **F386** · **F442** · **F298** · **F21** · **F395** · **F396** · **F282** · **F270** · **F274** · **F309** · **F296** · **F461** · **F463** · **S10** · **F504** · **F519** · **F521** · **F606** · **F618** · **F637** · **F641** · **F673** · **F693**
 - 🟢 **F675** · **F592** · **F686**
 
@@ -34,7 +34,7 @@ The lander regenerates this block when it lands a batch. Do not edit it by hand.
 **Ids.** One capital letter + number, unique across this file, `post-mvp.md` and the archive. **Claim an id by
 writing its row first, before doing the work:** a stub row and the bumped "next free" below, committed, then the
 investigation. Ids collided four times on 2026-09-18, each time because two sessions read
-"next free" at the same moment. **Next free: B32 · D6 · E8 · F734 · G11 · H10 · K9 · P28 · Q26 · R6 · S61.** The id
+"next free" at the same moment. **Next free: B32 · D6 · E8 · F735 · G11 · H10 · K9 · P28 · Q26 · R6 · S61.** The id
 history (every collision, renumber and range agreement) is in
 [`archive/followups-closed.md`](archive/followups-closed.md) → *Id history*. Old aliases still in use: F15/F16 are
 **F26/F27**, the 2026-09-01 field findings G1–G7 are **F28–F32**, and main's F254 is **F275**. The old bench-sheet
@@ -86,6 +86,7 @@ A keyboard is enough. Highest value first.
 
 
 
+- **F734 🟠 THE LEAD BADGE STANDS UNTIL THE NEXT LEAD CHANGE.** Bench 2026-12-30 (0.4.56). Tony: it is an announcement, so it shows for a few seconds and fades out. MC now resends a lead change that it withheld. **Left:** the fade in `app/src/hud/lanes.js`, for the next app version.
 - **F729 🟠 A STATION DOES NOT JOIN A MOVED MC.** Bench 2026-12-27 (0.4.52). Three faults on two utility phones: the sweep dropped its hits while the redial of a dead remembered address was `connecting`; an operator-named address never started discovery; and `mcArmed` from an ended match kept the MC link locked, so a typed address was refused. Fixed at the desk (`spec/utility.md` §5b). Left: a refused MC-link edit says why only in the log (a visible reason needs a storyboard); a switch of MC drops the old `pub` and secret; an iPhone gives the sweep no address of its own, so it scans only the fixed subnet list. Done when each case joins the new MC on the bench. `eyes`. [log 2026-12-27](experiment-log/2026-12.md). **2026-12-29:** a Pixel utility phone with an old saved address took 2 min 15 s (1 run). Sweep fix d9c664943: about 40 s by test, not yet timed on a phone. [log 2026-12-29](experiment-log/2026-12.md).
 
 - **F681 🟡 THE STUN CUE X17 IS NEVER HEARD DURING A STUN.** Bench 2026-11-22 (step 108, 0.4.46). In 3 stuns Tony heard the shield hit and the vibration, never X17. X17 written alone by the phone, with no hit, is clearly audible. X17 rides the disarm write (`$AMMO` zeros and `$PLAY,X17,4,6`). Cause unknown: the vibration masks it, or the disarm or the gun's fn-24 status cuts it. Next: read the frame order of the disarm write, then a bench A/B of X17 written before and after the `$AMMO` zeros. **→ 2026-11-22 (desk, brx-desk-1122):** the cause is not provable at the desk. The phone wrote X17 in the same write as the `$AMMO` zeros, and in the 4 s runs the expiry stop then swallowed the next line, which says a write that can cut audio also cuts a `$PLAY` sent right behind it (F678). Built: the zeros go first, and X17 follows in a write of its own `PLAY_SETTLE_MS` (300 ms) after them, in the play queue's order (`play-queue.js` `settleRows`; stage.py mirrors it). Gates: `cues.test.mjs` and `play-queue.test.mjs` (F681), seven golden traces. Bench: `bench-plan.md` step 108, whose part 1 tells the `$AMMO` write from the hit as the cause. `bench`. [log 2026-11-22](experiment-log/2026-11.md). **→ 2026-11-22 (desk, brx-desk-1122-lows):** review Low fixed: `PlayQueue.sendAt` counts the hold of rows still on the link. Gate: `play-queue.test.mjs`. The stage mirrors it (2026-11-22, stage-life-send): `_plan_send` plays every `$PLAY` group on its way forward in lock order, as `sendAt` does, on every read. Gates: `test_stage_play_queue_cases.py` (the stage runs the phone's case file) and `test_stage_respawn_profile.py` (F681 review). **→ 2026-12-20 (desk, brx-bench-prep):** the 2026-11-29 bench (step 108, 0.4.47) found the cause: a stun hit mutes every `$PLAY` on the gun for about 6 to 7 s (F709). X17 at +360 ms was heard 1 of 4. Off the bench until F709's desk fix lands; then step 108 part 1 again. [log 2026-12-20](experiment-log/2026-12.md).
