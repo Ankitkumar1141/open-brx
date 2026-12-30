@@ -80,7 +80,7 @@ export const VIDEOS = {
       ['h2', 'Step one: get everybody connected.|Each player has a gun, a headset,|and a phone on the same Wi-Fi as your laptop.'],
       ['h3', 'They scan the code on your screen,|and tap their own gun in the list.|Then, on the laptop, you put a name|to each gun.'],
       ['h4', 'Step two: pick a game.|Team Deathmatch is a good first one.|Choose how long it lasts, and load it.'],
-      ['h5', "Everybody picks a weapon and taps ready.|If someone isn't ready, the laptop shows you who."],
+      ['h5', "Everybody checks their weapon and taps ready.|If someone isn't ready, the laptop shows you who."],
       ['h6', 'Step three: send it to the guns, and start the countdown.|You get thirty seconds to walk to your side.'],
       ['h7', 'Now leave the laptop.|Go and play.', { big: true }],
       ['h8', "When it's over, come back to the laptop.|The scores come in, and you see who won."],
