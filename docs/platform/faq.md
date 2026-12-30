@@ -53,8 +53,8 @@ you order. If you buy a used BRX, also make sure that it comes with a headset th
 
 For a normal match you also need a phone and a mount for each tagger, one laptop and a Wi-Fi router. In a small game, the
 laptop's own hotspot can replace the router. Battle Company sells a
-[phone bracket](https://battlecompany.com/product/48301b/), and an ordinary rail phone clamp works too. The answers below
-say which phones and laptops work.
+[phone bracket](https://battlecompany.com/product/48301b/) separately, and an ordinary rail phone clamp works too. The
+answers below say which phones and laptops work.
 
 Open BRX is independent of Battle Company and earns nothing from these links.
 
