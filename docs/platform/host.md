@@ -1,5 +1,5 @@
 # Host a game day
-Last verified: 2026-12-29
+Last verified: 2026-12-30
 
 You have some BRX taggers and some friends, and you want to run a game. This page takes you from the box to
 the final score, with Mission Control on a laptop and a phone on every tagger. You need no experience.
@@ -12,8 +12,8 @@ explain-setup
 
 - A **laptop** with Open BRX on it. [Install](/docs/install/) shows you how. Bring its charger.
 - Your **taggers and their headsets**, all charged.
-- One **Android phone** for each player, with the [Open BRX app](/download/) and a mount. Install the app at home,
-  where you have internet. There is no public iPhone app yet.
+- One **phone** for each player, with the [Open BRX app](/download/) and a mount. Install the app at home,
+  where you have internet. The iPhone app is a TestFlight beta, and Apple's review is pending.
 - A **Wi-Fi router**. A small battery travel router is a good choice. The laptop's own hotspot works for a small game.
 - If you like, a spare phone as a [hill, a respawn station or a powerup](/docs/stations/).
 
