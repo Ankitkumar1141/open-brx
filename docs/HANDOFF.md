@@ -15,12 +15,12 @@ Every firmware fact from the drive is a disassembly reading until a bench proves
 [`protocol/brx-protocol.md`](../protocol/brx-protocol.md) and [`manual/dev.md`](manual/dev.md).
 
 ## Lane: brx1, orchestration
-**State (2026-12-29):** bench on 0.4.54 passed: the first iPhone TestFlight install and two Domination matches with three
-phone hills. A 0.4.55 test APK is built from d8fa212fd, not published.
-**Next:** time the utility sweep fix on a phone (F729); the start animation on the slowest phone, 5 respawns on Android,
-the stopped-tagger message and the pickup phone; then the outdoor half of the launch bench. F679, F706 and F707 need the
-safer shapes in their rows.
-**Blocked:** Tony: the publish, F691, F710. App 1.0.0 and its launch page go out together, on his word.
+**State (2026-12-30):** the beta is open. Android 0.4.58 is the public APK; the iPhone build 458 waits for Apple (App Store review and TestFlight
+beta review, release by hand). `/launch/` and the download page are live with "review pending".
+**Next:** when Apple approves the beta, take "review pending" off the site (`download.md`, `faq.md`, `features.md`, `host.md`, `launch.md`,
+`site/launch/features.mjs`). The next app build carries the F650 lever fix and the 650 ms critical-line wait: check both on a gun first. Then the
+start animation on the slowest phone, 5 respawns on Android, the stopped-tagger message, the pickup phone and the outdoor half of the launch bench.
+**Blocked:** Tony: F691, F710. Apple: both reviews. App 1.0.0 waits until both stores have the app.
 ## Lane: brx-site-review, accuracy of the public site
 **State (2026-12-20):** every page the site builds was checked against main and the bench evidence, and the fixes
 landed (log 2026-12-20). The weapon lines follow the F712 enabled list (13 in the game, five classes). F720 is
