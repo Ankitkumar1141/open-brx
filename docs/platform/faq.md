@@ -81,9 +81,8 @@ An Android phone and an iPhone can play in the same match. We have tried that wi
 
 ### Does every player need a phone?
 
-Yes, for a normal match: one phone for each tagger. There is also a
-[laptop-only way](/docs/run-a-game/#the-two-ways-to-run-a-game) with no phones. Everyone must then
-stay within Bluetooth range of the laptop, which is a room or a small yard.
+Yes: one phone for each tagger. The phone holds the Bluetooth link to its tagger, and that link is too short to run
+a game from one laptop.
 
 ### Which laptop do I need?
 

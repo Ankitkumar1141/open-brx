@@ -69,7 +69,6 @@ export const GROUPS = [
       { name: 'Get the app from the laptop', text: 'A second QR code installs the Android app straight from Mission Control.', state: 'software', src: ['webapp/mc/src/screens/Armory.tsx#NO APP YET?'] },
       { name: 'A join sheet for the table', text: 'Print one page with a code to get the app and a code to join the Wi-Fi. It stays good until the Wi-Fi changes.', state: 'software', src: ['webapp/mc/src/ui/WifiJoin.tsx#PRINT JOIN SHEET', RUN + '#**The join sheet, once.**'] },
       { name: 'Next match in one step', text: 'Keep the players and the game, and go again.', state: 'played', src: [SPEC + 'design/mission-control.md#NEXT MATCH', LOG + '2026-12.md#eight 5-minute matches outdoors'] },
-      { name: 'Laptop-only games', text: 'No phones? One command runs a scored match in a small yard.', state: 'bench', src: [RUN + '#A laptop on its own'] },
       { name: 'One-command setup', text: 'One script sets up Mission Control and opens it.', state: 'software', src: ['docs/platform/install.md#./start.sh', 'mcp/tests/test_launcher.py'] },
     ],
   },
