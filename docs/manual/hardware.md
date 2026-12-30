@@ -305,7 +305,8 @@ What's in the box (typical retail kit):
 | Wireless headset | pre-paired to its tagger at the factory (the tagger's record stores the headset's serial as its pairing PIN) |
 | 8.4 V two-cell smart charger | goes red, then green when full |
 | Quick manual (V7) | Battle Company's BRX Manual V7 PDF |
-| Optional | 6xAA battery holder use, scope, phone bracket, smart grenade |
+| Red dot scope | included with a new BRX. Battle Company sells an upgraded scope separately |
+| Optional | 6xAA battery holder use, upgraded scope, phone bracket, smart grenade |
 
 > **The official manuals.** Battle Company's [BRX Manual V7](https://battlecompany.com/wp-content/uploads/2021/01/BRX_Manual_V7_FINAL.pdf) (2021) is the manufacturer's
 > own word, and it is linked here rather than rehosted. The BRX Extended User Guide (Laser Tag Pro
