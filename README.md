@@ -75,15 +75,13 @@ The direct tagger-control CLI and stdio MCP server are documented in the
 installation, first contact, `play`, `game-sim`, MCP registration, platform notes, and the full command table.
 That README's CLI table is the canonical command list; bare `python -m brx_mcp` starts the stdio server.
 
-> **What works today:** `python -m brx_mcp play tdm` ([`mcp/README.md`](mcp/README.md)) runs a scored TDM
-> on real taggers from a laptop, with no phones. The phone-node path ran the four field matches above. What is
+> **To play a game, use Mission Control and a phone on each tagger.** Bluetooth from one laptop is too short for a
+> real field. `python -m brx_mcp play tdm` ([`mcp/README.md`](mcp/README.md)) is a table-top test with no phones. What is
 > proven, mode by mode and feature by feature, is in [`docs/release-1.0.md`](docs/release-1.0.md). The open
 > system proofs are in [`docs/post-mvp.md`](docs/post-mvp.md) → *System proofs*.
 
-> **You do not need the phone app for any of the above.** The phone node is what lifts the BLE-range
-> limit later. A **release-signed Android test build** (release-signed since 0.4.6; see
-> [`app/RELEASING.md`](app/RELEASING.md)) is linked from
-> <https://open-brx.iamrossi.workers.dev/download/>. iOS builds from source (`app/README.md`).
+> **The brx-mcp tools need no phone app.** Players do: the Android app and the iPhone beta are on
+> <https://open-brx.iamrossi.workers.dev/download/>.
 
 ### Platform notes
 

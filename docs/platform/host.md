@@ -18,8 +18,7 @@ explain-setup
 - If you like, a spare phone as a [hill, a respawn station or a powerup](/docs/stations/).
 
 Do you want to practise first? Run `./start.sh --demo` on the laptop. It plays a whole match with pretend players, and
-you need no taggers. If you do not have a phone for each tagger, there is a
-[laptop-only way](/docs/run-a-game/#the-two-ways-to-run-a-game) for a small space.
+you need no taggers.
 
 ## Set up your taggers, once
 

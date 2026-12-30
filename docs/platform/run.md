@@ -1,30 +1,15 @@
 # Running a match
-Last verified: 2026-12-29
+Last verified: 2026-12-30
 
-The details behind a match: the two ways to run one, what happens during and after it, and what to do when
+The details behind a match: how it runs, what happens during and after it, and what to do when
 something goes wrong. If you host for the first time, start with [Host a game day](/docs/host/). It has the
 steps, from naming your taggers to the final score.
 
-## The two ways to run a game
+## How a match runs
 
-**A laptop on its own.** Your laptop holds a Bluetooth link to every tagger and runs the whole game.
-Everyone has to stay within Bluetooth range of it, which is a room or a small yard. This is the
-simplest thing that works and it is proven on hardware: on 2026-08-25 one command ran a full scored
-Team Deathmatch on two real taggers, with spawn, hits, deaths, host-driven respawn, a frag limit and
-the correct winner. A three-tagger synced start is proven too. The command is:
-
-```
-python -m brx_mcp play tdm <addr1> <addr2>
-```
-
-Get the addresses from `python -m brx_mcp scan`. Add `outdoor=1 volume=90` outdoors: the default
-volume of 80 is set for indoors.
-
-**Mission Control plus a phone on every tagger.** Each player carries a phone running the BRX
-Companion, which holds the Bluetooth link to that player's tagger and runs that player's game. Mission
-Control on a laptop writes the game, starts it and adds up the results over the field Wi-Fi. This
-is what scales to a real field, because the Bluetooth link rides the player instead of sitting on
-the laptop. It has run whole matches: a 300 second free-for-all on 2026-08-30 with two iPhones and
+Every tagger needs a phone. The phone rides on the tagger, holds the Bluetooth link to it and runs that
+player's game. Mission Control on a laptop writes the game, starts it and adds up the results over the field
+Wi-Fi. Bluetooth reaches about a room, so the link has to move with the player. It has run whole matches: a 300 second free-for-all on 2026-08-30 with two iPhones and
 a MacBook host, and an outdoor Team Deathmatch on 2026-09-01 with two Android phones. On 2026-10-17 a
 field session played four matches (Free-for-all, Team Deathmatch and two King of the Hill) with four
 player phones and two station phones. It is also unfinished and changes week to week, and the
@@ -32,29 +17,13 @@ published Android build can be behind the current game rules. Three things have 
 dispersed start with players out of Wi-Fi range before T-0, a recovery after a real loss of the field Wi-Fi with no mobile data, and
 a 20 minute soak. The 2026-10-17 field day does not count as that recovery, because all four player phones stayed on the Wi-Fi and kept sending status all day. It did lead to fixes in how Mission Control waits for results, which were then measured and tested. On 2026-12-06 a field session played eight 5-minute matches with four player phones. Phones dropped off the Wi-Fi mid-match, and between matches Android kept them off it. That led to the OFF THE FIELD WI-FI line and CONNECT AND SYNC (see *When something goes wrong*).
 
-## The laptop-only way
-
-You need:
-
-- A laptop with a Bluetooth radio (Windows or macOS; Linux through BlueZ is untested).
-- The software: clone the repository and run `./start.sh --setup-only` (`start.cmd --setup-only` on Windows). See
-  [Install](/docs/install/).
-- Your taggers, each with a charged headset **switched on**. It helps to
-  [name them first](/docs/host/#set-up-your-taggers-once).
-
-Every `python -m brx_mcp` command on this page runs through the virtual environment the install step
-created: `.venv/bin/python` on macOS and Linux, `.venv\Scripts\python.exe` on Windows, or activate the
-venv first and drop the `.venv/bin/` part.
-
-Look at every headset first. A headset slow-blinks rainbow when it is disconnected or unpaired, and a tagger
-with a dark or unpaired headset **silently refuses to join**, with no error and no voice line. A settled headset
-shows its team colour before the game and goes dark once play begins, which is normal. Then run the one `play`
-command. It configures every tagger first and then spawns them together.
-
 ## Before each match day
 
 - Charge everything. Use taggers that have been powered off since the last session, because a tagger left
   powered all day starts refusing links.
+- Look at every headset. A headset slow-blinks rainbow when it is disconnected or unpaired, and a tagger with a dark
+  or unpaired headset **silently refuses to join**, with no error and no voice line. A settled headset shows its team
+  colour before the game and goes dark once play begins, which is normal.
 - Host from the same laptop each time, or copy `armory.json`, `mc-install-secret` and `mc-trust-enrolled.txt` from
   `~/.brx-mcp/` to the new one. Without the first, Mission Control does not know your taggers by name. The other two go
   together: without them, the phones do not trust the new laptop and do not join by themselves. All three are private.
@@ -204,7 +173,7 @@ tagger never appears at all, a forgotten `brx_mcp` process from an earlier sessi
 it: a held tagger stops advertising and looks broken. Kill the old process and it comes straight back.
 
 **A tagger is called Tactix2 again.** Someone opened the Callsign app on it, which wipes the name you
-enrolled. Re-stamp it with `python -m brx_mcp rename <address> <name>`, and do not open Callsign on
+enrolled. Re-stamp it with `.venv/bin/python -m brx_mcp rename <address> <name>` (`.venv\Scripts\python.exe` on Windows), and do not open Callsign on
 an enrolled tagger.
 
 **The console says the operator token is required, or shows Mission Control offline while the server

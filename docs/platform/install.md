@@ -1,5 +1,5 @@
 # Install
-Last verified: 2026-12-20
+Last verified: 2026-12-30
 
 ## Getting started
 
@@ -20,7 +20,7 @@ You need Node.js 22.12 or later and Python 3.11 or later. npm comes with Node.js
 - A laptop with a Bluetooth radio, for `brx-mcp` and for arming taggers at the bench: Windows or macOS;
   Linux through BlueZ is untested. This can be the same laptop as Mission Control.
 - Git, to clone the repository. No git? See *Without git* below.
-- One Android phone per player, for the Companion app. iOS builds from source.
+- One phone per player for the [Open BRX app](/download/): Android, or an iPhone with the TestFlight beta.
 
 On macOS with Homebrew and on Windows with winget, the start script below offers to install Node.js
 and Python if either is missing. On Linux, or without those tools, it prints what to install and
@@ -173,6 +173,9 @@ debug lines only when you pass `-v` (`npm run mc -- -v`); the session log keeps 
 `scan` finds every tagger in Bluetooth range. `diagnose` reads one tagger's firmware, ping latency
 and battery; `identify` only confirms it answers and which generation it is. `listen` opens a
 read-only console on a tagger's live traffic.
+
+To test two taggers on a table with no phones, `python -m brx_mcp play tdm <address1> <address2>` runs a short scored
+game. It is a bench test, not a way to host: every tagger must stay within Bluetooth range of the laptop.
 
 ### The MCP server, for agents
 

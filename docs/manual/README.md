@@ -34,7 +34,7 @@ The platform pages, in `../platform/`:
 | `../platform/docs.md` | `/docs` | platform docs landing, links to the pages below |
 | `../platform/install.md` | `/docs/install` | what you need, the Android app, the Python package, running Mission Control, first contact with a gun, the MCP server for agents |
 | `../platform/host.md` | `/docs/host` | the operator's guide: name the taggers, set up the Wi-Fi, run a game from start to finish |
-| `../platform/run.md` | `/docs/run-a-game` | the details: the laptop-only way, during and after a match, troubleshooting |
+| `../platform/run.md` | `/docs/run-a-game` | the details: how a match runs, during and after a match, troubleshooting |
 | `../platform/features.md` | `/docs/features` | every feature, with how well each one is tested |
 | `../platform/faq.md` | `/faq` | short answers to the questions people ask first, with links |
 | `../platform/stations.md` | `/docs/stations` | how to use a spare phone as a hill, a respawn station or a powerup |
