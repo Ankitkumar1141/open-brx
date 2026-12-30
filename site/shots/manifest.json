@@ -1,9 +1,9 @@
 {
-  "taken": "2026-12-30T14:39:25.400Z",
+  "taken": "2026-12-30T15:08:11.965Z",
   "mc_src": "9a0e9d345819c84cbdb8af03b1364db07f4b1b3a",
-  "hud_src": "24eef79522b588b11da34b2b33acb22c270a567e",
+  "hud_src": "408e1a1b6758e22f65b0a80aabf5a9166d8d2302",
   "mc_shell": "9ea5c65bbafd244cb934229dd67dd1de33c5c2a6",
-  "hud_shell": "b492e0c75c417a30284d07b1f7281c32300a1cdd",
+  "hud_shell": "98a14ddca4a2c843682247f514a6e309842d4b4a",
   "files": {
     "mc-armory.jpg": {
       "w": 1280,
@@ -18,7 +18,7 @@
     "mc-kit.jpg": {
       "w": 1280,
       "h": 800,
-      "bytes": 240069
+      "bytes": 239888
     },
     "mc-lobby.jpg": {
       "w": 1280,
@@ -53,22 +53,22 @@
     "hud-armed.jpg": {
       "w": 891,
       "h": 411,
-      "bytes": 64869
+      "bytes": 65094
     },
     "hud-live.jpg": {
       "w": 891,
       "h": 411,
-      "bytes": 77890
+      "bytes": 77829
     },
     "hud-hit.jpg": {
       "w": 891,
       "h": 411,
-      "bytes": 84355
+      "bytes": 84288
     },
     "hud-down.jpg": {
       "w": 891,
       "h": 411,
-      "bytes": 56415
+      "bytes": 56608
     },
     "hud-kitted.jpg": {
       "w": 891,
