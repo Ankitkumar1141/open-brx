@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { modes as readModes } from '../lib/facts.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(HERE, '../../webapp');
@@ -730,8 +731,9 @@ it('12 · the root landing renders every section with a loaded image and one h1'
   expect(ring.style, 'no focus ring on the primary button').not.toBe('none');
   expect(parseInt(ring.offset), 'focus ring drawn outside the chamfer, where the clip hides it').toBeLessThan(0);
   // modes that have not run on real taggers say so
-  const wip = await page.locator('.tile.wip .badge').allTextContents();
-  expect(wip.length, 'no mode is badged in development, yet state.py says some are unproven').toBeGreaterThan(0);
+  const wip = await page.locator('.tile.wip', { has: page.locator('.badge') }).locator('.name').allTextContents();
+  expect(wip.map(n => n.toLowerCase()), 'the "In development" badges do not match `proven` in state.py')
+    .toEqual(readModes(path.join(DOCS, '..')).filter(m => !m.proven).map(m => m.name.toLowerCase()));
   // sections: one h2 each
   const secs = page.locator('main.landing section.feat');
   const srcMd = fs.readFileSync(path.join(DOCS, 'platform/index.md'), 'utf8');
