@@ -1,5 +1,5 @@
 # Questions and answers
-Last verified: 2026-12-28
+Last verified: 2026-12-30
 
 Short answers to the questions people ask first about Open BRX. Where there is more to say, a link takes
 you to the full page.
@@ -41,6 +41,22 @@ It is a beta. People have played real matches with it, but some parts have only 
 [feature list](/docs/features/) says how well each part is tested, and lists the problems we know about.
 
 ## Will it work with my gear?
+
+### Where do I buy a BRX, and what else do I need?
+
+[Battle Company sells the BRX new](https://battlecompany.com/product-category/brx/), one at a time or in packs. Each
+BRX comes with a headset, a red dot scope, batteries and chargers. You need one BRX for each player.
+
+**Check the generation before you buy, new or used.** You need a Gen2 or a Gen3, because the app cannot connect to a
+[Gen1](/manual/hardware/#generations-which-brx-do-you-have). The shop pages do not say which one you get, so ask before
+you order. If you buy a used BRX, also make sure that it comes with a headset that works with it.
+
+For a normal match you also need a phone and a mount for each tagger, one laptop and a Wi-Fi router. In a small game, the
+laptop's own hotspot can replace the router. Battle Company sells a
+[phone bracket](https://battlecompany.com/product/48301b/) separately, and an ordinary rail phone clamp works too. The
+answers below say which phones and laptops work.
+
+Open BRX is independent of Battle Company and earns nothing from these links.
 
 ### Which taggers work?
 
