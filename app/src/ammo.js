@@ -754,8 +754,8 @@ export class Ammo {
     const cap = this.ammoBySlot()[this.host.activeSlot] ?? this.host.mag;                 // the spawn $AMMO cap, not the biggest count seen so far
     // Review 2026-11-06 (the swap torture run): a lever the phone refuses still reloads the slot that fired last on the gun
     // (F542), and the gun ignores ALT while that runs (`altPressed`).
-    if (cap && this.host.ammo >= cap && (this.host.reserve || 0) > 0) return;   // nothing to reload — the gun ignores the pull
-    if (!(this.host.reserve > 0)) return;                  // dry reserve: no reload happens (whatever is in the mag)
+    if (cap && this.host.ammo >= cap && (this.host.reserve || 0) > 0) { this.holdForGunReload(); return; }   // nothing to reload in hand
+    if (!(this.host.reserve > 0)) { this.holdForGunReload(); return; }   // dry reserve: no reload happens (whatever is in the mag)
     const ws = this.host.player && this.host.player.loadout && this.host.player.loadout.weapons; const w = ws && (ws[this.host.activeSlot] || ws[0]);
     const row = w && this.host.weaponRow(w.weapon_id); let secs = row && row.reload_s != null ? +row.reload_s : 1.5;
     // The perk's reload multiplier is applied to the gun's $WEAP reload token by MC (compile.py apply_perks), so the
@@ -1119,11 +1119,24 @@ export class Ammo {
     if (b.life === this.host.lifeSeq && this.gunReloadHolds(now)) { this.waitForGunReload(b); return; }
     this.bindDue = null; if (b.life === this.host.lifeSeq) this.host.bindTrigger(b.slot, b.why || `ALT: swap to slot ${b.slot}`);
   }
-  /** Bind the trigger to `slot` now, or, while the gun's own reload may run, hold it (98) until that ends. */
+  /** Bind the trigger to `slot` now, or, while the gun's own reload may run, hold it (98) until that ends. Returns the bind
+   *  that waits, or null. */
   bindWhenGunReady(slot, why) {
-    if (!this.gunReloadHolds()) { this.host.bindTrigger(slot, why); return; }
-    const due = this.bindDue = { slot, at: this.host.now(), life: this.host.lifeSeq, why };
+    if (!this.gunReloadHolds()) { this.host.bindTrigger(slot, why); return null; }
+    /** @type {any} */ const due = this.bindDue = { slot, at: this.host.now(), life: this.host.lifeSeq, why };
     this.waitForGunReload(due);
+    return due;
+  }
+  /** Bench 2026-12-30 (Pixel, a swap to a full Assault Rifle, then the lever): the phone has nothing to reload, but the gun
+   *  reloads the slot that fired last, and a pull inside that reload takes the bind of the slot in hand (the step 25 fault,
+   *  below): the next rounds came from the other weapon. So hold the trigger until the gun's reload ends, then bind again.
+   *  The gun refuses to fire in that time anyway. A bind that already waits (a swap) keeps its own hold. */
+  holdForGunReload() {
+    if (this.bindDue || !this.leverGoesElsewhere() || !this.gunReloadHolds()) return;
+    this.host.holdTrigger("the gun's own reload of the other weapon");
+    const due = this.bindWhenGunReady(this.host.activeSlot, "the gun's own reload ended");
+    if (due) due.reloadCard = this.host.now();   // RELOADING says why the trigger is quiet
+    this.host.changed();
   }
   // ---------- bench 2026-11-29 (step 25): a bind during the gun's own lever reload ----------
   // The fault (3 of 3 at the bench, Energy Rifle and Assault Rifle; the frozen emulator with the same frames): the gun reloads

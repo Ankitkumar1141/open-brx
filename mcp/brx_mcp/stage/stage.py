@@ -6809,6 +6809,17 @@ class GunStage:
         if b["life"] == self._life_queued:
             self._bind_trigger(b["slot"], b.get("why") or f"ALT: swap to slot {b['slot']}")
 
+    def _hold_for_gun_reload(self) -> None:
+        """ammo.js `holdForGunReload` (bench 2026-12-30): nothing to reload in hand, but the gun reloads the slot that fired
+        last, so hold the trigger until that ends: a pull inside it would take the bind of the slot in hand."""
+        if self._bind_due or not self._lever_goes_elsewhere() or not self._gun_reload_holds():
+            return
+        self._hold_trigger("the gun's own reload of the other weapon")
+        self._bind_when_gun_ready(self.active_slot, "the gun's own reload ended")
+        due = self._bind_due
+        if due:
+            due["reload_card"] = self.now()
+
     def _bind_when_gun_ready(self, slot: int, why: str) -> None:
         """ammo.js `bindWhenGunReady`: bind now, or hold the trigger until the gun's own reload of another slot ends."""
         if not self._gun_reload_holds():
@@ -7778,10 +7789,12 @@ class GunStage:
             cap = self.mag                      # ammo.js `reloadPulled`: `ammoBySlot()[slot] ?? this.host.mag`
         if cap and self.ammo is not None and self.ammo >= cap and (self.reserve or 0) > 0:
             self._log(f"reload pull ignored: mag full ({self.ammo}/{cap}) with reserve -- the gun ignores it", "info")
+            self._hold_for_gun_reload()
             return
         if not (self.reserve is not None and self.reserve > 0):
             self._log("reload pull ignored: no reserve known (the gun reports ammo on a shot: fire once, or inject $ALCD)"
                       if self.reserve is None else "reload pull ignored: dry reserve -- nothing to reload", "info")
+            self._hold_for_gun_reload()
             return
         now = self.now()
         # ammo.js `reloadPulled`: the catalog reload_s, 1.5 s when unknown. `from`/`cap`/`mag` are what make
