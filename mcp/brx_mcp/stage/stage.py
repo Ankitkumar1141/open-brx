@@ -6514,7 +6514,8 @@ class GunStage:
             if mag < prev and slot == g_r["slot"] and g_r["owed"] > 0:   # ammo.js `onAmmo` (review r3): a pre-lever round's late report
                 g_r["owed"] = max(0, g_r["owed"] - (prev - mag))
             elif g_r["chain"] and mag > prev and slot == g_r["slot"] and not (g_r["cap"] is not None and mag >= g_r["cap"]):
-                g_r["until"] = min(g_r["cap_until"], self.now() + g_r["shell_s"])   # ammo.js `onAmmo`: a held chain loads on (SR16)
+                if g_r["lever_held"]:   # ammo.js `onAmmo`: a held chain loads on (SR16), a released one does not
+                    g_r["until"] = min(g_r["cap_until"], self.now() + g_r["shell_s"])
             else:
                 self._gun_reload_ended(f"a round from slot {slot}" if mag < prev else f"slot {slot} refilled")
         if self._arm_pending is not None and self._arm_pending["shot_ends"] and slot in (0, 1) and prev is not None and mag < prev:
@@ -6812,13 +6813,11 @@ class GunStage:
     def _hold_for_gun_reload(self) -> None:
         """ammo.js `holdForGunReload` (bench 2026-12-30): nothing to reload in hand, but the gun reloads the slot that fired
         last, so hold the trigger until that ends: a pull inside it would take the bind of the slot in hand."""
-        if self._bind_due or not self._lever_goes_elsewhere() or not self._gun_reload_holds():
+        g = self._lever_part("wait")
+        if self._bind_due or not g or g["slot"] == self.active_slot or not self._gun_reload_holds():
             return
         self._hold_trigger("the gun's own reload of the other weapon")
         self._bind_when_gun_ready(self.active_slot, "the gun's own reload ended")
-        due = self._bind_due
-        if due:
-            due["reload_card"] = self.now()
 
     def _bind_when_gun_ready(self, slot: int, why: str) -> None:
         """ammo.js `bindWhenGunReady`: bind now, or hold the trigger until the gun's own reload of another slot ends."""

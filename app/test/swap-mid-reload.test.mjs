@@ -136,3 +136,14 @@ test('bench 2026-12-30: a lever pull on a full weapon after a swap, then pulls i
   assert.equal(r.model.mag[0], 32 - 4, 'the four pulls after the gun\'s reload fired the AR');
   assert.equal(r.model.mag[1], 12 - 3, 'the USP-S keeps its own count');
 });
+
+test('review 2026-12-30 (Codex): the same with the USP-S pulled dry last, while the full AR fired last', async () => {
+  // as the dry pull test above: the gun's latch is on the empty USP-S. ALT back to the full AR, then the lever, then pulls.
+  const lever = 11000;
+  const fx = fixture([AR, USP], [[1, 0, 200], ...pulls(800, 250, 12), [1, 4000, 200], [0, 5200], [0, 5450], [2, 6000, 200],
+    [1, 8500, 200], [0, 9300], [1, 9800, 200], [2, lever, 200], [0, lever + 1000, 200], [0, lever + 1500, 200], ...pulls(lever + 3600, 400, 4)]);
+  const r = await run(fx, ['assault_rifle', 'usp']);
+  assert.equal(r.model.mag[1], 0, 'setup: the USP-S stays empty (its refill was put back)');
+  assert.deepEqual(r.desyncs, [], 'the gun fired the slot the phone bound');
+  assert.equal(r.model.mag[0], 32 - 4, 'the four pulls after the gun\'s reload fired the AR');
+});

@@ -424,7 +424,7 @@ export class Ammo {
       // review r3 (Codex): the report of a round fired before the lever proves nothing about the reload
       if (mag < prev && slot === g.slot && g.owed > 0) g.owed = Math.max(0, g.owed - (prev - mag));
       // A chain (the Shotgun) loads a shell a reload time while the lever is held (SR16), so a shell short of full keeps it on
-      else if (g.chain && mag > prev && slot === g.slot && !(g.cap != null && mag >= g.cap)) g.until = Math.min(g.capUntil, this.host.now() + g.shellMs);
+      else if (g.chain && mag > prev && slot === g.slot && !(g.cap != null && mag >= g.cap)) { if (g.leverHeld) g.until = Math.min(g.capUntil, this.host.now() + g.shellMs); }   // released: no more shells
       else this.gunReloadEnded(mag < prev ? `a round from slot ${slot}` : `slot ${slot} refilled`);
     }
     if (prev != null && mag < prev && this.host.phase === 'live' && (slot === 0 || slot === 1 || this.host.pu.isHeldSlot(slot))) this.lastShot = { slot, at: this.host.now(), ms: this.host.fireIntervalMs(slot), life: this.host.lifeSeq };
@@ -651,12 +651,12 @@ export class Ammo {
   }
   /** Bench 2026-11-14 (SR8): on the Energy Rifle the lever VENTS the heat while there is any (35 a press; a held lever vents to
    *  0, then refills the cell), and the magazine does not move. Such a lever is no reload. PURE. */
-  leverVents(now = this.host.now()) {
+  leverVents(now = this.host.now(), slot = this.host.activeSlot) {
     // Polish r1 (Opus): the lock holds at 65 and does not cool, so the next press vents too. Polish r4 (brx2's emulator replay
     // m6): the heat is the gun's ONE value, so while the Energy Rifle's lock is on, the lever vents whatever slot is in hand.
     // With the Charge Rifle in hand the phone started its own reload (a free 9 -> 40, the trigger held past the vent).
     if (this.ventLocked()) return true;
-    if (!this.heatVents(this.host.activeSlot)) return false;
+    if (!this.heatVents(slot)) return false;
     const h = this.heatNow();
     if (!h) return false;
     const v = h.v >= HEAT_LOCKOUT ? h.v : h.v - (now - h.at) * HEAT_COOL_PER_MS;
@@ -1119,24 +1119,21 @@ export class Ammo {
     if (b.life === this.host.lifeSeq && this.gunReloadHolds(now)) { this.waitForGunReload(b); return; }
     this.bindDue = null; if (b.life === this.host.lifeSeq) this.host.bindTrigger(b.slot, b.why || `ALT: swap to slot ${b.slot}`);
   }
-  /** Bind the trigger to `slot` now, or, while the gun's own reload may run, hold it (98) until that ends. Returns the bind
-   *  that waits, or null. */
+  /** Bind the trigger to `slot` now, or, while the gun's own reload may run, hold it (98) until that ends. */
   bindWhenGunReady(slot, why) {
-    if (!this.gunReloadHolds()) { this.host.bindTrigger(slot, why); return null; }
-    /** @type {any} */ const due = this.bindDue = { slot, at: this.host.now(), life: this.host.lifeSeq, why };
+    if (!this.gunReloadHolds()) { this.host.bindTrigger(slot, why); return; }
+    const due = this.bindDue = { slot, at: this.host.now(), life: this.host.lifeSeq, why };
     this.waitForGunReload(due);
-    return due;
   }
   /** Bench 2026-12-30 (Pixel, a swap to a full Assault Rifle, then the lever): the phone has nothing to reload, but the gun
    *  reloads the slot that fired last, and a pull inside that reload takes the bind of the slot in hand (the step 25 fault,
    *  below): the next rounds came from the other weapon. So hold the trigger until the gun's reload ends, then bind again.
    *  The gun refuses to fire in that time anyway. A bind that already waits (a swap) keeps its own hold. */
   holdForGunReload() {
-    if (this.bindDue || !this.leverGoesElsewhere() || !this.gunReloadHolds()) return;
+    const g = this.leverPart('wait');
+    if (this.bindDue || !g || g.slot === this.host.activeSlot || !this.gunReloadHolds() || this.leverVents(this.host.now(), g.slot)) return;   // a vent refills nothing
     this.host.holdTrigger("the gun's own reload of the other weapon");
-    const due = this.bindWhenGunReady(this.host.activeSlot, "the gun's own reload ended");
-    if (due) due.reloadCard = this.host.now();   // RELOADING says why the trigger is quiet
-    this.host.changed();
+    this.bindWhenGunReady(this.host.activeSlot, "the gun's own reload ended");
   }
   // ---------- bench 2026-11-29 (step 25): a bind during the gun's own lever reload ----------
   // The fault (3 of 3 at the bench, Energy Rifle and Assault Rifle; the frozen emulator with the same frames): the gun reloads
