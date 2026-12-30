@@ -97,6 +97,7 @@ export class McLink {
     // remembered the CURRENT dial's URL then (an unproven proof dial on the HUD) and reset the auto-join state
     // (candidates, the proof cooldown); now a stale bind does neither.
     if (this.current() !== transport) return;
+    this.firstContactDial = null;   // its welcome came: when this link drops, it is an ordinary dial, and discovery counts again
     if (this.policy.rememberAtBound(options) && url) this.remember(url, true);
     if (this.policy.autoJoin === 'proof') this.autoJoin.onBound(url || undefined);
   }

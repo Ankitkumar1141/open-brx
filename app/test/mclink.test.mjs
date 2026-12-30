@@ -122,3 +122,19 @@ test('F659: watch passes the TXT started_at along with the url', () => {
   (url, startedAt) => got.push([url, startedAt]), () => assert.fail('watch error'));
   assert.deepEqual(got, [['ws://10.0.0.5:8766/ws', 1700000000123], ['ws://10.0.0.6:8766/ws', undefined]]);
 });
+
+// Bench 2026-12-30 (Pixel 10 Pro): a fresh phone joined with no tap, the host went away, and every later discovery hit was
+// ignored until the app restarted: the link still counted as a first-contact dial that waits for its welcome.
+test('a phone that joined by first contact still acts on discovery after it loses that host', () => {
+  const { link, current } = rig(HUD_POLICY);
+  const first = 'ws://10.0.0.5:8766/ws', other = 'ws://10.0.0.6:8766/ws';
+  const context = { remembered: null, hasTrustKey: false };
+  const { transport } = link.dial(first, { remember: false, firstContact: true, connect: { url: first } }, () => {});
+  assert.equal(link.found(other, 'mdns', context).do, 'ignore', 'one automatic dial at a time');
+  current().state = 'bound';
+  link.bound(transport, first, {});
+  current().state = 'offline';
+  const after = { remembered: first, hasTrustKey: true };
+  assert.equal(link.found(first, 'sweep', after).do, 'kick', 'the same host again: dial it now');
+  assert.deepEqual(link.found(other, 'sweep', after), { do: 'verify', url: other });
+});
