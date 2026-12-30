@@ -5,10 +5,12 @@ These modules are pure, so these tests drive them directly; the end-to-end tests
 test_gate_results) still run the real script.
 """
 import json
+import os
+import subprocess
 import tempfile
 from pathlib import Path
 
-from _node import run_node_json
+from _node import NODE_BIN, run_node_json
 from _skip import needs
 
 REPO = Path(__file__).resolve().parents[2]
@@ -28,6 +30,22 @@ def test_parse_args_reads_flags_filters_and_the_changed_base():
     assert a == {"ui": True, "list": False, "cache": False, "changed": True, "changedBase": "abc123", "filters": ["mcp", "site"]}
     assert b["changed"] and b["changedBase"] is None and b["list"] and b["filters"] == []
     assert c["cache"] is False and c["filters"] == ["app"]
+
+
+def test_help_and_an_unknown_flag_stop_the_real_script_before_any_job():
+    needs(NODE_BIN, "node")
+    with tempfile.TemporaryDirectory() as tmp:
+        logs = Path(tmp) / "logs"
+
+        def run(*args):   # --list: a regression prints the job names here, it does not start the suite
+            return subprocess.run([NODE_BIN, "scripts/test-all.mjs", *args, "--list"], cwd=REPO, capture_output=True, text=True,
+                                  timeout=60, env={**os.environ, "BRX_TEST_ALL_LOGS_DIR": str(logs)})
+        for flag in ("--help", "-h"):
+            got = run(flag)
+            assert got.returncode == 0 and got.stdout.startswith("usage: "), got
+        got = run("--chnaged")
+        assert got.returncode == 2 and "unknown flag --chnaged" in got.stderr and got.stdout == "", got
+        assert not logs.exists()   # it stopped before the run wrote anything
 
 
 def test_plan_changed_adds_named_jobs_turns_ui_on_and_logs_each_reason():
