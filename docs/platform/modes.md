@@ -1,17 +1,17 @@
 # Modes and game setup
-Last verified: 2026-12-29
+Last verified: 2026-12-30
 
 This page covers the modes Open BRX itself runs, and the pieces you choose when you build a game.
 The stock on-tagger and Callsign modes are a separate thing and live on the [gameplay page](/manual/gameplay).
 
 ## What you can run
 
-Three of the modes have been run on real taggers with a scoreboard at the end. The rest are written
+Four of the modes have been run on real taggers with a scoreboard at the end. The rest are written
 and covered by tests, but have never been fired at a person. That gap is real: a mode that has never
 met a tagger can still surprise you.
 
-On 2026-10-17 a field session played all three, with four player phones and two station phones: one
-Free-for-all, one Team Deathmatch and two King of the Hill matches. The same three were played again on
+Three of the four have also been played in the field. On 2026-10-17 a session ran them with four player
+phones and two station phones: one Free-for-all, one Team Deathmatch and two King of the Hill matches. They were played again on
 2026-11-01, and eight Team Deathmatch matches on 2026-12-06.
 
 **Played on hardware:**
@@ -21,6 +21,7 @@ Free-for-all, one Team Deathmatch and two King of the Hill matches. The same thr
 | Team Deathmatch | Teams score a point per elimination. Downed players respawn after a delay. Highest score at the cap or the clock wins. | The laptop-only path on 2026-08-25: two taggers, one command, spawn, hits, deaths, host-driven respawn, a frag limit and the correct winner. The Mission Control plus phones path ran outdoors on 2026-09-01 with two Android phones, and the frag limit ends the match from Mission Control's own scorer. |
 | Free-for-all | No teams. Every elimination scores for the shooter. First to the frag limit, or the top score at the clock. | A 300 second match on 2026-08-30: two phones, two taggers, 12 kills over 126 landed hits. |
 | King of the Hill | One point. Hold the hill and possession scores for your team. | Proven end to end through a tagger on 2026-09-10, using a BRX Smart Grenade in hill mode: the grenade beacons its owner, the tagger reports the beacon over Bluetooth, and Mission Control scores possession. The grenade hill still works, but the console does not offer it: load it through the API (`PUT /api/config` with `station_source` set to `grenade`). It is now post-MVP: the default hill is a spare phone in the utility role, captured by presence. A Stick hill (2026-09-26) and a phone hill (2026-10-02) have each run a two-player match on the bench. On the phone hill the hold target ended the match and the recap named the winner. On 2026-10-17 a bench run passed a two-team capture, contest and flip on the phone hill, and the field session then played King of the Hill twice on phone hills. |
+| Domination | Three hills, A, B and C. A hill your team owns scores a point a second, whether or not anyone stands on it, until the other team drains it to neutral. First to 1000 wins. | Two small matches with three phone hills on 2026-12-29 (app 0.4.54): captures, losses, the scoreboard and the end screens all worked. Not yet tried with large teams or outdoors. |
 
 **Written, never played on taggers:**
 
@@ -29,7 +30,6 @@ Free-for-all, one Team Deathmatch and two King of the Hill matches. The same thr
 | Infection | One player starts infected. Anyone who goes down respawns onto the infected side. Survivors win by outlasting the clock. | Rules engine and Mission Control support are both in. No live run. |
 | Last Man Standing | Every player carries a fixed number of lives. Spend them all and you are out. Last player or squad standing wins. | Rules engine and Mission Control support are both in. No live run. |
 | Extraction | Loot, reach the extraction point, hold a loud channel, survive it to bank what you carry. Die and you drop the lot. | The mode is in Mission Control's list and compiles a tagger head. Its objective rules (the zone, the loot, the channel) run only on the laptop command line and have not run on hardware. |
-| Domination | Three hills, A, B and C. A hill your team owns scores a point a second, whether or not anyone stands on it, until the other team drains it to neutral. First to 1000 wins. | In Mission Control's list, on phone or Stick hills. Two small matches with three phone hills worked on real taggers (app 0.4.54). Not yet tried with large teams or outdoors. |
 | Counter-Strike (plant and defuse) | Attackers plant at a site, defenders defuse. The round ends on detonate, defuse, or a side wiped out. | Needs a station to report plant and defuse. Not in the Mission Control mode list. |
 | Capture the Flag | Grab the enemy flag, carry it home. Tag the carrier to send it back. | Needs a station to report grab, capture and drop. Not in the Mission Control mode list. |
 

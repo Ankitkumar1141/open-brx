@@ -1,7 +1,7 @@
 # Domination, KOTH scaling and Juggernaut: a proposal
 
-Updated: 2026-11-02. **Status: Tony decided §5 on 2026-11-02 (the answers are in §5). Domination is being built
-(F666). Juggernaut is post-MVP.** The source is the field game of 2026-11-01 (F651, F657): players misread KOTH.
+Updated: 2026-12-30. **Status: Tony decided §5 on 2026-11-02 (the answers are in §5). Domination is built (F666) and
+ran two matches on real taggers on 2026-12-29. §2.3 is the state before the build. Juggernaut is post-MVP.** The source is the field game of 2026-11-01 (F651, F657): players misread KOTH.
 
 The mode catalogue is [`game-modes.md`](game-modes.md). How a mode is added end to end is
 [`adding-modes.md`](adding-modes.md). The control-point spec of record is [`spec/utility.md`](spec/utility.md) §5d.

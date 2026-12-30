@@ -156,8 +156,8 @@ that phone before you play.
 
 ### Which games can I play?
 
-Team Deathmatch, Free-for-all, King of the Hill and Domination. Domination has had only a small test on real
-taggers so far. See [the rules](/docs/modes/).
+Team Deathmatch, Free-for-all, King of the Hill and Domination. Domination has had two small matches on
+real taggers so far, and none outdoors. See [the rules](/docs/modes/).
 
 ### How do I know my headset is ready?
 
