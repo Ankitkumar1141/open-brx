@@ -72,6 +72,9 @@ ENTRIES = [
      '    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />\n'),
     ('android.permission.CHANGE_NETWORK_STATE',
      '    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />\n'),
+    # mDNS: capacitor-zeroconf takes a multicast lock to browse, and Android refuses the lock without this
+    ('android.permission.CHANGE_WIFI_MULTICAST_STATE',
+     '    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />\n'),
     # TODO node.md §3.11: the keep-alive foreground service (foregroundServiceType="connectedDevice")
     # is not built yet; keep-awake covers screen-on only
     ('android.permission.FOREGROUND_SERVICE"',

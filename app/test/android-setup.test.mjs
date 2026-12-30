@@ -212,3 +212,22 @@ test('android-setup.sh MANIFEST patch: the Capacitor template allowBackup="true"
     }
   }
 });
+
+// The capacitor-zeroconf watch takes a multicast lock, which needs this permission. No APK declared it, so mDNS never
+// worked on Android (bench 2026-12-30).
+test('android-setup.sh MANIFEST patch: declares CHANGE_WIFI_MULTICAST_STATE, once, also on a tree already patched', () => {
+  const src = readFileSync(SCRIPT, 'utf8');
+  const bodyStart = src.indexOf('\n', src.indexOf(`python3 - "$MANIFEST" <<'PY'`)) + 1;
+  const py = src.slice(bodyStart, src.indexOf('\nPY\n', bodyStart) + 1);
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'brx-android-multicast-')), 'AndroidManifest.xml');
+  writeFileSync(file, `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="x"><activity android:name=".MainActivity" /></application>
+    <!-- Open BRX: BLE without location -->
+</manifest>
+`);
+  for (let run = 0; run < 2; run++) {
+    const r = spawnSync('python3', ['-', file], { input: py, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(readFileSync(file, 'utf8').match(/uses-permission android:name="android\.permission\.CHANGE_WIFI_MULTICAST_STATE" \/>/g)?.length, 1);
+  }
+});
