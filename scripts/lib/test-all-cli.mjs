@@ -3,6 +3,29 @@
 import { selectionIncludesUiJob, selectJobs, unionFilters } from './changed.mjs';
 import { selectFiltered } from './jobs.mjs';
 
+const FLAGS = new Set(['--ui', '--list', '--cache', '--no-cache', '--changed']);
+
+export const USAGE = `usage: npm run test:all -- [flags] [job name words]
+
+  (no arguments)     run every unit gate
+  mcp app            run only the jobs whose name contains one of these words
+  --ui               also run the browser gates
+  --changed [base]   run the jobs that the diff against base needs; job name words add to them
+  --list             print the selected job names and stop
+  --cache            reuse matching passing jobs (off by default)
+  --no-cache         force a fresh run
+  --help, -h         print this text and stop
+
+See CONTRIBUTING.md, "Running things".`;
+
+/** What to print, and the exit code, when the command line must not start a run: --help, or a flag that does not exist
+ *  (an ignored one started a full run by accident, 2026-12-30). Null when the run may start. */
+export function stopBeforeRun(argv) {
+  if (argv.includes('--help') || argv.includes('-h')) return { code: 0, text: USAGE };
+  const unknown = argv.filter(a => a.startsWith('-') && a !== '--' && !FLAGS.has(a));   // `pnpm run test:all -- --ui` passes the `--` on
+  return unknown.length ? { code: 2, text: `test-all: unknown flag ${unknown.join(', ')}\n\n${USAGE}` } : null;
+}
+
 /** The flags. --changed [base]: the base, if given, is the token RIGHT AFTER --changed (`--changed abc123`, not
  *  `abc123 --changed`), and must not itself look like a flag (so `--changed --list` still means "default base").
  *  Every other token that is not a flag is a job-name filter. */

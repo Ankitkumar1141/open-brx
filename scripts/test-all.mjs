@@ -46,7 +46,7 @@ import { acquireCheckoutLock } from './lib/lock.mjs';
 import { createPool, memAvailableMb, extraLeasePss, splitLeaseTasks } from './lib/pool.mjs';
 import { taskHeadroom } from './lib/tasks.mjs';
 import { changedPaths, defaultBase } from './lib/changed.mjs';
-import { parseArgs, planChanged } from './lib/test-all-cli.mjs';
+import { parseArgs, planChanged, stopBeforeRun } from './lib/test-all-cli.mjs';
 import { createGateRecord } from './lib/gate-record.mjs';
 import { allCachedLines, failureLines, summaryLine, tableLines } from './lib/report.mjs';
 import { cacheBypassReason, canExitAllCached, headOf, outputsFresh, pruneCache, toolFingerprint } from './lib/cache.mjs';
@@ -59,6 +59,11 @@ import { findPython, noSkipFor } from './lib/python.mjs';
 import { NPM_DIRS, npm } from './lib/launcher.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const stop = stopBeforeRun(process.argv.slice(2));
+if (stop) {
+  (stop.code ? console.error : console.log)(stop.text);
+  process.exit(stop.code);
+}
 const args = parseArgs(process.argv.slice(2));   // lib/test-all-cli.mjs
 let UI = args.ui;
 const LIST = args.list;
