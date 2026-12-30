@@ -1,12 +1,14 @@
 // MC address discovery and dial lifecycle for the HUD and station phones.
 // The caller supplies sockets, scan services and node-specific Transport setup.
 import { McAutoJoin, namedDialPending } from './autojoin.js';
-import { sweepPlan, localIpFrom, sweepForMc, sweepLogger } from './discover.js';
+import { sweepPlan, localIpFrom, sweepForMc, sweepLogger, subnetOf } from './discover.js';
 import { startUtilitySweep } from './utility-join.js';
 import { normaliseMcUrl } from '../mcurl.js';
 
 export const MC_MDNS_SERVICE = '_openbrx._tcp.';
 export const AUTOJOIN_LOCK_MS = 10 * 60 * 1000;
+/** The rest between a full sweep that found nothing and the repeat that a request asked for. */
+export const SWEEP_REPEAT_PAUSE_MS = 10000;
 
 /** @typedef {import('./transport.js').Transport} Transport */
 /** @typedef {{remember?:boolean, trusted?:boolean, user?:boolean, firstContact?:boolean,
@@ -69,6 +71,9 @@ export class McLink {
     /** @type {Transport|null} */ this.firstContactDial = null;
     this.sweeping = false;
     this.sweepAgain = false;   // F696: a sweep asked for while one runs runs once more after it, on a fresh network reading
+    /** @type {{n:number, own:string|null}|null} */ this.sweepWanted = null;   // the network that request read
+    /** @type {Promise<void>|null} */ this.sweepReading = null;
+    this.sweepReads = 0;       // the order of the readings: an older one that answers late is not a new network
     /** @type {Map<string, number>} */ this.refusedAt = new Map();
   }
 
@@ -146,29 +151,55 @@ export class McLink {
   /** @param {{isBound:()=>boolean, isOnline:()=>boolean, getNetworkStatus:()=>Promise<any>,
    *  joinUrl:()=>string|null, remembered:()=>string, wsFactory:(url:string)=>any, isPaused:()=>(boolean|string),
    *  log:(message:string, cls?:string)=>void, onFound:(url:string, source:string)=>void,
-   *  sweep?:(options:import('./discover.js').SweepOptions)=>Promise<string|null>}} options */
+   *  sweep?:(options:import('./discover.js').SweepOptions)=>Promise<string|null>,
+   *  wait?:(ms:number)=>Promise<unknown>}} options */
   async sweepHud({ isBound, isOnline, getNetworkStatus, joinUrl, remembered, wsFactory, isPaused,
-                   log, onFound, sweep = sweepForMc }) {
-    // F696 (field 2026-12-06): the boot sweep ran before the phone joined Wi-Fi, and the network-up sweep that came while
-    // it still ran was dropped, so the field subnet was never swept. A request during a sweep now runs one more, after it.
-    if (this.sweeping) { this.sweepAgain = true; return; }
-    this.sweeping = true;
-    const once = async () => {
-      if (isBound() || !isOnline()) return;
+                   log, onFound, sweep = sweepForMc, wait = ms => new Promise(r => setTimeout(r, ms)) }) {
+    // F696 (field 2026-12-06): a request during a sweep is kept: it stops the pass when the phone is on another network.
+    // Bench 2026-12-30: Android repeats `network up` every few seconds. A repeat on the same network stops nothing, or no
+    // pass reaches the high host numbers. Like the utility sweep, the own subnet takes turns with each guessed range.
+    const readNetwork = async () => {
+      const n = ++this.sweepReads;
       let localIp = null;
       try { localIp = localIpFrom(await getNetworkStatus()); } catch (_) { /* ignore */ }
       const plan = sweepPlan({ localIp, joinUrl: joinUrl() });   // read after the network wait, as before
-      const urlAtStart = remembered();
-      // a new request (the network came back) stops this pass: the next one reads the new address first
-      const shouldStop = () => isBound() || remembered() !== urlAtStart || this.sweepAgain;
-      log(`sweeping for Mission Control on ${plan.subnets.map(sn => sn + '.x').join(', ')} :${plan.ports.join('/')}…`, 'li');
-      const found = await sweep({ ...plan, wsFactory, shouldStop, isPaused,
-        onSubnet: sn => log(`sweep: ${sn}.0/24`, 'li'), onEvent: sweepLogger(log) });   // F294: why it missed
-      if (!found) { if (!shouldStop()) log('sweep found no Mission Control — QR/manual join', 'li'); return; }
-      if (!shouldStop()) { onFound(found, 'sweep'); this.sweepAgain = false; }   // found: no second suggestion
+      return { n, plan, own: subnetOf(localIp) };
+    };
+    if (this.sweeping) {
+      this.sweepAgain = true;
+      const read = this.sweepReading = readNetwork().then(w => { if (w.own && (!this.sweepWanted || w.n > this.sweepWanted.n)) this.sweepWanted = w; });
+      await read;
+      return;
+    }
+    this.sweeping = true;
+    // One round: every range once. True when a changed network ended it, so the next round starts at once.
+    const round = async () => {
+      for (let guess = 0; ; guess++) {
+        if (isBound() || !isOnline()) return false;
+        const { n, plan, own } = await readNetwork();
+        const urlAtStart = remembered();
+        // only another own subnet is a move. No address is a Wi-Fi blink, and a new join hint waits for the next pass.
+        const moved = () => { const w = this.sweepWanted; return !!w && w.n > n && w.own !== own; };
+        const shouldStop = () => isBound() || remembered() !== urlAtStart || moved();
+        const others = plan.subnets.filter(sn => sn !== own);
+        const subnets = own ? [own, ...others.slice(guess, guess + 1)] : plan.subnets;
+        log(`sweeping for Mission Control on ${subnets.map(sn => sn + '.x').join(', ')} :${plan.ports.join('/')}…`, 'li');
+        const found = await sweep({ ...plan, subnets, wsFactory, shouldStop, isPaused,
+          onSubnet: sn => log(`sweep: ${sn}.0/24`, 'li'), onEvent: sweepLogger(log) });   // F294: why it missed
+        for (let r = null; r !== this.sweepReading;) { r = this.sweepReading; await r; }   // a request that is still reading may be for another network than this hit
+        if (moved()) return true;
+        if (shouldStop()) return false;
+        if (found) { onFound(found, 'sweep'); this.sweepAgain = false; return false; }   // found: no second suggestion
+        if (!own || guess >= others.length - 1) { log('sweep found no Mission Control — QR/manual join', 'li'); return false; }
+      }
     };
     try {
-      do { this.sweepAgain = false; await once(); } while (this.sweepAgain);
+      for (;;) {
+        this.sweepAgain = false;
+        const moved = await round();
+        if (!this.sweepAgain) break;
+        if (!moved) await wait(SWEEP_REPEAT_PAUSE_MS);
+      }
     } finally { this.sweeping = false; this.sweepAgain = false; }
   }
 }

@@ -196,7 +196,7 @@ export function sweepLogger(log) {
     else if (e.type === 'subnet') {
       log(`sweep ${e.subnet}.0/24: ${e.probed} probed, ${e.open} open, ${e.closed} closed, ${e.timeout} timed out, `
         + `${e.threw} threw (${(e.ms / 1000).toFixed(1)} s)`, 'li');
-    } else if (e.type === 'stopped') log(`sweep stopped${e.subnet ? ` during ${e.subnet}.0/24` : ''}: MC bound or its address changed`, 'li');
+    } else if (e.type === 'stopped') log(`sweep stopped${e.subnet ? ` during ${e.subnet}.0/24` : ''}: MC bound, or the address or network changed`, 'li');
   };
 }
 

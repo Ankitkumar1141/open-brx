@@ -206,13 +206,13 @@ test('F139 guard: app.js sweeps over ws:// from discover.js, never an http fetch
   assert.doesNotMatch(body, /settings\.mcUrl\s*\|\||joinUrl:\s*settings\.mcUrl/, 'a remembered address must never pick the subnet');
   assert.doesNotMatch(link, /mcUrl/, 'the controller never reads a remembered address to plan the sweep');
   assert.match(link, /sweepPlan\(\{ localIp, joinUrl: joinUrl\(\) \}\)/);
-  assert.match(link, /await sweep\(\{ \.\.\.plan, wsFactory, shouldStop, isPaused,/);
+  assert.match(link, /await sweep\(\{ \.\.\.plan, subnets, wsFactory, shouldStop, isPaused,/);
   assert.match(src, /const wsFactory = makeWsFactory\(\)/, 'the factory selects the native socket on Android');
   // security (review pass 1): a websocket upgrade is all a squatter on the node port has to answer, and
   // the hello that follows carries this node's takeover key. A hit is a suggestion the player taps.
   assert.doesNotMatch(body, /connectMc\(/, 'the sweep must NEVER dial its own hit');
   assert.match(body, /onFound: suggestMc/, 'it hands the hit to suggestMc (a JOIN row, or an A60 proof dial)');
-  assert.match(link, /import \{ sweepPlan, localIpFrom, sweepForMc, sweepLogger \} from '\.\/discover\.js'/);
+  assert.match(link, /import \{ sweepPlan, localIpFrom, sweepForMc, sweepLogger, subnetOf \} from '\.\/discover\.js'/);
   assert.match(link, /onEvent: sweepLogger\(log\)/, 'F294: the HUD sweep logs why it missed');
 });
 
