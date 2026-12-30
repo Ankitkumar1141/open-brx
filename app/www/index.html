@@ -96,7 +96,7 @@ button,[data-act],[role="button"]{transition:scale 70ms ease-out,filter 70ms eas
 .topright{position:absolute;top:26px;right:48px;display:flex;align-items:center;gap:16px;font-size:13px;color:var(--mut);font-weight:600;white-space:nowrap}
 .topright .link{display:flex;align-items:center;gap:5px}
 .topright button.mclink{font:inherit;color:inherit;letter-spacing:inherit;pointer-events:auto;position:relative;padding:0}
-.topright button.mclink::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:56px;height:56px}   /* the tap target; the visual stays a dot + label */
+.topright button.mclink::after{content:"";position:absolute;right:0;top:50%;transform:translateY(-50%);width:64px;height:56px}   /* the tap target; the visual stays a dot + label. It grows to the left, over the battery: the ⓘ target covers 8 px on the right */
 .topright .dot{width:9px;height:9px;background:var(--ok);border-radius:50%;box-shadow:0 0 8px var(--ok)}
 .topright .dot.off{background:var(--bad);box-shadow:0 0 8px var(--bad);animation:blink .7s infinite}
 .topright .dot.ws{background:var(--warn);box-shadow:0 0 8px var(--warn)}
@@ -635,6 +635,7 @@ button,[data-act],[role="button"]{transition:scale 70ms ease-out,filter 70ms eas
 #lanes .lo .lowr{display:flex;align-items:center;gap:6px;min-width:0}   /* the team marker beside the words, under the full-width kicker */
 #lanes .lo .ltm{flex:none;display:grid;place-items:center;width:18px;height:18px;background:var(--tc);color:#04121e;font-family:var(--fd);font-style:normal;font-weight:700;font-size:13px;line-height:1}   /* hud.js capMark: the capturing team's colour and initial */
 #lanes .lo.settled{opacity:.75}
+#lanes .lo.out{opacity:0}
 #lanes .lfs{position:absolute;left:34px;top:68px;width:192px;display:flex;flex-direction:column;gap:3px}
 #lanes .lf{display:flex;align-items:stretch;gap:7px;padding:2px 7px 2px 0;background:var(--ln-bg);transition:opacity .3s;animation:lanein .2s ease-out}
 #lanes .lf>i{display:block;width:5px;background:var(--lc);flex:none}

@@ -1,5 +1,5 @@
 // Lanes rendering for the phone HUD.
-import { LANE_FEED_MS, LANE_HERO_MS, LANE_SETTLE_MS } from '../lanes.js';
+import { LANE_FADE_MS, LANE_FEED_MS, LANE_HERO_MS, LANE_LEAD_MS, LANE_SETTLE_MS } from '../lanes.js';
 import { TEAM_COLOR, itemColor, esc, MEDAL_LABEL, AIM_REASON, engineNow } from './shared.js';
 import { MEDALS } from '../transport/contract.gen.js';
 const capMark = team => { const k = TEAM_COLOR[team] ? team : null; return `<b class="ltm" role="img" style="--tc:${k ? TEAM_COLOR[k] : 'var(--mut)'}" aria-label="${esc(k ? k.toUpperCase() : 'A TEAM')}">${esc(k ? k[0].toUpperCase() : '?')}</b>`; };
@@ -13,8 +13,8 @@ import * as DS from './deathscreen.js';
   /** Every alert the live HUD draws, from `st.lanes` (the engine writes each lane the moment its event ARRIVES; the
    *  announcer queue still says one line at a time). HERO, over the centre: my kill and my newest medal; a spree builds,
    *  the newest medal big, the earlier ones as a fading ladder, with a ×N count; up until `heroUntil` (2.5 s after the
-   *  last kill, or longer while that kill's own announcer slot is on air). OBJECTIVE, on the right: the lead and the hill,
-   *  each up until the next one of its key replaces it. FEED, on the left: downs, pickups and every other alert (BOMB
+   *  last kill, or longer while that kill's own announcer slot is on air). OBJECTIVE, on the right: the lead (4 s, then it fades)
+   *  and the hill (dims at 4 s, clears at 8 s); a newer one of its key replaces it. FEED, on the left: downs, pickups and every other alert (BOMB
    *  PLANTED, ONE MINUTE LEFT), 4 s a row. Each item carries a small source line (MC, IR, BLE); no weapon, no "+1". The down screen
    *  owns a dead phone: the engine's presentation gate gives `st.presented.lanes` as null unless the player is live and alive. */
   /** Keyed sync for one lane: each item is one element's HTML carrying `data-lk`. A kept node takes the new class,
@@ -23,6 +23,9 @@ import * as DS from './deathscreen.js';
 export function _laneSync(box, items) {
     const tpl = document.createElement('template'); tpl.innerHTML = items.join('');
     const want = [...tpl.content.children], have = new Map([...box.children].map(n => [n.dataset.lk, n]));
+    // what has gone leaves first: a kept node below it must not be moved, because a move runs its entrance again
+    const keep = new Set(want.map(w => w.getAttribute('data-lk')));
+    for (const [k, n] of have) if (!keep.has(k)) { n.remove(); have.delete(k); }
     want.forEach((w, i) => {
       let n = have.get(w.dataset.lk);
       if (n) {
@@ -71,7 +74,7 @@ export function _lanes(st) {
     const L = st.presented.lanes;   // #5: the engine's presentation gate decides whether the lanes draw (null while down)
     clearTimeout(this._lanesT);
     if (!L) { if (root.firstChild) root.innerHTML = ''; delete this.frame.dataset.hero; this._heroWait = null; return; }
-    const now = engineNow(st), FADE = 300;   // ARCH-1: every lane stamp (`at`, `heroUntil`) is on the engine clock
+    const now = engineNow(st), FADE = LANE_FADE_MS;   // ARCH-1: every lane stamp (`at`, `heroUntil`) is on the engine clock
     // F368 (docs/announcer.md "Layering and priority on the phone HUD"): a play-blocking takeover wins the centre. While
     // one is up the kill card is not drawn; a kill that is due WAITS, and draws when the takeover ends with a full
     // LANE_HERO_MS hold from then. Nothing is lost, and the voice is not touched (the queue says the line on time).
@@ -117,10 +120,10 @@ export function _lanes(st) {
     const ICON = { lead: lost => `<svg viewBox="0 0 16 16"><path d="${lost ? 'M2 5h12L8 13z' : 'M2 11h12L8 3z'}"/></svg>`,
       hill: () => '<svg viewBox="0 0 16 16"><path d="M4 1h1.6v14H4zM5.6 2h8l-2.2 3.2 2.2 3.2h-8z"/></svg>' };
     // F666 (Tony 2026-11-02): in Domination the row of hills carries the hill news, so the hill card stays out; KOTH keeps it.
-    const obj = ['lead', 'hill'].filter(key => O[key] && !(key === 'hill' && st.mode === 'DOMINATION')).map(key => {
+    const obj = ['lead', 'hill'].filter(key => O[key] && !(key === 'hill' && st.mode === 'DOMINATION') && !(key === 'lead' && now - O.lead.at >= LANE_LEAD_MS + FADE)).map(key => {
       const o = O[key], lead = key === 'lead', lost = o.kind === 'lead_lost' || o.kind === 'hill_lost', cap = o.kind === 'hill_capture_started' || o.kind === 'hill_enemy_captured', foe = o.kind === 'hill_enemy_captured' && TEAM_COLOR[o.team];
       const kick = lead ? (tk ? tk.toUpperCase() : 'YOU') : 'OBJECTIVE', text = lead ? (lost ? 'LOST THE LEAD' : 'TAKES THE LEAD') : (HILL_WORD[o.kind] || 'HILL CAPTURED');
-      return `<div class="lo${now - o.at > LANE_SETTLE_MS ? ' settled' : ''}${lost ? ' lost' : ''}" data-lk="${key}:${o.id || o.at}" data-key="${key}" data-kind="${esc(o.kind)}" style="--lc:${lost ? 'var(--bad)' : foe ? foe : cap ? 'var(--glow)' : ours}">${ICON[key](lost)}<span class="lot"><span class="lok"><span>${esc(kick)}</span>${srcl(o.src)}</span>${cap ? `<span class="lowr">${capMark(o.team)}<span class="low">${esc(text)}</span></span>` : `<span class="low">${esc(text)}</span>`}</span></div>`;
+      return `<div class="lo${lead ? (now - o.at >= LANE_LEAD_MS ? ' out' : '') : now - o.at > LANE_SETTLE_MS ? ' settled' : ''}${lost ? ' lost' : ''}" data-lk="${key}:${o.id || o.at}" data-key="${key}" data-kind="${esc(o.kind)}" style="--lc:${lost ? 'var(--bad)' : foe ? foe : cap ? 'var(--glow)' : ours}">${ICON[key](lost)}<span class="lot"><span class="lok"><span>${esc(kick)}</span>${srcl(o.src)}</span>${cap ? `<span class="lowr">${capMark(o.team)}<span class="low">${esc(text)}</span></span>` : `<span class="low">${esc(text)}</span>`}</span></div>`;
     });
     // FEED (an alert's family names its colour and its kicker, as the old banner did)
     const FAM = { objective: ['OBJECTIVE', ours], clock: ['CLOCK', 'var(--warn)'], danger: ['ALERT', 'var(--bad)'], info: ['MATCH', 'var(--glow)'] };
@@ -157,7 +160,7 @@ export function _lanes(st) {
       takeover && this._heroWait ? now + 200 : 0,   // F368: REDEPLOYED ends on a timer, not a state change
       cardUp ? now + 200 : 0,                       // F400 final: the ACTIVE bubble ends on a timer too
       ...(L.feed || []).flatMap(f => [f.at + LANE_FEED_MS, f.at + LANE_FEED_MS + FADE]),
-      ...Object.values(O).map(o => o.at + LANE_SETTLE_MS)].filter(t => t > now);
+      ...(O.lead ? [O.lead.at + LANE_LEAD_MS, O.lead.at + LANE_LEAD_MS + FADE] : []), ...(O.hill ? [O.hill.at + LANE_SETTLE_MS] : [])].filter(t => t > now);
     if (due.length) this._lanesT = setTimeout(() => this._lanes(this._lastSt || st), Math.min(...due) - now + 10);
   }
 export const methods = { _laneSync, _railFit, _lanes };

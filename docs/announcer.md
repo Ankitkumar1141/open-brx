@@ -137,7 +137,7 @@ queue, so the screen can show more than the voice says. The timings are in `app/
 | Lane | Where | What | How long |
 |---|---|---|---|
 | HERO | centre, over the HUD | my kill: KILL, the victim's name, my newest medal. A spree adds a ×N count and a ladder of the earlier medals, newest first, fading | 2.5 s after the last kill (`LANE_HERO_MS`), or longer while that kill's slot is on air |
-| OBJECTIVE | right, under the K/D stats | one badge for the lead and one for the hill (HILL CAPTURED, HILL LOST, or HILL CAPTURE STARTED: a neutral badge whose marker names the capturing team, for everyone) | the lead dims after 4 s and stays until replaced (a lead change missed while I am down retires it); the hill dims after 4 s and clears 8 s after it was set (`LANE_HILL_CLEAR_MS`). |
+| OBJECTIVE | right, under the K/D stats | one badge for the lead and one for the hill (HILL CAPTURED, HILL LOST, or HILL CAPTURE STARTED: a neutral badge whose marker names the capturing team, for everyone) | the lead is an announcement: it fades out after 4 s (`LANE_LEAD_MS`; Tony 2026-12-30, F734); the hill dims after 4 s and clears 8 s after it was set (`LANE_HILL_CLEAR_MS`). |
 | FEED | left, under the identity block | teammate down, enemy down, a powerup spawn or swap, every other MC alert (BOMB PLANTED, ONE MINUTE LEFT; no full-width banner, F371) | 4 s a row (`LANE_FEED_MS`), the newest three |
 
 Rules:
@@ -150,8 +150,7 @@ Rules:
   notices). The same gate holds the other visual channels: the announcer's card, the S57 callout, the hill card and the
   powerup hint. The engine publishes what the HUD draws as `state().presented`, and the HUD does not re-check `alive`
   for these channels. The DOWN screen's ITEM LOST line is the one channel drawn only while down. What is up at my death goes
-  with the life (`_death` empties the lanes), except the standing lead badge: it says who leads until the next lead
-  change replaces it, and it did not arrive while I was down. The DOWN screen's own content (killed by, the respawn countdown) is not a
+  with the life (`_death` empties the lanes). The DOWN screen's own content (killed by, the respawn countdown) is not a
   lane. **The voice lines are the exception:** they are not gated, and keep rules 3 and 8 of *My death wins (the trade)* below.
 - An item has a small source line: `MC`, `IR` (the S57 word or a grenade hill) or `BLE` (a station, including a
   station hill and a powerup swap). A powerup spawn has none: it comes from the phone's own schedule. An MC confirm and the IR word

@@ -753,7 +753,7 @@ for (const view of VIEWS) {
     await pg.evaluate(() => window.brxDemo.score(2, 0, 0)); await settled(pg); const after = await pg.evaluate(() => document.querySelector('.stats').textContent.trim()); await pg.close();
     must(before === '', 'stats shown at zero: "' + before + '"'); must(/^K2$/.test(after), 'after a score push: "' + after + '"');
   });
-  await step(`${view.name} #16 gun-link-lost pill and NO GUN label`, async () => { const pg = await open(view, 'live-nogun'); const t = await text(pg); const bad = await invariants(pg); await pg.close(); must(t.includes('NO GUN') && t.includes('GUN LINK LOST'), 'text'); must(bad.length === 0, bad.join(';')); });
+  await step(`${view.name} #16 gun-link-lost pill and NO GUN label`, async () => { const pg = await open(view, 'live-nogun'); const t = await text(pg); const bad = await invariants(pg); const batt = await pg.evaluate(() => !!document.querySelector('.topright .batt')); await pg.close(); must(!batt, 'NO GUN beside a stale tagger battery'); must(t.includes('NO GUN') && t.includes('GUN LINK LOST'), 'text'); must(bad.length === 0, bad.join(';')); });
   // Bench 2026-09-17: a headset that is off makes the gun drop the link every few seconds. One steady line
   // and a RECONNECT NOW button, never the GUN LINK LOST pill blinking with each cycle.
   await step(`${view.name} flap-1 headset off: one steady line, RECONNECT NOW, and the tap answers`, async () => {
@@ -5576,7 +5576,8 @@ for (const view of VIEWS) for (const night of [false, true]) {
         for (let n = e; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') return [k, 'hidden'];
         const b = e.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
         const hits = (x, y) => { const t = document.elementFromPoint(x, y); return !!t && (t === e || e.contains(t)); };
-        return [k, hits(cx, cy - 21) && hits(cx, cy + 21) && hits(cx - 21, cy) && hits(cx + 21, cy) ? 'ok' : `small ${Math.round(b.width)}x${Math.round(b.height)}`];
+        const span = (dx, dy) => { let n = 0; while (n < 60 && hits(cx + dx * (n + 1), cy + dy * (n + 1))) n++; return n; };
+        return [k, hits(cx, cy) && span(-1, 0) + span(1, 0) >= 42 && span(0, -1) + span(0, 1) >= 42 ? 'ok' : `small ${Math.round(b.width)}x${Math.round(b.height)}`];
       }));
       await pg.close();
       const small = r.filter(([, v]) => v !== 'ok' && v !== 'hidden');
@@ -5992,9 +5993,9 @@ for (const view of VIEWS) for (const skin of ['', '&night']) await step(`${view.
 
 // docs/announcer.md "The three lanes" (F351/F352, Tony 2026-09-24: "I like the 3 lanes. The separate alerts on the
 // right."). HERO (centre): my kill and my newest medal, a spree as a ladder with a ×N count, up 2.5 s after the last
-// kill. OBJECTIVE (right): the lead and hill badges, each up until the next one of its key replaces it. FEED (left):
+// kill. OBJECTIVE (right): the lead and hill badges, a newer one of its key replaces it. FEED (left):
 // downs, pickups and every other alert. Each shows when its event ARRIVES, so a kill, the lead and the hill at the same
-// moment are all on screen at once. A hill badge dims at 4 s and clears at 8 s; the lead keeps its current lifetime.
+// moment are all on screen at once. A hill badge dims at 4 s and clears at 8 s; the lead fades out after 4 s (F734).
 // Every step drives the REAL engine through a demo stage and reads what a person sees.
 for (const view of VIEWS) for (const night of [false, true]) {
   const N = night ? '&night' : '', tag = `${view.name} lanes ${night ? 'night' : 'day'}`;
@@ -6025,15 +6026,16 @@ for (const view of VIEWS) for (const night of [false, true]) {
     must(gone && !gone.hero, 'the hero never left');
     must(lnCovers(five).length === 0 && lnApart(five).length === 0, [...lnCovers(five), ...lnApart(five)].join(' | '));
   });
-  await step(`${tag}: the lead stays, while the hill badge dims and clears after 8 s`, async () => {
+  await step(`${tag}: the lead badge fades out after 4 s (F734), the hill badge dims and clears after 8 s`, async () => {
     let pg = await open(view, 'live-lead-alone', N, 2500);
     const a = await lnWait(pg, r => r.obj.some(o => o.key === 'lead'), 2000); await shot(pg, 'lead');
-    await pg.waitForTimeout(6000); /* fixed on purpose: the lead badge must still be up 6 s later */ const b2 = await lnRead(pg);
+    const b2 = await lnWait(pg, r => !r.obj.some(o => o.key === 'lead'), 8000);
+    await pg.evaluate(() => window.brxDemo.alert('lead_taken', 'YOUR TEAM TAKES THE LEAD')); await lnWait(pg, r => r.obj.some(o => o.kind === 'lead_taken'), 1500);
     await pg.evaluate(() => window.brxDemo.alert('lead_lost', 'YOUR TEAM LOST THE LEAD')); const c = await lnWait(pg, r => r.obj.some(o => o.kind === 'lead_lost'), 1500); await pg.close();
     const la = a.obj.find(o => o.key === 'lead');
     must(la && la.kick === 'BLUE' && la.text === 'TAKES THE LEAD' && la.src === 'MC', `the lead badge: ${JSON.stringify(la)}`);
     must(la.x >= .7 && la.px >= 15 && la.kickPx >= 11, `on the right, type floors: ${JSON.stringify(la)}`);
-    must(b2.obj.some(o => o.key === 'lead' && o.kind === 'lead_taken'), `the lead badge must still be up 6 s later: ${JSON.stringify(b2.obj)}`);
+    must(b2 && !b2.obj.some(o => o.key === 'lead'), `the lead badge must fade out by itself: ${JSON.stringify(b2 && b2.obj)}`);
     must(c.obj.filter(o => o.key === 'lead').length === 1 && c.obj.find(o => o.key === 'lead').text === 'LOST THE LEAD', `replaced, not stacked: ${JSON.stringify(c.obj)}`);
     pg = await open(view, 'live-hill-captured', N, 2600);
     const h = await lnWait(pg, r => r.obj.some(o => o.key === 'hill'), 2000);
@@ -6131,7 +6133,9 @@ for (const view of VIEWS) for (const night of [false, true]) {
   });
   if (night) await step(`${tag}: red and amber only: nothing white, green or blue, no flash, no motion`, async () => {
     const pg = await open(view, 'live-spree', N, 2500);
-    const r = await lnWait(pg, r => r.hero && r.hero.n >= 5 && r.feed.length && r.obj.length === 2, 8000);
+    await lnWait(pg, r => r.hero && r.hero.n >= 5, 8000);
+    await pg.evaluate(() => { const d = window.brxDemo; d.alert('lead_taken', 'YOUR TEAM TAKES THE LEAD'); d.alert('bomb_planted', 'BOMB PLANTED'); });   // the spree's own lead badge has faded (F734)
+    const r = await lnWait(pg, r => r.hero && r.hero.n >= 5 && r.feed.length && r.obj.length === 2, 3000);
     const px = await lnNightPixels(pg, r); await shot(pg, 'night'); await pg.close();
     must(r.hero && r.obj.length === 2 && r.feed.length, `every lane must be up: ${JSON.stringify({ hero: !!r.hero, obj: r.obj.length, feed: r.feed.length })}`);
     const bad = lnNightBad(r);
@@ -6466,7 +6470,7 @@ for (const view of VIEWS) for (const night of [false, true]) for (const [stage, 
 }
 // lanes VQA H2: the lanes sync by key. A persistent badge keeps its DOM node (and so never re-runs its entrance) while the
 // spree adds kills, the hero changes, and feed rows come and go. A sequence, by day, where the entrance animation runs.
-for (const view of VIEWS) await step(`${view.name} lanes day: the lead and hill badges keep their DOM node through a spree (no blink, lanes VQA H2)`, async () => {
+for (const view of VIEWS) await step(`${view.name} lanes day: the hill badge keeps its DOM node through a spree, also when the lead badge above it fades out (no blink, lanes VQA H2)`, async () => {
   const pg = await open(view, 'live-spree', '', 2500);
   await lnWait(pg, r => r.obj.some(o => o.key === 'lead'), 2000);
   const r = await pg.evaluate(async () => { const wait = ms => new Promise(res => setTimeout(res, ms));
@@ -6474,10 +6478,10 @@ for (const view of VIEWS) await step(`${view.name} lanes day: the lead and hill 
     const mo = new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.classList && n.classList.contains('lo')) added++; }))); mo.observe(document.getElementById('lanes'), { childList: true, subtree: true });
     for (let i = 0; i < 70; i++) { hill = hill || document.querySelector('#lanes .lo[data-key="hill"]'); const h = document.querySelector('#lanes .lh'); if (h) heroes.add(h.dataset.n); await wait(100); }
     mo.disconnect();
-    return { leadSame: document.querySelector('#lanes .lo[data-key="lead"]') === lead, hillSame: !!hill && document.querySelector('#lanes .lo[data-key="hill"]') === hill, added, kills: [...heroes] }; });
+    const l2 = document.querySelector('#lanes .lo[data-key="lead"]'); return { leadGone: !l2, hillSame: !!hill && document.querySelector('#lanes .lo[data-key="hill"]') === hill, added, kills: [...heroes] }; });
   await pg.close();
   must(r.kills.length >= 4, `the spree must have run on: ${JSON.stringify(r)}`);
-  must(r.leadSame && r.hillSame, `a badge was replaced while the spree ran: ${JSON.stringify(r)}`);
+  must(r.leadGone && r.hillSame, `the lead badge stayed (F734), or the hill badge was replaced while the spree ran: ${JSON.stringify(r)}`);
   must(r.added === 1, `only the hill badge may be added after the lead (the one new item): ${JSON.stringify(r)}`);
 });
 // docs/announcer.md "Silent during a kill streak" (main 1bf7e5f0) meets the lanes: MC's kill feedback and its lead alert on

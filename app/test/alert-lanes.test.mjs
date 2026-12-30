@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Engine, IR_CALLOUT, PRESENT } from '../src/engine.js';
-import { LANE_HERO_MS, LANE_HILL_CLEAR_MS, LANE_FEED_MS } from '../src/lanes.js';
+import { LANE_FADE_MS, LANE_HERO_MS, LANE_HILL_CLEAR_MS, LANE_FEED_MS, LANE_LEAD_MS } from '../src/lanes.js';
 import { PU_ACTIVE_CARD_MS } from '../src/engine.js';
 import { mkStorage } from './_helpers.mjs';
 
@@ -84,23 +84,25 @@ test('lanes: a spree builds one hero, and a kill after the hold starts a new one
   assert.equal(L.hero.kills.length, 1, 'a kill after the hero has gone starts a new one');
 });
 
-test('lanes: the lead badge stays until the next lead alert replaces it', () => {
+test('lanes: the lead badge is an announcement: it clears by itself, and a newer lead alert replaces it (F734)', () => {
   const h = harness().live();
-  h.alert('lead_taken', 'YOUR TEAM TAKES THE LEAD'); h.adv(30000);
-  assert.equal(h.eng.state().lanes.obj.lead.kind, 'lead_taken', 'still up 30 s later');
+  h.alert('lead_taken', 'YOUR TEAM TAKES THE LEAD'); h.adv(LANE_LEAD_MS);
+  assert.equal(h.eng.state().lanes.obj.lead.kind, 'lead_taken', 'up for its full time');
+  h.adv(LANE_FADE_MS + 200);
+  assert.equal(h.eng.state().lanes.obj.lead, undefined, 'gone after the fade');
+  h.alert('lead_taken', 'YOUR TEAM TAKES THE LEAD'); h.adv(1000);
   h.alert('lead_lost', 'YOUR TEAM LOST THE LEAD');
   assert.equal(h.eng.state().lanes.obj.lead.kind, 'lead_lost');
 });
 
-test('lanes: the hill badge clears after its hold, while the lead badge stays', () => {
+test('lanes: the hill badge clears after its own hold, which is longer than the lead badge', () => {
   const h = harness({ mode: 'koth' }).live();   // F535
   h.alert('lead_taken', 'YOUR TEAM TAKES THE LEAD'); h.alert('hill_captured', 'HILL CAPTURED');
   h.adv(LANE_HILL_CLEAR_MS - 1);
   assert.ok(h.eng.state().lanes.obj.hill, 'the hill badge remains before the clear time');
-  assert.ok(h.eng.state().lanes.obj.lead, 'the lead badge remains before the clear time');
+  assert.equal(h.eng.state().lanes.obj.lead, undefined, 'the lead badge has gone before it');
   h.adv(2);
   assert.equal(h.eng.state().lanes.obj.hill, undefined, 'the hill badge is removed after the clear time');
-  assert.ok(h.eng.state().lanes.obj.lead, 'the lead badge keeps its stay-until-replaced behaviour');
 });
 
 test('lanes: the IR word and MC confirm for one kill are ONE hero row, named by MC', () => {
@@ -425,20 +427,19 @@ test('down CONTROL: the same alerts, alive, are drawn', () => {
   const items = laneItems(h);
   for (const want of ['hero:', 'obj:lead:', 'obj:hill:', 'feed:alert:', 'feed:alert:time_60', 'feed:enemy_down', 'feed:teammate_down']) assert.ok(items.some(i => i.startsWith(want)), `${want} is drawn alive: ${JSON.stringify(items)}`);
 });
-test('down: what is up at my death goes with the life, except the standing lead badge', () => {
+test('down: what is up at my death goes with the life', () => {
   const h = harness({ mode: 'koth' }).live();
   h.kill(); h.alert('lead_taken', 'YOUR TEAM TAKES THE LEAD'); h.alert('hill_captured', 'HILL CAPTURED'); h.alert('bomb_planted', 'BOMB PLANTED');
   assert.equal(laneItems(h).length, 4, 'setup: a kill, the lead, the hill and a feed row are up');
   downNow(h);
-  assert.deepEqual(laneItems(h), ['obj:lead:lead_taken'], 'the kill card, the hill and the feed go with the life; the standing lead badge stays (it says who leads, until replaced)');
+  assert.deepEqual(laneItems(h), [], 'the kill card, the badges and the feed go with the life');
   backUp(h);
-  assert.deepEqual(laneItems(h), ['obj:lead:lead_taken'], 'and nothing else comes back after the respawn');
+  assert.deepEqual(laneItems(h), [], 'and nothing comes back after the respawn');
 });
-test('down (review r2 High): a lead change missed while down retires the standing lead badge, never leaves it stale', () => {
+test('down (review r2 High): after a lead change missed while down, no lead badge shows at the respawn', () => {
   const h = harness({ mode: 'koth' }).live();
   h.alert('lead_taken', 'YOUR TEAM TAKES THE LEAD');
   downNow(h);
-  assert.deepEqual(laneItems(h), ['obj:lead:lead_taken'], 'control: the standing lead badge stays at my death');
   h.alert('lead_lost', 'YOUR TEAM LOST THE LEAD');   // missed: I am down
   backUp(h);
   assert.ok(!laneItems(h).includes('obj:lead:lead_taken'), `after the respawn the badge must not still say TAKES THE LEAD: ${JSON.stringify(laneItems(h))}`);
@@ -570,15 +571,6 @@ test('down: hint: the powerup hint is not drawn while I am down', () => {
   const h = harness().live(); puGame(h);
   downNow(h); grant(h);
   assert.equal(up(h, 'hint'), false);
-});
-
-test('down: lanes: the standing lead badge is kept through the death, not drawn while I am down, and drawn again after', () => {
-  const h = harness({ mode: 'koth' }).live();
-  h.alert('lead_taken', 'YOUR TEAM TAKES THE LEAD');
-  downNow(h);
-  assert.equal(up(h, 'lanes'), false, 'the DOWN screen owns the phone: no lane is drawn');
-  backUp(h);
-  assert.equal(shown(h, 'lanes').obj.lead.kind, 'lead_taken', 'the standing lead badge is back after the respawn');
 });
 
 test('down CONTROL: alive, the card, the callout, the hill card, the hint and the lanes are all drawn', () => {
