@@ -168,7 +168,8 @@ class Scorer:
         self.limit_reached_t: int | None = None    # when the cap was hit (None = it never was)
         self._at_cap = False                       # F474: is the board on the frag cap now (it can dip: a team kill takes a point back)
         self.last_cross_t: int | None = None       # ...and when it last crossed up to it: the crossing that still stands
-        self._leader: str | None = None            # team_id (or player_id in FFA) currently in the lead
+        self._leader: str | None = None            # the leader (team_id, or player_id in FFA) the field was last told
+        self._alert_owed = False                   # MC withheld a match-state alert: `retell_withheld` reads the board again
         self._announced: set[str] = set()          # once-per-match alerts already sent (next_kill_wins, last_survivor)
         self._infected_team: str | None = None      # infection: the team players flip TO (learned from team_change)
         self.on_feed = on_feed or (lambda e: None)
@@ -936,7 +937,9 @@ class Scorer:
         announced = alerts.get("announced")
         if isinstance(announced, list):
             keep = {"next_kill_wins"} | ({"last_survivor"} if self.mode in ("lms", "infection") else set())
-            self._announced |= {a for a in announced if a in keep}
+            # the replay marked what it saw on the board, with nobody listening: only the snapshot knows what was told
+            self._announced = (self._announced - keep) | {a for a in announced if a in keep}
+        self._alert_owed = True   # the snapshot can hold less than the board: what MC withheld before it is still owed
 
     def _match_state_alerts(self, t: int) -> None:
         """A11.4: lead changes, next-kill-wins and the last survivor, to the nodes they concern.
@@ -945,8 +948,12 @@ class Scorer:
         (team or player), `lead_lost` to the one displaced; ties change nothing. `next_kill_wins`
         fires ONCE when anyone reaches cap-1. `last_survivor` fires once when exactly one player is
         alive in a survival mode (lms / infection)."""
-        if self.now_ms() - t > FEEDBACK_MAX_AGE_MS:
-            return
+        if self.now_ms() - t <= FEEDBACK_MAX_AGE_MS:
+            self._tell_match_state()
+
+    def _tell_match_state(self) -> None:
+        """Send each match-state alert that is true on the board now and that the field was not told."""
+        self._alert_owed = False   # this reads the whole board; `alert_withheld` sets it again when a send is held back
         if self.win_by == "kills":
             if self.mode == "ffa":
                 scores = {pid: st.kills for pid, st in self.stats.items()}
@@ -957,10 +964,12 @@ class Scorer:
                 tops = [k for k, v in scores.items() if v == best]
                 leader = tops[0] if len(tops) == 1 and best > 0 else None
                 if leader is not None and leader != self._leader:
-                    if self._leader is not None:
-                        self.on_alert("lead_lost", self._leader, {})
+                    told, self._leader = self._leader, leader
+                    if told is not None:
+                        self.on_alert("lead_lost", told, {})
                     self.on_alert("lead_taken", leader, {})
-                    self._leader = leader
+                    if self._alert_owed:
+                        self._leader = told
                 if self.frag_limit and best == self.frag_limit - 1 and "next_kill_wins" not in self._announced:
                     self._announced.add("next_kill_wins")
                     self.on_alert("next_kill_wins", "all", {})
@@ -975,6 +984,20 @@ class Scorer:
             if len(alive) == 1 and len(self.stats) > 1:
                 self._announced.add("last_survivor")
                 self.on_alert("last_survivor", "all", {"player_id": alive[0]})
+
+    def alert_withheld(self, kind: str) -> None:
+        """MC was not confident and sent nothing, so the field was not told. The phone's lead badge stood until the next
+        lead change: a dropped one left a losing team reading TAKES THE LEAD (bench 2026-12-30)."""
+        self._alert_owed = True
+        self._announced.discard(kind)
+
+    def owes_alert(self, *, own_clock: bool) -> bool:
+        """`own_clock` False: an adopted match, whose phones can play past the time limit MC holds."""
+        return self._alert_owed and (not own_clock or self._before_whistle())
+
+    def retell_withheld(self) -> None:
+        """MC is confident again: send what is true NOW. A lead that went back, or a tie, says nothing."""
+        self._tell_match_state()
 
     def sync_point(self, t: int, reconciled: int, total: int) -> None:
         self._push_feed(t, f"SYNC POINT: {reconciled}/{total} NODES RECONCILED", "SYNC POINT", "sync")

@@ -7700,7 +7700,8 @@ class Session:
         the text as a HUD alert; MC sends only the name. Returns how many nodes were reached.
 
         A11.5 gates: the profile's `mc_events` switch, and for GLOBAL-STATE kinds the confidence check --
-        a "takes the lead" said on a stale picture is worse than silence."""
+        a "takes the lead" said on a stale picture is worse than silence. A withheld one is not lost: `tick` sends
+        it when MC is confident again (`Scorer.retell_withheld`)."""
         prof = _pres.resolve(self.config)
         if not prof.get("mc_events", True):
             return 0
@@ -7711,6 +7712,8 @@ class Session:
                 self._on_feed(self._feed_alert("WITHHELD", f"{self._alert_feed_text(kind, scope, extra)}: withheld, MC is not confident "
                                                f"(offline {len(conf['missing'])}, stale {len(conf['stale'])}, unflushed {len(conf['unflushed'])})",
                                                t_match_s=max(0, (self.now_ms() - (sc.go_live_t if sc else self.now_ms())) // 1000)))
+                if sc:
+                    sc.alert_withheld(kind)
                 return 0
         team_sc = self._m().scorer
         if scope == "all":
@@ -8227,6 +8230,8 @@ class Session:
         self._operator_no_answer(now)
         if self.phase == "live" and (sc := self._m().scorer) is not None:
             sc.tick_hold_target(now)   # Tony 2026-11-07: a Domination hill scores with no new report
+            if sc.owes_alert(own_clock=not self.is_adopted()) and self.mc_confidence()["confident"]:
+                sc.retell_withheld()
         tl = self.config.get("time_limit_s")
         # F-2026-09-17c: an ADOPTED match has no config of its own at MC — `tl` is the operator's CURRENT
         # DRAFT, which need not match what the phones are actually running. Arming a timed end on it can

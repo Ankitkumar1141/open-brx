@@ -283,7 +283,8 @@ shared 9-entry palette. Mode defaults (`MODE_PRESET`): `cs` → `counter_strike`
   callouts) or **`both`**. `hud_events` / `mc_events` mute a class, except the five hill sounds, which are game information and no switch mutes (F463); **`mc_confidence`** (default on) lets MC push a
   GLOBAL-STATE event (`lead_taken`, `lead_lost`, `next_kill_wins`, `last_survivor`) **only while every rostered
   HUD has a live socket, was heard within 6 s and has nothing left to flush** (`Session.mc_confidence()`);
-  otherwise the event is withheld and logged WITHHELD, never queued. `GET /api/presentation` returns the resolved
+  otherwise the event is withheld and logged WITHHELD. MC does not queue the message: when it is confident again (checked
+  each tick) it sends what is true THEN, so a lead that went back in between says nothing (bench 2026-12-30). `GET /api/presentation` returns the resolved
   rows for the MC's read-only ADVANCED view.
 - **The headset [A11.6]** `presentation.headset = { pregame: team|off, start_flash, in_play: dark|team, hit:
   colour|null, death: native|colour, respawn_flash, carrier }`, defaults team / on / **dark** / null / **green
