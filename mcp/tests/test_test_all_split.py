@@ -39,13 +39,16 @@ def test_help_and_an_unknown_flag_stop_the_real_script_before_any_job():
 
         def run(*args):   # --list: a regression prints the job names here, it does not start the suite
             return subprocess.run([NODE_BIN, "scripts/test-all.mjs", *args, "--list"], cwd=REPO, capture_output=True, text=True,
-                                  timeout=60, env={**os.environ, "BRX_TEST_ALL_LOGS_DIR": str(logs)})
+                                  timeout=60, env={**os.environ, "BRX_TEST_ALL_LOGS_DIR": str(logs),
+                                                "BRX_RESULTS_JSON": str(Path(tmp) / "results.json")})
         for flag in ("--help", "-h"):
             got = run(flag)
             assert got.returncode == 0 and got.stdout.startswith("usage: "), got
         got = run("--chnaged")
         assert got.returncode == 2 and "unknown flag --chnaged" in got.stderr and got.stdout == "", got
         assert not logs.exists()   # it stopped before the run wrote anything
+        got = run("--", "--ui")   # the separator that pnpm passes on is not a flag
+        assert got.returncode == 0 and "mcp-core" in got.stdout.splitlines(), got
 
 
 def test_plan_changed_adds_named_jobs_turns_ui_on_and_logs_each_reason():

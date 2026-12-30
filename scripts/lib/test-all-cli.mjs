@@ -22,7 +22,7 @@ See CONTRIBUTING.md, "Running things".`;
  *  (an ignored one started a full run by accident, 2026-12-30). Null when the run may start. */
 export function stopBeforeRun(argv) {
   if (argv.includes('--help') || argv.includes('-h')) return { code: 0, text: USAGE };
-  const unknown = argv.filter(a => a.startsWith('-') && !FLAGS.has(a));
+  const unknown = argv.filter(a => a.startsWith('-') && a !== '--' && !FLAGS.has(a));   // `pnpm run test:all -- --ui` passes the `--` on
   return unknown.length ? { code: 2, text: `test-all: unknown flag ${unknown.join(', ')}\n\n${USAGE}` } : null;
 }
 
