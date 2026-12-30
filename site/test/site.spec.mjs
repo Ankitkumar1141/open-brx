@@ -731,9 +731,10 @@ it('12 · the root landing renders every section with a loaded image and one h1'
   expect(ring.style, 'no focus ring on the primary button').not.toBe('none');
   expect(parseInt(ring.offset), 'focus ring drawn outside the chamfer, where the clip hides it').toBeLessThan(0);
   // modes that have not run on real taggers say so
-  const wip = await page.locator('.tile.wip', { has: page.locator('.badge') }).locator('.name').allTextContents();
-  expect(wip.map(n => n.toLowerCase()), 'the "In development" badges do not match `proven` in state.py')
-    .toEqual(readModes(path.join(DOCS, '..')).filter(m => !m.proven).map(m => m.name.toLowerCase()));
+  const tiles = await page.locator('.tile').evaluateAll(es => es.filter(e => e.querySelector('.abbr'))
+    .map(e => [e.querySelector('.name').textContent.toLowerCase(), e.textContent.includes('In development')]));
+  expect(tiles, 'the "In development" badges do not match `proven` in state.py')
+    .toEqual(readModes(path.join(DOCS, '..')).map(m => [m.name.toLowerCase(), !m.proven]));
   // sections: one h2 each
   const secs = page.locator('main.landing section.feat');
   const srcMd = fs.readFileSync(path.join(DOCS, 'platform/index.md'), 'utf8');
