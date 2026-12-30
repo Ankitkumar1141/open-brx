@@ -69,3 +69,4 @@ webapp/mc/.vite-cache/
 /pnpm-lock.yaml
 site/video/out/
 site/explain/out/
+site/launch/out/
