@@ -1,5 +1,5 @@
 # What's in Open BRX
-Last verified: 2026-12-29
+Last verified: 2026-12-30
 
 Open BRX is a beta. This page lists what it does today, and how well each part is tested.
 
@@ -52,7 +52,7 @@ The rules of each mode are in [Modes and game setup](/docs/modes/).
 | Play over mobile data | The phone reaches the laptop over the internet when it is off the field Wi-Fi. | **Played**, small matches |
 | CONNECT AND SYNC | One button gets a phone back on the Wi-Fi and sends its score after the match. | **New** |
 | Android app | Android 7 or later. Get it from the [download page](/download/). | **Played** |
-| iPhone app | iOS 16.2 or later. It is not in the App Store yet, so you build it yourself on a Mac. We last played with it in September 2026. The current version has not been on a tagger. | **Bench** |
+| iPhone app | iOS 16.2 or later. In beta on [TestFlight](/download/#ios), with Apple's review pending. In December 2026 we played small test matches with it on real taggers. | **Bench** |
 
 ## For the host
 
@@ -82,7 +82,7 @@ The rules of each mode are in [Modes and game setup](/docs/modes/).
 - Infection, Last Man Standing and Extraction. The rules are written, but Mission Control does not offer
   them yet.
 - Capture the Flag, and planting a bomb.
-- The App Store and Google Play.
+- The App Store (in review) and Google Play.
 
 Found a problem, or played a match? Tell us on
 [GitHub](https://github.com/tony99nyr/open-brx/issues).

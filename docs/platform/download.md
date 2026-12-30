@@ -1,5 +1,5 @@
 # Download
-Last verified: 2026-12-20
+Last verified: 2026-12-30
 
 Open BRX Laser Tag is the phone app that rides each tagger. Mission Control and brx-mcp are one Python package for the laptop.
 
@@ -19,7 +19,15 @@ The build is release-signed by Open BRX but does not come from the Play Store, s
 
 ## iOS
 
-There is no App Store or TestFlight build. iOS runs the same app, built from source with Xcode on a Mac, and it needs iOS 16.2 or later. The steps are in the repository's [`app/README.md`](https://github.com/tony99nyr/open-brx/blob/main/app/README.md), section *To build for iOS*.
+The iPhone app is in beta on TestFlight, Apple's app for test versions. It needs iOS 16.2 or later.
+
+1. Install TestFlight from the App Store.
+2. Open the [Open BRX beta link](https://testflight.apple.com/join/4GXnNHGY) on the iPhone, and tap Install.
+3. Open the app, and allow Bluetooth and Local Network when it asks.
+
+**Apple's review is pending** (sent on 30 December 2026). If TestFlight says that the beta isn't accepting new testers, Apple has not approved it yet: try again in a day or two. The App Store version is in review too.
+
+You can also build the app from source with Xcode on a Mac. The steps are in the repository's [`app/README.md`](https://github.com/tony99nyr/open-brx/blob/main/app/README.md), section *To build for iOS*.
 
 ## Laptop
 
