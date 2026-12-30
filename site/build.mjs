@@ -9,6 +9,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { marked } from 'marked';
+import { esc, slugify } from './lib/html.mjs';
+import { groupOf, menuBar, sideList, siteMap, siteMenu } from './lib/nav.mjs';
 import { buildWeapons, buildSounds } from './lib/data.mjs';
 import { ledFacts, ledPalette, drainDirection } from './lib/led-facts.mjs';
 import { modes as readModes, roles as readRoles, release as readRelease, arsenal as readArsenal } from './lib/facts.mjs';
@@ -34,48 +36,42 @@ const GOOGLE_VERIFY = 'dqkeBO5eXf9f7VANfu2CLu-SRpkbxzj92F_EQl4XggY';
 const REPO_PUBLIC = true;
 
 // One file, one page. Adding a page = adding a file and a row. (docs/site/FORMAT.md)
-// `section` picks the header nav a page shows; `nav` is its label in that nav (null = not listed).
+// Its place in the menus is a line in lib/nav.mjs.
 // `seo` is the browser-tab and search-result title when the page's own heading would mean little there. `desc` is the
 // search description when the opening paragraph does not describe the page. `faq` marks up each ### as a question.
 const PAGES = [
-  { file: 'platform/index.md', slug: '/', section: 'root', nav: null, layout: 'landing', seo: 'Open BRX: free laser tag software for Battle Company BRX',
+  { file: 'platform/index.md', slug: '/', layout: 'landing', seo: 'Open BRX: free laser tag software for Battle Company BRX',
     desc: 'Free, open-source software that runs laser tag matches on Battle Company BRX taggers (Gen2 and Gen3). A laptop sets up the match, and a phone rides each tagger.' },
-  { file: 'platform/platform.md', slug: '/platform', section: 'platform', nav: null, layout: 'landing', seo: 'The Open BRX platform: Mission Control, app and brx-mcp',
+  { file: 'platform/platform.md', slug: '/platform', layout: 'landing', seo: 'The Open BRX platform: Mission Control, app and brx-mcp',
     desc: "Run laser tag matches on Battle Company BRX taggers (Gen2 and Gen3): Mission Control on a laptop, an app on each player's phone, and brx-mcp underneath." },
-  { file: 'platform/arsenal.md', slug: '/arsenal', section: 'platform', nav: null, layout: 'landing', seo: 'Weapons and loadouts in Open BRX' },
-  { file: 'platform/docs.md', slug: '/docs', section: 'docs', nav: 'Overview', layout: 'doc',
+  { file: 'platform/arsenal.md', slug: '/arsenal', layout: 'landing', seo: 'Weapons and loadouts in Open BRX' },
+  { file: 'platform/docs.md', slug: '/docs', layout: 'doc',
     desc: 'How to install Open BRX, run a match on Battle Company BRX taggers, set up modes and stations, and read the lights.' },
-  { file: 'platform/features.md', slug: '/docs/features', section: 'docs', nav: 'Features', layout: 'doc', seo: 'Features and how well each is tested | Open BRX' },
-  { file: 'platform/install.md', slug: '/docs/install', section: 'docs', nav: 'Install', layout: 'doc', seo: 'Install the app and Mission Control | Open BRX',
+  { file: 'platform/features.md', slug: '/docs/features', layout: 'doc', seo: 'Features and how well each is tested | Open BRX' },
+  { file: 'platform/install.md', slug: '/docs/install', layout: 'doc', seo: 'Install the app and Mission Control | Open BRX',
     desc: 'Install the Open BRX app on a phone and Mission Control on a Windows, macOS or Linux laptop, then make first contact with your BRX tagger.' },
-  { file: 'platform/host.md', slug: '/docs/host', section: 'docs', nav: 'Host', layout: 'doc', seo: 'Host a BRX laser tag game day | Open BRX',
+  { file: 'platform/host.md', slug: '/docs/host', layout: 'doc', seo: 'Host a BRX laser tag game day | Open BRX',
     desc: 'A step-by-step guide for a first-time host: name your BRX taggers, set up the Wi-Fi, connect the phones, start the match and get the final score.' },
-  { file: 'platform/run.md', slug: '/docs/run-a-game', section: 'docs', nav: 'Run a match', layout: 'doc', seo: 'How to run a BRX laser tag match | Open BRX',
+  { file: 'platform/run.md', slug: '/docs/run-a-game', layout: 'doc', seo: 'How to run a BRX laser tag match | Open BRX',
     desc: 'The details of a BRX match: with a phone on each tagger or with one laptop, what happens during and after it, and how to fix what goes wrong.' },
-  { file: 'platform/stations.md', slug: '/docs/stations', section: 'docs', nav: 'Stations', layout: 'doc' },
-  { file: 'platform/modes.md', slug: '/docs/modes', section: 'docs', nav: 'Modes', layout: 'doc' },
-  { file: 'platform/leds.md', slug: '/docs/leds', section: 'docs', nav: 'The lights', layout: 'doc' },
-  { file: 'platform/download.md', slug: '/download', section: 'docs', nav: 'Download', layout: 'doc', seo: 'Download the app and Mission Control | Open BRX' },
-  { file: 'platform/faq.md', slug: '/faq', section: 'docs', nav: 'FAQ', layout: 'doc', seo: 'Questions and answers (FAQ) | Open BRX', faq: true,
+  { file: 'platform/stations.md', slug: '/docs/stations', layout: 'doc' },
+  { file: 'platform/modes.md', slug: '/docs/modes', layout: 'doc' },
+  { file: 'platform/leds.md', slug: '/docs/leds', layout: 'doc' },
+  { file: 'platform/download.md', slug: '/download', layout: 'doc', seo: 'Download the app and Mission Control | Open BRX' },
+  { file: 'platform/faq.md', slug: '/faq', layout: 'doc', seo: 'Questions and answers (FAQ) | Open BRX', faq: true,
     desc: 'Answers to what people ask first about Open BRX: what it costs, which BRX taggers and phones work, how to set it up, and what to do when something goes wrong.' },
-  { file: 'platform/privacy.md', slug: '/privacy', section: 'docs', nav: null, layout: 'doc' },
-  { file: 'manual/index.md', slug: '/manual', section: 'manual', nav: null, layout: 'manual', seo: 'BRX manual: hardware, play, repair, protocol | Open BRX' },
-  { file: 'manual/hardware.md', slug: '/manual/hardware', section: 'manual', nav: 'Hardware', layout: 'doc', seo: 'BRX tagger, headset and grenade hardware | Open BRX' },
-  { file: 'manual/operate.md', slug: '/manual/operate', section: 'manual', nav: 'Operate', layout: 'doc', seo: 'How to use a BRX tagger | Open BRX' },
-  { file: 'manual/gameplay.md', slug: '/manual/gameplay', section: 'manual', nav: 'Gameplay', layout: 'doc', seo: 'BRX weapons, damage and game modes | Open BRX' },
-  { file: 'manual/sound.md', slug: '/manual/sound', section: 'manual', nav: 'Sound', layout: 'doc', seo: 'BRX sound, voice and updates | Open BRX' },
-  { file: 'manual/sounds.md', slug: '/manual/sounds', section: 'manual', nav: 'Sound bank', layout: 'doc', seo: 'BRX sound bank: every sound id | Open BRX' },
-  { file: 'manual/fix.md', slug: '/manual/fix', section: 'manual', nav: 'Fix', layout: 'doc', seo: 'Fix, mod and accessorise a BRX tagger | Open BRX' },
-  { file: 'manual/dev.md', slug: '/manual/dev', section: 'manual', nav: 'Developer', layout: 'doc', seo: 'BRX protocol and developer reference | Open BRX' },
-  { file: 'manual/credits.md', slug: '/credits', section: 'manual', nav: null, layout: 'doc',
+  { file: 'platform/privacy.md', slug: '/privacy', layout: 'doc' },
+  { file: 'manual/index.md', slug: '/manual', layout: 'manual', seo: 'BRX manual: hardware, play, repair, protocol | Open BRX' },
+  { file: 'manual/hardware.md', slug: '/manual/hardware', layout: 'doc', seo: 'BRX tagger, headset and grenade hardware | Open BRX' },
+  { file: 'manual/operate.md', slug: '/manual/operate', layout: 'doc', seo: 'How to use a BRX tagger | Open BRX' },
+  { file: 'manual/gameplay.md', slug: '/manual/gameplay', layout: 'doc', seo: 'BRX weapons, damage and game modes | Open BRX' },
+  { file: 'manual/sound.md', slug: '/manual/sound', layout: 'doc', seo: 'BRX sound, voice and updates | Open BRX' },
+  { file: 'manual/sounds.md', slug: '/manual/sounds', layout: 'doc', seo: 'BRX sound bank: every sound id | Open BRX' },
+  { file: 'manual/fix.md', slug: '/manual/fix', layout: 'doc', seo: 'Fix, mod and accessorise a BRX tagger | Open BRX' },
+  { file: 'manual/dev.md', slug: '/manual/dev', layout: 'doc', seo: 'BRX protocol and developer reference | Open BRX' },
+  { file: 'manual/credits.md', slug: '/credits', layout: 'doc',
     desc: 'Who Open BRX and the BRX manual build on: LaserTagMods (JEDGE / JBOX) for the protocol discovery, Battle Company, and the BRX owner community.' },
 ];
-// a marketing landing's header lists its own sections (the first few `##`), then its doors
-const LANDING_DOORS = { root: [['/platform/', 'Platform'], ['/manual/', 'Manual']], platform: [['/docs/', 'Docs'], ['/manual/', 'Manual']] };
-const landingNav = page => {
-  const secs = [...page.body.matchAll(/^## (.+)$/gm)].map(m => m[1].trim()).filter(t => !/^get it$/i.test(t) && !/\?$/.test(t)).slice(0, 4);
-  return [...secs.map(t => ['#' + slugify(t), t]), ...(LANDING_DOORS[page.section] || [])];
-};
 // webapp/ holds hand-committed files the generator must never touch: the whole Mission Control UI
 // tree, and the APK sidecar (plus any APK) inside download/. The /download PAGE shares that
 // directory, so protection is per path, not per directory.
@@ -84,8 +80,6 @@ const isProtected = rel => rel === 'mc' || rel.startsWith('mc/') || rel === 'dow
 // The old block DSL, so a half-converted page cannot ship. Anchored to line start and to the
 // names the DSL actually used, because prose legitimately contains bracketed words.
 import { BLOCK_MARKER } from './block-names.mjs';
-const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const slugify = s => s.toLowerCase().replace(/<[^>]*>/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const hash10 = buf => createHash('sha256').update(buf).digest('hex').slice(0, 10);
 
 const written = new Set();
@@ -277,34 +271,23 @@ const BURGER = `<button class="burger" type="button" aria-label="Open menu" aria
 const url = slug => slug === '/' ? '/' : slug + '/';
 // Cloudflare answers /docs/install with a redirect to /docs/install/, so a link in a page goes to the final address.
 const directLinks = html => html.replace(/href="(\/[^"#?]+)(?=["#?])/g, (all, to) => PAGES.some(p => p.slug === to) ? `${all}/` : all);
-// The site has two worlds and the header must say which one you are in: the Platform (the root,
-// /docs, /download) and the BRX Manual (/manual, /credits). One segmented control, always visible.
-const worldOf = page => page.section === 'manual' ? 'manual' : 'platform';
-// The wordmark names the place, the way the HUD's does (`BRX/` + COMBAT HUD): OPEN-BRX/ on the
-// ecosystem landing, PLATFORM/ and PLATFORM/DOCS in the platform half, BRX/ and BRX/DOCS in the
-// manual. Clicking it opens the core places.
-// A marketing landing shows the bare name; every doc-layout page carries the DOCS label.
-const wordmarkOf = page => {
-  if (page.slug === '/') return ['Open-BRX', ''];
-  const sub = page.layout === 'doc' ? 'Docs' : '';   // a marketing landing shows the bare name
-  return page.section === 'manual' ? ['BRX', sub] : ['Platform', sub];
-};
-const PLACES = [['/', 'Open BRX', 'the ecosystem'], ['/platform/', 'Platform', 'Mission Control, the HUD, brx-mcp'], ['/manual/', 'BRX manual', 'everything known about the BRX'], [GITHUB, 'GitHub', 'source, MIT']];
-const brand = page => {
-  const [name, sub] = wordmarkOf(page);
-  return `<div class="brand">
-<button class="wm" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="places" aria-label="${esc(name)}${sub ? ' ' + sub : ''}. Open site menu">${LOGO}<span class="wm-name">${esc(name)}<b>/</b></span>${sub ? `<span class="wm-sub">${esc(sub)}</span>` : ''}</button>
-<ul id="places" class="places" role="menu" hidden>${PLACES.map(([href, label, hint]) => `<li role="none"><a role="menuitem" href="${esc(href)}"${href === url(page.slug) ? ' aria-current="page"' : ''}><span>${label}</span><small>${hint}</small></a></li>`).join('')}</ul>
-</div>`;
-};
-function navFor(page) {
-  if (page.layout === 'landing') return landingNav(page);
-  return PAGES.filter(p => p.section === page.section && p.nav).map(p => [url(p.slug), p.nav]);
-}
+// The same bar on every page: the wordmark goes home, then the four menus of lib/nav.mjs.
+const MENU = siteMenu(GITHUB);
+const WORDMARK = `<a class="wm" href="/" aria-label="Open BRX, home">${LOGO}<span class="wm-name">Open BRX<b>/</b></span></a>`;
+const THEME = `<button class="theme" type="button" aria-label="Switch theme">${SUN}${MOON}<span class="vh">Switch theme</span></button>`;
+// The manual's front door has the search box in its hero, so its bar has none. Only a doc page has a light theme.
+const topBar = page => `<header class="top">
+${WORDMARK}
+${BURGER}
+<nav class="topnav" id="topnav" aria-label="Site">${menuBar(MENU, url(page.slug))}</nav>
+${page.layout === 'manual' ? '' : SEARCH}
+${page.layout === 'doc' ? THEME : ''}
+<a class="btn btn-acc top-cta" href="/download/">Get the app</a>
+</header>`;
 const SEARCH = `<form class="find" role="search" onsubmit="return false">
-  <label class="vh" for="q">Search the manual</label>
+  <label class="vh" for="q">Search the site</label>
   <input id="q" type="search" role="combobox" autocomplete="off" aria-autocomplete="list"
-         placeholder="Search, or a command like $WEAP"
+         placeholder="Search, or $WEAP"
          aria-expanded="false" aria-controls="results" aria-describedby="find-hint">
   <span class="vh" id="find-live" role="status" aria-live="polite"></span>
   <span class="vh" id="find-hint">Press slash to jump here. Results appear as you type.</span>
@@ -325,7 +308,7 @@ function schemaFor(page, content) {
       installUrl: `${SITE}/download/`, license: 'https://opensource.org/licenses/MIT',
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, sameAs: [GITHUB] },
   ];
-  const label = p => (PLACES.find(([href]) => href === url(p.slug)) || [])[1] || p.title;
+  const label = p => ({ '/': 'Open BRX', '/platform': 'Platform', '/manual': 'BRX manual' })[p.slug] || p.title;
   const trail = pages.filter(p => p.slug === '/' || page.slug === p.slug || page.slug.startsWith(p.slug + '/'));
   return [
     breadcrumbs(trail.map(p => ({ name: label(p), url: at(p) }))),
@@ -363,26 +346,20 @@ ${page.layout === 'doc' ? `<script>try{var t=localStorage.getItem('brx-theme');i
 }
 
 function shellDoc(page, content) {
-  const nav = navFor(page).map(([href, label]) => {
-    const here = href === url(page.slug);
-    return `<a href="${href}"${here ? ' aria-current="page"' : ''}>${label}</a>`;
-  }).join('');
+  const group = groupOf(MENU, url(page.slug));
   return `${head(page, content)}<body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top">
-${brand(page)}
-${BURGER}
-<nav class="topnav" id="topnav" aria-label="Pages in this section">${nav}</nav>
-${SEARCH}
-<button class="theme" type="button" aria-label="Switch theme">${SUN}${MOON}<span class="vh">Switch theme</span></button>
-</header>
-<main id="main" tabindex="-1"><article>
+${topBar(page)}
+<div${group ? ' class="with-side"' : ''}>
+${sideList(MENU, url(page.slug))}
+<main id="main" tabindex="-1">${group ? `<p class="group">${esc(group.name)}</p>` : ''}<article>
 <h1>${esc(page.title)}</h1>
 ${page.lastVerified ? `<p class="meta">Last verified <time datetime="${page.lastVerified}">${page.lastVerified}</time></p>` : ''}
 ${content}
 </article></main>
+</div>
 ${footer()}
-<script src="${assetHref('site.js')}"></script>
+${SCRIPT}
 </body></html>
 `;
 }
@@ -390,25 +367,21 @@ ${footer()}
 // The landing shell: dark by design, a marketing header, no theme toggle. The manual's front door
 // keeps the search box, moved into its hero where it is the point of the page.
 function shellLanding(page, content) {
-  const nav = navFor(page).map(([href, label]) => `<a href="${href}"${href === url(page.slug) ? ' aria-current="page"' : ''}>${label}</a>`).join('');
-  const cta = page.layout === 'landing' ? `<a class="btn btn-acc top-cta" href="/download/">Get the app</a>` : '';
   return `${head(page, content)}<body class="${page.layout}">
 <a class="skip" href="#main">Skip to content</a>
-<header class="top">
-${brand(page)}
-${BURGER}
-<nav class="topnav" id="topnav" aria-label="Pages in this section">${nav}</nav>
-${cta}
-</header>
+${topBar(page)}
 <main id="main" class="landing" tabindex="-1">
 ${content}
 </main>
 ${footer()}
-<script src="${assetHref('site.js')}"></script>
+${SCRIPT}
 </body></html>
 `;
 }
-const footer = () => `<footer><p>Open BRX is independent and is not endorsed by Battle Company. Protocol discovery credit: LaserTagMods (JEDGE / JBOX). <a href="/credits/">Credits and sources</a>${REPO_PUBLIC ? ` &middot; <a href="${GITHUB}">Source on GitHub</a>` : ''}</p></footer>`;
+// `js` on the root hides the menus behind the burger, so it comes off again when the script did not arrive or this browser cannot read it
+const SCRIPT = `<script src="${assetHref('site.js')}"></script>
+<script>window.menusReady||document.documentElement.classList.remove('js')</script>`;
+const footer = () => `<footer>${siteMap(MENU)}<p>Open BRX is independent and is not endorsed by Battle Company. Protocol discovery credit: LaserTagMods (JEDGE / JBOX).</p></footer>`;
 
 // ---- build -----------------------------------------------------------------------------------
 const weapons = buildWeapons(REPO);
@@ -522,9 +495,12 @@ for (const p of pages) {
   }
 }
 if (!hudFiles.length) problems.push('app/www is not built, and the landing embeds the real HUD demo from it: run "cd app && npm run build" first');
+for (const p of pages) if (p.slug !== '/' && !groupOf(MENU, url(p.slug))) problems.push(`${p.file}: ${url(p.slug)} is in no menu, so nobody can find it. Add it to site/lib/nav.mjs`);
+for (const [to] of MENU.flatMap(g => g.links)) if (to.startsWith('/') && !pages.some(p => url(p.slug) === to)) problems.push(`site/lib/nav.mjs: ${to} is not a page`);
 let facts;
 try {
-  const manual = pages.filter(p => p.section === 'manual' && p.nav).map(p => ({ slug: p.slug, nav: p.nav, blurb: p.blurb }));
+  const names = new Map(groupOf(MENU, '/manual/').links);
+  const manual = pages.filter(p => p.layout === 'doc' && names.has(url(p.slug))).map(p => ({ slug: p.slug, nav: names.get(url(p.slug)), blurb: p.blurb }));
   // on-gun sounds only: the catalog also lists ids the app names that the gun does not carry
   facts = { modes: readModes(REPO), roles: readRoles(REPO), release: readRelease(REPO), arsenal: readArsenal(REPO), sounds: sounds.filter(s => s.on_gun).length, manual };
 } catch (e) { problems.push(e.message); }
@@ -568,7 +544,7 @@ for (const p of pages) {
     const inner = directLinks(renderLanding(`# ${p.title}\n\n${p.body}`, ctx).html);
     // the manual's front door: the search box is the point of the page, so it sits in the hero
     const content = p.layout === 'manual'
-      ? inner.replace(/(?<=<p class="lede"[^>]*>[^]*?<\/p>)\n/, `\n<div class="hero-find">${SEARCH.replace('placeholder="Search, or a command like $WEAP"', 'placeholder="Search the manual, or $WEAP"')}</div>\n`)
+      ? inner.replace(/(?<=<p class="lede"[^>]*>[^]*?<\/p>)\n/, `\n<div class="hero-find">${SEARCH.replace('placeholder="Search, or $WEAP"', 'placeholder="Search the manual, or $WEAP"')}</div>\n`)
       : inner;
     html = shellLanding(p, content);
   }
@@ -577,16 +553,20 @@ for (const p of pages) {
   built.push(p);
 }
 
-write('404.html', shellDoc({ slug: '/404', missing: true, title: 'Page not found', body: 'That page does not exist.', lastVerified: null, section: 'manual', layout: 'doc', desc: 'That page does not exist.' },
+write('404.html', shellDoc({ slug: '/404', missing: true, title: 'Page not found', body: 'That page does not exist.', lastVerified: null, layout: 'doc', desc: 'That page does not exist.' },
   '<p>That page does not exist. Try the <a href="/">front page</a> or <a href="/manual/">the manual</a>.</p>'));
 // _redirects (in public/) keeps every URL an earlier cut removed pointing at the page that absorbed it.
 // ---- search index -----------------------------------------------------------------------------
 // Indexed per HEADING, not per page, so a hit lands on the exact anchor: these pages run to 800+
 // lines and "it is somewhere on /manual/dev" is not an answer. Identifiers are pulled out
 // separately because what people look up here is a symbol, not a phrase: $WEAP, t14, VA33, R01.
-// Only doc pages: a landing's sections are a table of contents, not facts.
+// Only doc pages: a landing's sections are a table of contents, not facts. A landing gets one entry, by its menu name.
 const IDENT = /(\$[A-Z][A-Z0-9]*|\b[A-Z]{1,2}\d{2,3}[A-Z]?\b|\bt\d{1,2}\b)/g;
-const index = [];
+const index = pages.filter(p => p.layout !== 'doc').map(p => {
+  const to = url(p.slug), name = groupOf(MENU, to)?.links.find(([href]) => href === to)[1];
+  // people also look for its address and its headline: "platform" finds How it works
+  return { u: to, p: p.title, h: { '/': 'Open BRX', '/manual/': 'BRX manual' }[to] || name, x: `${p.slug.slice(1)} ${p.title}`, b: p.desc || '' };
+});
 for (const p of pages.filter(p => p.layout === 'doc')) {
   const lines = p.body.replace(/```data\n[\s\S]*?```/g, "").split("\n");   // a generated component is not page text
   let head = null, anchor = '', buf = [];

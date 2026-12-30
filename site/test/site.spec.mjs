@@ -70,26 +70,159 @@ for (const u of urls()) {
   });
 }
 
-it('1b · a doc page opens with its title, and its header lists its own section', async ({ page }) => {
+it('1b · a doc page opens with its title, and the menus show where it is', async ({ page }) => {
   // A sibling-links row above the <h1> read as a second navigation bar under the first, so where
-  // else to go in a section now lives in the header nav, and the article opens with its title.
+  // else to go lives in the menus and in the side list, and the article opens with its title.
   expect(landingUrls().length, 'the site publishes no landing pages').toBeGreaterThan(1);
   for (const u of docUrls()) {
     await page.goto(u);
     const first = page.locator('article > *').first();
     expect(await first.evaluate(e => e.tagName), `${u} does not open with its title`).toBe('H1');
-    // the header names the section the page is in, and marks this page as current
-    const here = page.locator('.topnav a[aria-current="page"]');
-    // /credits (linked from the footer) and /privacy (linked from the store listings) have no header entry
-    if (!['/credits/', '/docs/', '/privacy/'].includes(u)) expect(await here.count(), `${u} has no current-page mark in the header`).toBe(1);
-    // the wordmark names the place: BRX/ DOCS in the manual, PLATFORM/ DOCS in the platform half
-    const wm = (await page.locator('.wm').innerText()).replace(/\s+/g, ' ').trim();
-    const want = u.startsWith('/manual') || u === '/credits/' ? /^BRX ?\/ ?DOCS$/i : /^PLATFORM ?\/ ?DOCS$/i;   // every doc page carries DOCS; only the two landings are bare
-    expect(wm, `${u}: the wordmark reads "${wm}"`).toMatch(want);
-    // and a hairline separates the wordmark from the section links beside it (on a phone the links are behind the burger)
-    const beside = await page.locator('.topnav').isVisible();
-    expect(await page.locator('.brand').evaluate(e => getComputedStyle(e).borderRightWidth), `${u}: separator after the wordmark`).toBe(beside ? '1px' : '0px');
+    // one menu is marked as this page's group, and one link in it as this page
+    await expect(page.locator('.menu.here'), `${u}: no menu is marked`).toHaveCount(1);
+    expect(await page.locator('.menu a[aria-current="page"]').evaluateAll(as => as.map(a => a.getAttribute('href'))), `${u}: the current-page mark`).toEqual([u]);
+    // a wide screen lists the group beside the page; a narrow one names the group above the title
+    const group = (await page.locator('.menu.here summary').textContent()).trim();
+    const wide = page.viewportSize().width >= 1180;
+    await expect(page.locator('.side')).toBeVisible({ visible: wide });
+    await expect(page.locator('main > .group')).toBeVisible({ visible: !wide });
+    expect((await page.locator(wide ? '.side > p' : 'main > .group').textContent()).trim()).toBe(group);
+    if (wide) expect(await page.locator('.side a[aria-current="page"]').getAttribute('href')).toBe(u);
   }
+});
+
+it('1c · every page has the same bar, and every page is one menu away', async ({ page }) => {
+  const read = sel => page.locator(sel).evaluateAll(as => as.map(a => `${a.getAttribute('href')} ${(a.querySelector('span') || a).textContent.trim()}`));
+  await page.goto('/');
+  const bar = await read('.menu a');
+  expect(await page.locator('.menu summary').allTextContents()).toEqual(['The game', 'Host a game', 'BRX manual', 'Help']);
+  // the four menus hold every page of the site; the wordmark is the way home
+  expect(urls().filter(u => u !== '/' && !bar.some(l => l.startsWith(u + ' '))), 'pages in no menu').toEqual([]);
+  for (const u of urls()) {
+    await page.goto(u);
+    expect(await read('.menu a'), `${u}: the bar differs from the front page`).toEqual(bar);
+    expect(await read('.sitemap a'), `${u}: the footer site map differs from the menus`).toEqual(bar);
+    expect(await page.locator('.wm').getAttribute('href'), `${u}: the wordmark does not go home`).toBe('/');
+    expect(await page.locator('.top-cta').getAttribute('href')).toBe('/download/');
+    expect(await page.locator('#q').count(), `${u}: search box`).toBe(1);
+  }
+});
+
+it('1d · from the platform page the host guide is two clicks, and the menus close again', async ({ page }) => {
+  await page.goto('/platform/', { waitUntil: 'networkidle' });
+  const phone = await page.locator('.burger').isVisible();
+  const menu = name => page.locator('.menu', { has: page.locator('summary', { hasText: name }) });
+  if (phone) {
+    await page.locator('.burger').click();
+    await expect(menu('The game').locator('ul'), 'a phone opens the group you are in').toBeVisible();
+  } else {
+    // one row at every width with the full bar, also the narrowest
+    for (const width of [961, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await page.locator('.top').evaluate(e => e.offsetHeight), `the bar wraps at ${width}px`).toBeLessThan(80);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `the page scrolls sideways at ${width}px`).toBeLessThanOrEqual(0);
+    }
+    await menu('Help').locator('summary').click();
+    await expect(menu('Help').locator('ul')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu('Help').locator('ul')).toBeHidden();
+    await expect(menu('Help').locator('summary'), 'Escape gives the focus back').toBeFocused();
+    await menu('Help').locator('summary').click();
+    await page.mouse.click(20, 600);   // clear of the open menu
+    await expect(menu('Help').locator('ul'), 'a click on the page closes the menu').toBeHidden();
+    await menu('Help').locator('summary').click();
+  }
+  await page.evaluate(() => document.querySelectorAll('.menu').forEach(m => m.removeAttribute('name')));   // as an older browser sees it
+  await menu('Host a game').locator('summary').click();
+  await expect(page.locator('.menu[open]'), 'two menus are open').toHaveCount(1);
+  await menu('Host a game').locator('a', { hasText: 'Host a game day' }).click();
+  await expect(page).toHaveURL(/\/docs\/host\/$/);
+});
+
+it('1e · an open menu never covers what the reader went to', async ({ page }) => {
+  await page.goto('/manual/dev/', { waitUntil: 'networkidle' });
+  const phone = await page.locator('.burger').isVisible();
+  if (phone) await page.locator('.burger').click();
+  // a search hit on this same page: its heading is on screen, under the bar
+  await page.locator('#q').fill('$WEAP');
+  const hit = page.locator('#results a[href^="/manual/dev/#"]').first();
+  const id = decodeURIComponent((await hit.getAttribute('href')).split('#')[1]);
+  await hit.click();
+  await expect(page.locator('#results')).toBeHidden();
+  if (phone) await expect(page.locator('.topnav')).toBeHidden();
+  await expect.poll(() => page.evaluate(i => { const y = document.getElementById(i).getBoundingClientRect().top; return y >= document.querySelector('.top').offsetHeight && y < innerHeight / 2; }, id)).toBe(true);
+  // the focus leaves the bar: the menu closes
+  const last = page.locator('.menu summary').last();
+  if (phone) await page.locator('.burger').click(); else await last.click();
+  const end = phone ? page.locator('.top-cta') : last;
+  await end.focus();
+  for (let i = 0; i < 12 && await page.evaluate(() => !!document.activeElement.closest('.top')); i++) await page.keyboard.press('Tab');
+  await expect(page.locator('.menu[open]')).toHaveCount(0);
+  if (phone) await expect(page.locator('.topnav')).toBeHidden();
+  // Back to where the reader was on this page
+  if (phone) await page.locator('.burger').click(); else await last.click();
+  await page.goBack();
+  await expect(page.locator('.menu[open]')).toHaveCount(0);
+  // Back restores the page: the menu is shut
+  if (phone) await page.locator('.burger').click(); else await last.click();
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await expect(page.locator('.menu[open]')).toHaveCount(0);
+});
+
+it('1f · search finds the front pages, and its shortcut works where the box is in the menu', async ({ page }) => {
+  await page.goto('/platform/', { waitUntil: 'networkidle' });
+  await page.keyboard.press('/');
+  await expect(page.locator('#q')).toBeFocused();
+  for (const [q, to] of [['platform', '/platform/'], ['arsenal', '/arsenal/'], ['open brx', '/'], ['unlocked', '/']]) {
+    await page.locator('#q').fill(q);
+    await expect(page.locator(`#results a[href="${to}"]`), `"${q}" does not find ${to}`).toBeVisible();
+  }
+  // Escape from a result goes back to the box
+  await page.locator('#results a').first().focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#results')).toBeHidden();
+  await expect(page.locator('#q')).toBeFocused();
+  // a slow index does not open a list that the reader already left
+  let go; const gate = new Promise(r => { go = r; });
+  await page.route('**/data/search.json', async r => { await gate; await r.continue(); });
+  await page.reload({ waitUntil: 'load' });
+  await page.keyboard.press('/');
+  await page.locator('#q').fill('teal');
+  await page.locator('#q').evaluate(q => q.closest('.top').parentElement.querySelector('h1').click());   // a click on the page: the text stays in the box
+  const got = page.waitForResponse('**/data/search.json');
+  go(); await (await got).finished();
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await expect(page.locator('#results')).toBeHidden();
+});
+
+it('1g · without JavaScript the menus still work, and the error page keeps its width', async ({ browser, page }) => {
+  const size = page.viewportSize();
+  const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: page.viewportSize(), baseURL: new URL(process.env.BASE_URL || test.info().project.use.baseURL).origin });
+  const bare = await ctx.newPage();
+  await bare.goto('/platform/');
+  await expect(bare.locator('.burger')).toBeHidden();
+  await bare.locator('.menu summary', { hasText: 'Host a game' }).click();
+  await bare.locator('.menu a', { hasText: 'Host a game day' }).click();
+  await expect(bare).toHaveURL(/\/docs\/host\/$/);
+  await ctx.close();
+  // the script does not arrive, or the browser cannot read it: the same
+  for (const broken of [r => r.abort(), r => r.fulfill({ contentType: 'text/javascript', body: 'let = = 1' })]) {
+    await page.route('**/assets/site.*.js', broken);
+    await page.goto('/platform/');
+    await expect(page.locator('.burger')).toBeHidden();
+    await expect(page.locator('.menu summary').first()).toBeVisible();
+    await page.unroute('**/assets/site.*.js');
+  }
+  // high zoom leaves a very small screen: the last menu can still be reached
+  await page.setViewportSize({ width: 320, height: 180 });
+  await page.goto('/platform/');
+  await page.locator('.burger').click();
+  await page.locator('.menu summary').last().click();
+  await page.locator('.menu a', { hasText: 'Credits' }).click();
+  await expect(page).toHaveURL(/\/credits\/$/);
+  await page.setViewportSize(size);
+  await page.goto('/404.html');
+  expect(await page.locator('main').evaluate(m => m.offsetWidth)).toBeGreaterThan(Math.min(page.viewportSize().width, 900) - 1);
 });
 
 it('2 · every internal link resolves', async ({ page, request }) => {
@@ -396,7 +529,12 @@ it('6c · search says so when nothing matches and when the index will not load',
   await page.route('**/data/search.json', r => r.fulfill({ status: 500, body: 'no' }));
   await page.reload();
   await page.locator('#q').fill('teal');
+  await expect(page.locator('#results')).toBeVisible();
   await expect(page.locator('#results')).toContainText('could not load');
+  // the next key tries again
+  await page.unroute('**/data/search.json');
+  await page.locator('#q').press('End'); await page.locator('#q').pressSequentially(' ');
+  await expect(page.locator('#results a').first()).toBeVisible();
 });
 
 it('6d · a search box renders a query as text, never as markup', async ({ page }) => {
@@ -434,7 +572,7 @@ it('6e · the phone menu opens, closes and keeps the header small', async ({ pag
   await burger.click();
   await expect(nav).toBeVisible();
   expect(await burger.getAttribute('aria-expanded')).toBe('true');
-  const small = await nav.locator('a').evaluateAll(as => as.filter(a => a.getBoundingClientRect().height < 44).length);
+  const small = await nav.locator('summary, a:visible').evaluateAll(as => as.filter(a => a.getBoundingClientRect().height < 44).length);
   expect(small, 'nav links below a 44px tap target').toBe(0);
   await page.keyboard.press('Escape');
   await expect(nav).toBeHidden();
@@ -566,21 +704,12 @@ it('12 · the root landing renders every section with a loaded image and one h1'
   } else {
     await expect(page.locator('.hero .photo').locator('img, video')).toBeVisible();
   }
-  expect((await page.locator('.wm').innerText()).replace(/\s+/g, ' ').trim()).toMatch(/^OPEN-BRX ?\/$/i);
-  // the wordmark sits on one line: icon, name and the nav links share a vertical centre within 3px
+  expect((await page.locator('.wm').textContent()).trim()).toBe('Open BRX/');
+  // the wordmark sits on one line: icon, name and the menus share a vertical centre within 3px
   const mid = el => el.evaluate(e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; });
-  const [icon, name, link] = await Promise.all([mid(page.locator('.wm .logo')), mid(page.locator('.wm-name')), mid(page.locator('.topnav a').first())]);
+  const [icon, name, link] = await Promise.all([mid(page.locator('.wm .logo')), mid(page.locator('.wm-name')), mid(page.locator('.menu summary').first())]);
   expect(Math.abs(icon - name), `wordmark icon and name are ${(icon - name).toFixed(1)}px apart vertically`).toBeLessThanOrEqual(3);
-  if (page.viewportSize().width >= 1024) expect(Math.abs(name - link), `wordmark and nav links are ${(name - link).toFixed(1)}px apart vertically`).toBeLessThanOrEqual(4);
-  // the wordmark opens the core places, every one a live page, and Escape closes it back to the button
-  await page.locator('.wm').click();
-  await expect(page.locator('#places')).toBeVisible();
-  const places = await page.locator('#places a').evaluateAll(as => as.map(a => a.getAttribute('href')));
-  expect(places).toEqual(expect.arrayContaining(['/', '/platform/', '/manual/']));
-  expect(places, 'download does not belong in the places menu; the header button carries it').not.toContain('/download/');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#places')).toBeHidden();
-  expect(await page.evaluate(() => document.activeElement?.className)).toBe('wm');
+  if (page.viewportSize().width >= 1024) expect(Math.abs(name - link), `wordmark and menus are ${(name - link).toFixed(1)}px apart vertically`).toBeLessThanOrEqual(4);
   // the header call to action is a button, not an underlined link
   expect(await page.locator('.top .btn').evaluate(b => getComputedStyle(b).textDecorationLine)).toBe('none');
   // the outline button's border runs along the whole chamfer, the diagonal included (a CSS border cannot; a clipped layer can)
@@ -603,7 +732,7 @@ it('12 · the root landing renders every section with a loaded image and one h1'
   // modes that have not run on real taggers say so
   const wip = await page.locator('.tile.wip .badge').allTextContents();
   expect(wip.length, 'no mode is badged in development, yet state.py says some are unproven').toBeGreaterThan(0);
-  // sections: one h2 each, anchored, and the header's in-page links resolve to them
+  // sections: one h2 each
   const secs = page.locator('main.landing section.feat');
   const srcMd = fs.readFileSync(path.join(DOCS, 'platform/index.md'), 'utf8');
   expect(await secs.count(), 'a landing section went missing').toBe((srcMd.match(/^## /gm) || []).length);
@@ -615,9 +744,6 @@ it('12 · the root landing renders every section with a loaded image and one h1'
   // a copied or extracted terminal keeps one command per line
   for (const t of await page.locator('main.landing .term').allTextContents()) expect(t, 'terminal lines run together').not.toMatch(/\S\$ /);
   expect(await page.locator('main.landing .card .term').textContent()).toMatch(/open-brx\n\$ cd open-brx\n\$ \.\/start\.sh\n/);
-  for (const a of await page.locator('.topnav a[href^="#"]').evaluateAll(as => as.map(a => a.getAttribute('href')))) {
-    expect(await page.locator(a).count(), `nav anchor ${a} has no target`).toBe(1);
-  }
   // every screenshot and photo actually loaded, at its declared size. They are lazy, so walk the
   // page first the way a reader would; an image that never loads on scroll is the bug to catch.
   await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { scrollTo(0, y); await new Promise(r => setTimeout(r, 60)); } scrollTo(0, 0); });
@@ -716,8 +842,7 @@ it('12d · motion reveals as you scroll and never hides content from readers', a
   // scrolled to while still translated by its reveal, then slid up 18px under the header)
   for (const a of ['#mission-control', '#the-hud', '#game-modes']) {
     await page.goto('/', { waitUntil: 'load' });   // not networkidle: the hero video streams, so a busy machine may never go idle
-    if (await page.locator('.burger').isVisible()) await page.locator('.burger').click();   // the nav is behind the burger on a phone
-    await page.locator(`.topnav a[href="${a}"]`).click();
+    await page.evaluate(h => { location.hash = h; }, a);
     await page.waitForTimeout(1200);
     const [top, header] = await page.evaluate(sel => [document.querySelector(sel).getBoundingClientRect().top, document.querySelector('.top').offsetHeight], a);
     expect(top, `${a} lands at ${top}px, header is ${header}px`).toBeGreaterThanOrEqual(header + 8);
@@ -791,10 +916,10 @@ it('12e · the landing is accessible: landmarks, heading order, contrast, tap ta
     // the header CTA hides on a phone so the burger and brand fit; the hero buttons carry the action
     await expect(page.locator('.top-cta')).toBeHidden();
     await expect(page.locator('.wm')).toBeVisible();
-    // the landing header has its own burger; it opens the section list and Escape closes it
+    // the burger opens the menus with Get the app under them, and Escape closes it
     await page.locator('.burger').click();
     await expect(page.locator('.topnav')).toBeVisible();
-    expect(await page.locator('.topnav a').count()).toBeGreaterThanOrEqual(5);
+    await expect(page.locator('.top-cta')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('.topnav')).toBeHidden();
     const w = await page.locator('.hero .cta .btn').first().evaluate(b => b.getBoundingClientRect().width);
@@ -806,9 +931,9 @@ it('12f · the manual front door searches from its hero and lists every manual p
   const errors = watchErrors(page);
   await page.goto('/manual/', { waitUntil: 'networkidle' });
   await expect(page.locator('h1')).toHaveCount(1);
-  // one door per manual page in the header nav, each leading to a live page with that title
+  // one door per manual page in the BRX manual menu, each leading to a live page with that title
   const doors = await page.locator('.doors .door').evaluateAll(ds => ds.map(d => ({ h: d.getAttribute('href'), t: d.querySelector('.t').textContent.trim() })));
-  const navs = await page.locator('.topnav a[href^="/manual/"]').evaluateAll(as => as.map(a => a.textContent.trim()));
+  const navs = await page.locator('.menu.here a:not([href="/manual/"]) span').allTextContents();
   expect(doors.map(d => d.t)).toEqual(navs);
   // a door's blurb is a sentence: it ends on a full stop, never on a bare cut or an ellipsis
   const blurbs = await page.locator('.doors .door .s').allTextContents();
@@ -839,8 +964,6 @@ it('12i · every marketing landing answers "what is this" for a newcomer and lin
     await expect(sec.locator('a[href^="https://battlecompany.com"]')).toHaveCount(1);
     await expect(sec).toContainText(/laser tag/i);
     await expect(sec).toContainText(/Battle Company/);
-    // it is for newcomers and search engines, not a header link
-    expect(await page.locator('.topnav a', { hasText: /what is/i }).count(), `${u}: the newcomer section leaked into the header nav`).toBe(0);
   }
 });
 
@@ -938,13 +1061,8 @@ it('12h · the platform landing markets the software and hands off to the downlo
   const errors = watchErrors(page);
   await page.goto('/platform/', { waitUntil: 'networkidle' });
   await expect(page.locator('h1')).toHaveCount(1);
-  expect((await page.locator('.wm').innerText()).replace(/\s+/g, ' ').trim()).toMatch(/^PLATFORM ?\/$/i);
   expect(await page.locator('.top .btn.top-cta').getAttribute('href')).toBe('/download/');
   expect(await page.locator('.theme').count()).toBe(0);
-  // its header lists its own sections and they resolve
-  for (const a of await page.locator('.topnav a[href^="#"]').evaluateAll(as => as.map(a => a.getAttribute('href')))) {
-    expect(await page.locator(a).count(), `nav anchor ${a} has no target`).toBe(1);
-  }
   await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { scrollTo(0, y); await new Promise(r => setTimeout(r, 60)); } scrollTo(0, 0); });
   await page.waitForLoadState('networkidle');
   const imgs = await page.locator('main img').evaluateAll(is => is.map(i => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 })));

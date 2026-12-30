@@ -37,7 +37,7 @@ export default defineConfig({
   webServer: { command: 'node serve.mjs', port: PORT, env: { PORT: String(PORT) }, reuseExistingServer: false, timeout: 10_000 },
   // BOTH widths. With only the 1280 project, every phone assertion in the suite was theatre: the
   // anchor-clears-the-header check passed with a flat 72px margin because the desktop header is
-  // 64px, and the bug it was written for only exists at 390 where the header is 184px.
+  // 64px, and the bug it was written for only exists at 390 where the header is two rows.
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
     { name: 'phone', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 780 } } },

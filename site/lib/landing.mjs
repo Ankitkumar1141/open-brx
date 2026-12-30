@@ -6,17 +6,15 @@
 //   first paragraph              hero lede
 //   list of links                buttons (first is primary)
 //   image                        photo (under /photos/) or screenshot (under /shots/)
-//   ## Short name                a section: its anchor and nav name (not shown on the page)
+//   ## Short name                a section: its anchor (not shown on the page)
 //   ### Big headline             the section's h2 on the page
 //   paragraph of only images     a row of shots (1 = wide, 2-3 = a row)
 //   list of **Bold lead.** items a caption grid
 //   fenced code, no language     a terminal panel
 //   ```data <keyword>```         a generated component (counts, modes, roles, manual, release)
+import { esc, slugify } from './html.mjs';
 import { marked } from 'marked';
 import { EXPLAINERS, explainerFiles } from './explain.mjs';
-
-const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const slugify = s => s.toLowerCase().replace(/<[^>]*>/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 const inline = tokens => marked.Parser.parseInline(tokens);
 const isImagePara = t => t.type === 'paragraph' && t.tokens.every(x => x.type === 'image' || (x.type === 'text' && !x.text.trim()));
