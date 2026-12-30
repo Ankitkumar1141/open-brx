@@ -15,6 +15,7 @@
 import { esc, slugify } from './html.mjs';
 import { marked } from 'marked';
 import { EXPLAINERS, explainerFiles } from './explain.mjs';
+import { launchComponents } from './launch-view.mjs';
 
 const inline = tokens => marked.Parser.parseInline(tokens);
 const isImagePara = t => t.type === 'paragraph' && t.tokens.every(x => x.type === 'image' || (x.type === 'text' && !x.text.trim()));
@@ -123,6 +124,7 @@ ${w.pickupOnly ? '<span class="badge">Pickup only</span>' : ''}
 <source src="${esc(ctx.asset('/media/highlight-16x9.webm'))}" type="video/webm">
 </video><button type="button" class="video-toggle" aria-label="Play video" hidden></button><figcaption id="highlight-text" class="sr-only">${said}</figcaption></figure>`;
   },
+  ...launchComponents,
   ...Object.fromEntries(EXPLAINERS.map(id => [`explain-${id}`, ctx => explainer(ctx, id)])),
   // the real phone HUD, live, in the phone frame: loads on tap so the page stays light
   huddemo(ctx) {

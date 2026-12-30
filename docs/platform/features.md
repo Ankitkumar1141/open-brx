@@ -38,7 +38,7 @@ The rules of each mode are in [Modes and game setup](/docs/modes/).
 |---|---|---|
 | Standard | Health and armour. | **Played** |
 | Shields | Health and a shield that refills when you stay out of trouble. | **Played** |
-| Hardcore | Health only. A few hits and you are down. | **New** |
+| Hardcore | Health only. A few hits and you are down. | **Bench** |
 | Timed respawn | You come back after a delay. | **Played** |
 | Respawn station | You walk to your team's station to come back. | **Bench** |
 
@@ -71,7 +71,8 @@ The rules of each mode are in [Modes and game setup](/docs/modes/).
 
 - **A tagger can stop in a match.** The app said **YOUR GUN HAS STOPPED** four times in eight matches on
   6 December 2026, and we do not know the cause yet. Turn the tagger off and on again, and leave the app
-  open. The app should then put you back in, but we have not tested that on taggers yet.
+  open. The app then puts you back in. We tried that once on a working tagger, and it took about 24 seconds. We have
+  not tried it on a tagger that stopped by itself.
 - **A weapon swap or a reload can go wrong.** The phone and the tagger can disagree about the weapon in your
   hand, or its ammo. We are still testing the fix.
 - **How close you must stand to a hill is not well measured.** Grass and bodies make the range shorter.

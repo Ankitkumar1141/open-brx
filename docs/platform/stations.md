@@ -1,7 +1,7 @@
 # Use a spare phone as a station
-Last verified: 2026-12-29
+Last verified: 2026-12-30
 
-A spare Android phone can be a part of the field: a hill to capture, a place to respawn, or a powerup to
+A spare phone can be a part of the field: a hill to capture, a place to respawn, or a powerup to
 pick up. The app calls this **utility mode**. The phone needs no tagger. The players' own phones find it
 by Bluetooth.
 
@@ -21,7 +21,8 @@ and Mission Control warns you.
 
 ## What you need
 
-- A spare Android phone with the Open BRX app, at the same version as the players' phones.
+- A spare phone with the Open BRX app, at the same version as the players' phones. Android has had the most
+  testing. iPhones have worked as hills in small indoor matches.
 - Bluetooth switched on.
 - The same Wi-Fi as Mission Control while you set it up. It needs no Wi-Fi to play.
 - A charger or a power bank for a long day.

@@ -438,3 +438,23 @@
     move();
   }
 })();
+
+// ---- the launch page's running count: which feature you have reached ----
+(() => {
+  'use strict';
+  const tally = document.querySelector('[data-tally]');
+  if (!tally) return;
+  const now = tally.querySelector('b'), items = [...document.querySelectorAll('[data-f]')];
+  let raf = 0;
+  const count = () => {
+    raf = 0;
+    const line = innerHeight * 0.8;
+    let lo = 0, hi = items.length;   // the items are in page order, so the ones above the line are a prefix
+    while (lo < hi) { const m = (lo + hi) >> 1; if (items[m].getBoundingClientRect().top < line) lo = m + 1; else hi = m; }
+    now.textContent = lo;
+    tally.classList.toggle('on', lo > 0 && items[items.length - 1].getBoundingClientRect().bottom > 0);
+  };
+  addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(count); }, { passive: true });
+  addEventListener('resize', count);
+  count();
+})();
