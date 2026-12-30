@@ -500,8 +500,9 @@ figure { margin: 0; }
 .shot.phone img { border-radius: 14px; }
 .shot.phone::before, .shot.phone::after { display: none; }
 
-/* the live HUD demo: a phone frame that holds a poster until tapped, then the real app */
-.huddemo { position: relative; width: min(1000px, 100%); aspect-ratio: 891 / 411; margin-top: clamp(20px, 3vw, 48px); background-size: cover; background-position: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; overflow: hidden; }
+/* the live HUD demo: a phone frame that holds a poster until tapped, then the real app. `clip` lets the box grow past its
+   aspect ratio for large text; `hidden` does not, and is there for browsers without `clip` */
+.huddemo { position: relative; width: min(1000px, 100%); aspect-ratio: 891 / 411; margin-top: clamp(20px, 3vw, 48px); background-size: cover; background-position: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; overflow: hidden; overflow: clip; }
 /* a real element, not ::after: the phone frame's bracket rules hide pseudo-elements on .shot.phone */
 .huddemo-veil { position: absolute; inset: 8px; border-radius: 14px; background: radial-gradient(ellipse at center, rgba(5,7,10,.94) 0%, rgba(5,7,10,.86) 55%, rgba(5,7,10,.72) 100%); backdrop-filter: blur(3px); z-index: 0; pointer-events: none; }
 .huddemo .btn, .huddemo-hint, .huddemo-nojs { position: relative; z-index: 1; }
